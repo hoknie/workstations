@@ -62,6 +62,9 @@ export default {
     "\u63a7\u5236\u64cd\u4f5c\u548c\u65e5\u5fd7\u4ec5\u5728\u9762\u677f\u4e2d\u53ef\u7528\u3002",
   "Copied": "\u5df2\u590d\u5236",
   "Copy": "\u590d\u5236",
+  "Copy .env": "\u590d\u5236 .env",
+  "Copy matching variables except masked ones, even when revealed.":
+    "\u590d\u5236\u5339\u914d\u7684\u53d8\u91cf\uff0c\u6392\u9664\u9690\u85cf\u53d8\u91cf\uff0c\u5373\u4f7f\u5176\u503c\u5df2\u4e34\u65f6\u663e\u793a\u3002",
   "Copy failed": "\u590d\u5236\u5931\u8d25",
   "Copy the address": "\u590d\u5236\u5730\u5740",
   "Copy the token manually": "\u8bf7\u624b\u52a8\u590d\u5236\u4ee4\u724c",
@@ -164,8 +167,10 @@ export default {
   "Not ready": "\u672a\u5c31\u7eea",
   "Offline": "\u79bb\u7ebf",
   "Online": "\u5728\u7ebf",
-  "Only safe values listed in env.public are shown.":
-    "\u4ec5\u663e\u793a env.public \u4e2d\u5217\u51fa\u7684\u5b89\u5168\u503c\u3002",
+  "Local admins can reveal masked values for 30 seconds.":
+    "\u672c\u5730\u7ba1\u7406\u5458\u53ef\u67e5\u770b\u9690\u85cf\u503c\uff0c30 \u79d2\u540e\u81ea\u52a8\u9690\u85cf\u3002",
+  "Could not load launch variables.":
+    "\u65e0\u6cd5\u52a0\u8f7d\u542f\u52a8\u53d8\u91cf\u3002",
   "Open resource": "\u6253\u5f00\u8d44\u6e90",
   "Open resource details": "\u6253\u5f00\u8d44\u6e90\u8be6\u60c5",
   "Operation already finished": "\u64cd\u4f5c\u5df2\u7ed3\u675f",
@@ -230,6 +235,8 @@ export default {
     "\u4e0d\u652f\u6301\u901a\u8fc7 SSH \u8fd0\u884c\u672c\u5730\u8fdb\u7a0b",
   "Scope": "\u73af\u5883",
   "Scopes": "\u73af\u5883",
+  "Search by name or visible value":
+    "\u6309\u540d\u79f0\u6216\u53ef\u89c1\u503c\u641c\u7d22",
   "Search log lines": "\u641c\u7d22\u65e5\u5fd7",
   "Sections": "\u680f\u76ee",
   "See {count} more in resource details":

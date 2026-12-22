@@ -104,6 +104,9 @@ fn invalid_documents_fail_before_execution() {
     for body in [
         "version: 1",
         "unknown: true",
+        "env: {private: [BAD-NAME]}",
+        "env: {private: [SECRET, SECRET]}",
+        "env: {endpoint_vars: [BAD-NAME]}",
         "profiles: {bad: {scope: absent}}",
         "services: {x: {control: {compose: {ref: missing, services: [x]}}}}",
         "services: {x: {control: {command: test}, dependencies: [missing]}}",
@@ -144,7 +147,7 @@ services:
 fn permissions_and_secrets() {
     let f = Fixture::new(
         r#"
-env: {public: [TOKEN, APP_PORT], vars: {TOKEN: secret_marker, OTHER: hidden_marker, APP_PORT: "8021"}}
+env: {public: [TOKEN, APP_PORT, OTHER], private: [OTHER], vars: {TOKEN: secret_marker, OTHER: hidden_marker, APP_PORT: "8021"}}
 services:
   locked:
     control: {command: 'touch forbidden'}

@@ -71,11 +71,6 @@ header {
   .mode {
     display: none;
   }
-}
-@media (max-width: 1100px) {
-  .live {
-    display: none;
-  }
   header {
     gap: var(--space-10);
     min-height: 54px;
@@ -85,9 +80,9 @@ header {
     margin-left: auto;
   }
 }
-@media (max-width: 520px) {
-  .brand {
-    font-size: var(--text-medium);
+@media (max-width: 1100px) {
+  .live {
+    display: none;
   }
 }
 .headerTools {
@@ -101,14 +96,46 @@ header {
   min-height: var(--control);
 }
 @media (max-width: 520px) {
+  .brand {
+    font-size: var(--text-medium);
+  }
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-6) var(--space-8);
+  }
   header .demo {
-    order: 3;
+    grid-column: 1;
+    justify-self: start;
+  }
+  header .headerTools {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  header:has(.demo) .headerTools {
+    grid-row: 1 / 3;
+  }
+  header .pageMenu {
+    grid-column: 1 / -1;
+    margin-top: var(--space-4);
   }
 }
 @media (max-width: 380px) {
   .brand {
     font-size: var(--text-body);
     gap: var(--space-4);
+  }
+  header .selectField.languageField {
+    --select-start: var(--space-7);
+    --select-end: var(--space-22);
+    width: 96px;
+  }
+  header .languageField svg:last-child {
+    right: var(--space-5);
+  }
+  .brand b {
+    height: var(--tile-small);
+    width: var(--tile-small);
   }
   .headerTools {
     gap: var(--space-4);

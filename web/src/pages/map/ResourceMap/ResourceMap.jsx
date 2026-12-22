@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Graph, layout } from "@dagrejs/dagre";
 import { Background, MarkerType, ReactFlow } from "@xyflow/react";
 import {
@@ -24,7 +24,7 @@ import "./ResourceMap.css";
 
 const width = 188;
 const height = 78;
-const fit = { padding: 0.12, maxZoom: 1.1 };
+const fit = { padding: "4%", maxZoom: 1.1 };
 
 // Only a change in topology should undo a user's pan or zoom.
 function buildDiagram(topology) {
@@ -77,6 +77,8 @@ export function ResourceMap({ workspace, inspect }) {
   const rows = data.services.filter((row) => !scope || row.scope === scope);
 
   const flow = useRef(null);
+  const canvas = useRef(null);
+  const autoFit = useRef(true);
   const [focus, setFocus] = useState("");
   const [hover, setHover] = useState(null);
   const topology = JSON.stringify(
@@ -119,7 +121,39 @@ export function ResourceMap({ workspace, inspect }) {
     }),
   );
 
+  useEffect(() => {
+    autoFit.current = true;
+    let previous;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = entry.contentRect;
+      const last = previous;
+      previous = next;
+      const api = flow.current;
+      if (!last || !api || !next.width || !next.height) return;
+      if (autoFit.current) {
+        api.fitView(fit);
+      } else {
+        // Keep the same point under the center after a manual pan or zoom.
+        const { x, y, zoom } = api.getViewport();
+        api.setViewport({
+          x: x + (next.width - last.width) / 2,
+          y: y + (next.height - last.height) / 2,
+          zoom,
+        });
+      }
+    });
+    observer.observe(canvas.current);
+    return () => observer.disconnect();
+  }, [topology]);
+
+  function zoom(direction) {
+    autoFit.current = false;
+    if (direction > 0) flow.current?.zoomIn();
+    else flow.current?.zoomOut();
+  }
+
   function center(name) {
+    autoFit.current = !name;
     setFocus(name);
     const node = diagram.nodes.find((n) => n.name === name);
     if (node) {
@@ -183,18 +217,10 @@ export function ResourceMap({ workspace, inspect }) {
             </option>
           ))}
         </Select>
-        <button
-          className="icon"
-          title={t("Zoom out")}
-          onClick={() => flow.current?.zoomOut()}
-        >
+        <button className="icon" title={t("Zoom out")} onClick={() => zoom(-1)}>
           <Minus />
         </button>
-        <button
-          className="icon"
-          title={t("Zoom in")}
-          onClick={() => flow.current?.zoomIn()}
-        >
+        <button className="icon" title={t("Zoom in")} onClick={() => zoom(1)}>
           <Plus />
         </button>
         <button
@@ -205,7 +231,7 @@ export function ResourceMap({ workspace, inspect }) {
           <Maximize />
         </button>
       </div>
-      <div className="mapCanvas">
+      <div ref={canvas} className="mapCanvas">
         <ReactFlow
           key={topology}
           aria-label={t("Dependency map")}
@@ -214,6 +240,9 @@ export function ResourceMap({ workspace, inspect }) {
             "node.a11yDescription.keyboardDisabled": t("Open resource details"),
             "edge.a11yDescription.default": t("Resource -> dependency"),
             "handle.ariaLabel": t("Dependency connection"),
+          }}
+          onMoveStart={(event) => {
+            if (event) autoFit.current = false;
           }}
           onInit={(api) => {
             flow.current = api;

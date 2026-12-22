@@ -128,7 +128,18 @@ export function ResourceDetail({
         {!data.preview && (
           <Actions s={selected} run={run} disabled={disabled} full />
         )}
-        <LaunchVariables row={selected} />
+        <LaunchVariables
+          key={JSON.stringify([
+            selected.name,
+            data.profile,
+            selected.scope,
+            selected.control,
+            selected.connection,
+            workspace.online,
+          ])}
+          row={selected}
+          workspace={workspace}
+        />
       </section>
       <div className="pageGrid">
         {!!selected.actions?.length && (

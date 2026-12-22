@@ -150,8 +150,7 @@ export function App({ token }) {
           route={route}
           visit={visit}
           showTag={(kind, tag) => {
-            selection.go(kind);
-            selection.setTags([tag]);
+            selection.setCategory(kind, "", [tag]);
             visit("list");
           }}
         />

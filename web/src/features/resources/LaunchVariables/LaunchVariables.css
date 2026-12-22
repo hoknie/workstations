@@ -19,7 +19,7 @@
 }
 .launchVariables dl > div {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12);
   padding: var(--space-9) 0;
   border-top: var(--border);
@@ -32,4 +32,43 @@
 .launchVariables dd {
   margin: 0;
   white-space: pre-wrap;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.launchVariables dd .icon {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .variableTools button {
+    width: 100%;
+  }
+  .launchVariables dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+.variableTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+.variableTools .search {
+  flex: 1 1 250px;
+  min-width: 0;
+  color: var(--sub);
+}
+.launchVariables .search span {
+  white-space: nowrap;
+  font-size: var(--text-small);
+}
+.launchVariables dd > :first-child {
+  min-width: 0;
+  margin-right: auto;
+}
+.launchVariables .copyValue {
+  color: var(--sub);
 }

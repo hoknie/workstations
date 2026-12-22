@@ -122,6 +122,9 @@ test("resource pages default to English even in a Russian browser", () => {
   );
   assert.match(detail, /relatedResource.*Data store.*badge .*Stopped/);
   assert.match(detail, /Launch variables.*PORT.*8021.*TOKEN.*Hidden/);
+  assert.match(detail, /aria-label="Search by name or visible value"/);
+  assert.match(detail, /aria-label="Copy PORT"/);
+  assert.doesNotMatch(detail, /aria-label="Copy TOKEN"/);
   assert.match(detail, /Back to resources/);
 });
 

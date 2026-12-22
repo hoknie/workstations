@@ -22,7 +22,7 @@
   color: var(--accent);
   box-shadow: var(--shadow-tab);
 }
-@media (max-width: 1030px) {
+@media (max-width: 1200px) {
   .pageMenu {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

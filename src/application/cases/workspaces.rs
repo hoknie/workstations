@@ -25,7 +25,9 @@ pub fn execute(
     binding: Option<Binding>,
     log_offset: u16,
 ) -> Result<Value> {
-    let _lock = if action == "observe" || matches!(action, "logs" | "inspect" | "placement") {
+    let _lock = if action == "observe"
+        || matches!(action, "logs" | "inspect" | "placement" | "variables")
+    {
         None
     } else {
         station.lock()?
@@ -69,7 +71,9 @@ fn execute_locked(
         "status" | "down" | "profile" | "inspect" | "placement" => {
             ensure!(names.is_empty(), Diagnostic::unexpected_resources())
         }
-        "logs" | "action" | "bind" => ensure!(names.len() == 1, Diagnostic::expected_resource()),
+        "logs" | "action" | "bind" | "variables" => {
+            ensure!(names.len() == 1, Diagnostic::expected_resource())
+        }
         "up" | "restart" | "stop" => {}
         _ => bail!(Diagnostic::unknown_action()),
     }
@@ -78,7 +82,7 @@ fn execute_locked(
         Diagnostic::invalid_binding()
     );
     ensure!(
-        (action == "action") == task.is_some(),
+        action == "variables" || (action == "action") == task.is_some(),
         Diagnostic::invalid_task()
     );
     let mut selection = station.store.load()?;
@@ -89,6 +93,13 @@ fn execute_locked(
         selection.bind(profile, name, binding);
     }
     let mut ws = Workspace::selected(doc, profile, &station.mode, &selection)?;
+    if action == "variables" {
+        ensure!(
+            !station.preview && profile == station.profile,
+            Diagnostic::access_denied()
+        );
+        ensure!(!ws.get(&names[0])?.remote, Diagnostic::access_denied());
+    }
     if action == "placement" {
         // Resolve bindings without probing endpoints or changing the saved selection.
         let resources = ws
@@ -149,10 +160,15 @@ fn execute_locked(
     for (k, v) in fields(&doc["env"]["vars"]) {
         public.insert(k.clone(), text(v).to_owned());
     }
-    for key in strings(&doc["env"]["public"]) {
+    // Configuring local visibility must never publish the manager environment.
+    let global = &doc["env"];
+    for key in strings(global.get("endpoint_vars").unwrap_or(&global["public"])) {
         if let Some(v) = vars.get(key) {
             public.insert(key.into(), v.clone());
         }
+    }
+    for key in strings(&global["private"]) {
+        public.remove(key);
     }
     let base = ContextEnv {
         root: &station.root,
@@ -189,6 +205,26 @@ fn execute_locked(
         station,
         public,
     };
+    if action == "variables" {
+        let row = ws.get(&names[0])?;
+        let runtime = context.runtime(row)?;
+        let sources = context.launch_sources(row);
+        let child = &runtime.env.child;
+        if let Some(key) = task {
+            ensure!(
+                sources.contains_key(key) && !visible(global, key),
+                Diagnostic::access_denied()
+            );
+            let value = child.get(key).context(Diagnostic::access_denied())?;
+            return Ok(json!({"value": value}));
+        }
+        let values = sources
+            .keys()
+            .filter(|key| visible(global, key))
+            .filter_map(|key| Some((*key, child.get(*key)?)))
+            .collect::<BTreeMap<_, _>>();
+        return Ok(json!({"values":values}));
+    }
     if action == "inspect" {
         ensure!(!station.preview, Diagnostic::preview_publication());
         let scope = &doc["scopes"]["registry"][&ws.scope];
@@ -235,6 +271,11 @@ struct Session<'a> {
     station: &'a ApplicationState,
     public: Vars,
 }
+fn visible(env: &Value, key: &str) -> bool {
+    !strings(&env["private"]).any(|k| k == key)
+        && (env.get("public").is_none() || strings(&env["public"]).any(|k| k == key))
+}
+
 fn operation(action: &str) -> &str {
     match action {
         "up" => "start",
@@ -289,7 +330,7 @@ impl<'a> Session<'a> {
             "services":services, "preview":self.station.preview, "mode":self.station.mode
         })
     }
-    fn launch_variables(&self, r: &Resource, rt: &Runtime<'_>) -> BTreeMap<String, Value> {
+    fn launch_sources(&self, r: &'a Resource) -> BTreeMap<&'a str, &'static str> {
         let global = &self.env.doc["env"];
         let control = &r.control["env"];
         let mut sources = BTreeMap::new();
@@ -309,10 +350,15 @@ impl<'a> Session<'a> {
             sources.insert(key.as_str(), "cli");
         }
         sources
+    }
+    fn launch_variables(&self, r: &'a Resource, rt: &Runtime<'_>) -> BTreeMap<String, Value> {
+        let global = &self.env.doc["env"];
+        self.launch_sources(r)
             .into_iter()
             .filter_map(|(key, source)| {
                 let raw = rt.env.child.get(key)?;
-                let value = (strings(&global["public"]).any(|k| k == key)
+                let value = (global.get("public").is_some()
+                    && visible(global, key)
                     && rt.displayable(key, raw))
                 .then_some(raw);
                 Some((key.to_owned(), json!({"source":source,"value":value})))

@@ -77,3 +77,35 @@ export function webUrl(value) {
     return null;
   }
 }
+
+// Filter the same text that can be displayed and copied. A missing key in
+// the local response is masked even if an earlier snapshot had a value.
+export function filterLaunchVariables(entries, values, revealed, query) {
+  const needle = query.trim().toLowerCase();
+  return entries.flatMap(([name, { value, source }]) => {
+    const masked = values ? !Object.hasOwn(values, name) : value == null;
+    const selected = revealed?.key === name;
+    const visible = values ? values[name] : value;
+    const display = selected ? revealed.value : masked ? null : visible;
+    if (
+      !name.toLowerCase().includes(needle) &&
+      !display?.toLowerCase().includes(needle)
+    )
+      return [];
+    return [{ name, source, masked, selected, display }];
+  });
+}
+
+// A temporary reveal permits individual copying only.
+export function formatDotenv(matches) {
+  return matches
+    .filter(({ masked, display }) => !masked && display != null)
+    .map(({ name, display }) => {
+      if (/^[A-Za-z0-9_./:@%+,=-]*$/.test(display)) return name + "=" + display;
+      const escaped = display
+        .replace(/[\\"$]/g, "\\$&")
+        .replace(/\r\n?|\n/g, "\\n");
+      return name + '="' + escaped + '"';
+    })
+    .join("\n");
+}

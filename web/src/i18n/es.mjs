@@ -60,6 +60,9 @@ export default {
     "Los controles y registros permanecen en el panel.",
   "Copied": "Copiado",
   "Copy": "Copiar",
+  "Copy .env": "Copiar .env",
+  "Copy matching variables except masked ones, even when revealed.":
+    "Copiar las coincidencias excepto las variables ocultas, incluso si se han revelado temporalmente.",
   "Copy failed": "Error al copiar",
   "Copy the address": "Copia la direcci\u00f3n",
   "Copy the token manually": "Copia el token manualmente",
@@ -152,8 +155,10 @@ export default {
   "Not ready": "No preparado",
   "Offline": "Sin conexi\u00f3n",
   "Online": "En l\u00ednea",
-  "Only safe values listed in env.public are shown.":
-    "Solo se muestran valores seguros incluidos en env.public.",
+  "Local admins can reveal masked values for 30 seconds.":
+    "Los administradores locales pueden mostrar los valores ocultos durante 30 segundos.",
+  "Could not load launch variables.":
+    "No se pudieron cargar las variables de inicio.",
   "Open resource": "Abrir recurso",
   "Open resource details": "Abrir detalles del recurso",
   "Operation already finished": "La operaci\u00f3n ya termin\u00f3",
@@ -213,6 +218,7 @@ export default {
   "SSH local processes unsupported": "No se admiten procesos locales por SSH",
   "Scope": "Entorno",
   "Scopes": "Entornos",
+  "Search by name or visible value": "Buscar por nombre o valor visible",
   "Search log lines": "Buscar en los registros",
   "Sections": "Secciones",
   "See {count} more in resource details":

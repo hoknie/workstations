@@ -9,6 +9,8 @@
   margin-top: var(--space-14);
 }
 .activeTags button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border: var(--border);
   border-radius: var(--radius-control);
   font-size: var(--text-small);

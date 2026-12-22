@@ -13,6 +13,7 @@ pub type Vars = BTreeMap<String, String>;
 pub struct Environment {
     pub cwd: PathBuf,
     pub child: Vars,
+    pub private: std::collections::BTreeSet<String>,
     pub vars: Vars,
     pub ssh: Option<(String, u64)>,
     pub file: Option<String>,
@@ -193,6 +194,7 @@ impl ContextEnv<'_> {
         Ok(Environment {
             cwd,
             child,
+            private: strings(&global["private"]).map(str::to_owned).collect(),
             vars,
             ssh,
             file,

@@ -37,7 +37,9 @@ ui:
 # profile env.vars, control env.vars, root .env, control .env,
 # manager environment and default value. Only available sources apply.
 env: # Global substitution context for YAML and all launch methods.
-  public: [COMPOSE_PROJECT_NAME] # Safe to display in the dashboard. Never include credentials.
+  public: [COMPOSE_PROJECT_NAME] # Omit to display all launch values except private. Use [] to mask all.
+  private: [DB_PASSWORD] # Always masked, even when also public. Local admins can reveal individual values.
+  endpoint_vars: [COMPOSE_PROJECT_NAME] # Non-sensitive substitution keys. Defaults to public.
   vars: # String values passed to every launch. Keep secrets out of this map.
     COMPOSE_PROJECT_NAME: test # Default Compose project and local instance name.
   file: .env # Defaults to ./.env. An explicitly named file must exist.

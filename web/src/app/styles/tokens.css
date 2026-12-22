@@ -14,10 +14,10 @@
   --surface-subtle: light-dark(#fbfcfe, #151b28);
   --surface-hover: light-dark(#f8f9ff, #20293b);
   --ink: light-dark(#1b263b, #e8ecf7);
-  --sub: light-dark(#65728a, #a6b2ca);
+  --sub: light-dark(#5a6780, #a6b2ca);
   --secondary: light-dark(#52627c, #bfcae0);
-  --separator: light-dark(#c4ccda, #909eb8);
-  --disabled-ink: light-dark(#616e85, #99a8c1);
+  --separator: light-dark(#616e85, #909eb8);
+  --disabled-ink: light-dark(#5f6c83, #99a8c1);
   --disabled-bg: light-dark(#eef1f6, #252e40);
   --line: light-dark(#e1e6ef, #313b50);
   --line-subtle: light-dark(#edf0f6, #293346);

@@ -20,8 +20,17 @@ import "./Sidebar.css";
 
 export function Sidebar({ workspace, selection }) {
   const { data } = workspace;
-  const { group, scope, tag, tags, menu, setMenu, go, reset, setScope } =
-    selection;
+  const {
+    group,
+    scope,
+    tag,
+    tags,
+    menu,
+    setMenu,
+    setCategory,
+    reset,
+    setScope,
+  } = selection;
   const all = data.services;
   const navItem = (Icon, label, num, pressed, select) => (
     <button aria-pressed={pressed} onClick={select}>
@@ -43,7 +52,7 @@ export function Sidebar({ workspace, selection }) {
           onClick={() => setMenu(!menu)}
         >
           <Filter />
-          {t("Filters")} {tags.length > 0 && <small>{tags.length}</small>}
+          {t("Filters")}
         </button>
         <div className={"navbody " + (menu ? "open" : "")}>
           {navItem(
@@ -51,7 +60,7 @@ export function Sidebar({ workspace, selection }) {
             t("All resources"),
             all.length,
             !group && !scope && !tags.length,
-            () => go(),
+            reset,
           )}
           {Object.entries(groups).map(([kind, title]) => (
             <section key={kind}>
@@ -59,8 +68,8 @@ export function Sidebar({ workspace, selection }) {
                 kind === "app" ? Boxes : Server,
                 t(title),
                 all.filter((s) => s.kind === kind).length,
-                group === kind && !tag,
-                () => go(kind),
+                group === kind && !tag && !tags.length,
+                () => setCategory(kind),
               )}
               <div className="sub">
                 {tagMenu(data, kind).map((t) => (
@@ -70,7 +79,7 @@ export function Sidebar({ workspace, selection }) {
                       t.name,
                       t.count,
                       group === kind && tag === t.id,
-                      () => go(kind, t.id),
+                      () => setCategory(kind, t.id),
                     )}
                   </React.Fragment>
                 ))}
@@ -89,10 +98,7 @@ export function Sidebar({ workspace, selection }) {
                 s.name || s.id,
                 all.filter((r) => r.scope === s.id).length,
                 scope === s.id,
-                () => {
-                  reset();
-                  setScope(s.id);
-                },
+                () => setScope(scope === s.id ? "" : s.id),
               )}
             </React.Fragment>
           ))}

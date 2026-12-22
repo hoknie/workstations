@@ -3,6 +3,8 @@ import { test } from "node:test";
 
 import {
   can,
+  filterLaunchVariables,
+  formatDotenv,
   matchesResource,
   mutable,
   rowTags,
@@ -81,4 +83,56 @@ test("tag filters use exact IDs, combine alternatives and respect scope", () => 
   assert.equal(matchesResource(row, f), true);
   assert.equal(matchesResource(row, { ...f, scope: "other" }), false);
   assert.equal(matchesResource(row, { ...f, tags: ["pg"] }), false);
+});
+
+test("launch search only matches names and currently visible values", () => {
+  const entries = Object.entries({
+    HOST: { value: null },
+    PASSWORD: { value: "stale" },
+    EMPTY: { value: null },
+  });
+  const values = { HOST: " Api.Local ", EMPTY: "" };
+  const find = (query, revealed = null) =>
+    filterLaunchVariables(entries, values, revealed, query);
+  assert.equal(find("   ").length, 3);
+  assert.equal(find(" API.local ")[0].display, " Api.Local ");
+  assert.equal(find("empty")[0].display, "");
+  assert.equal(find("pass")[0].display, null);
+  assert.deepEqual(find("stale"), []);
+  assert.deepEqual(find("secret"), []);
+  assert.equal(
+    find("secret", { key: "PASSWORD", value: "Secret" })[0].display,
+    "Secret",
+  );
+});
+
+test("dotenv copy follows the search and excludes temporarily revealed values", () => {
+  const vars = Object.entries({
+    APP_PORT: {},
+    APP_PASS: {},
+    APP_EMPTY: {},
+    HOST: {},
+  });
+  const values = { APP_PORT: "8123", APP_EMPTY: "", HOST: "localhost" };
+  const exportQuery = (query) =>
+    formatDotenv(
+      filterLaunchVariables(
+        vars,
+        values,
+        { key: "APP_PASS", value: "secret" },
+        query,
+      ),
+    );
+  assert.equal(exportQuery("app"), "APP_PORT=8123\nAPP_EMPTY=");
+  assert.equal(exportQuery("LOCAL"), "HOST=localhost");
+  assert.equal(exportQuery("secret"), "");
+  assert.equal(exportQuery(""), "APP_PORT=8123\nAPP_EMPTY=\nHOST=localhost");
+});
+
+test("dotenv copy quotes special characters and keeps each assignment on one line", () => {
+  const display = '  # "quoted" \\ $HOME\r\nNEXT=value  ';
+  assert.equal(
+    formatDotenv([{ name: "TEXT", display, masked: false }]),
+    String.raw`TEXT="  # \"quoted\" \\ \$HOME\nNEXT=value  "`,
+  );
 });

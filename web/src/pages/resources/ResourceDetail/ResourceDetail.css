@@ -104,3 +104,9 @@
   min-height: var(--control-sm);
   line-height: var(--control-inner-sm);
 }
+
+@media (max-width: 520px) {
+  .facts > div:has(.selectField) {
+    grid-column: 1 / -1;
+  }
+}

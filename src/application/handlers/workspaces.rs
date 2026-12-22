@@ -125,7 +125,7 @@ pub(super) async fn read(app: &App, mut input: Input) -> Result<Value> {
     ensure!(
         matches!(
             input.action.as_str(),
-            "observe" | "logs" | "inspect" | "placement"
+            "observe" | "logs" | "inspect" | "placement" | "variables"
         ),
         Diagnostic::unsupported_read()
     );
@@ -164,6 +164,15 @@ pub(super) async fn dispatch(app: App, input: Input, request_id: Option<&str>) -
                 result["listen_error"] = serde_json::json!(Diagnostic::from_error(&error));
             }
             return Ok(result);
+        }
+        "variables" => {
+            ensure!(
+                app.host
+                    .parse::<std::net::SocketAddr>()
+                    .is_ok_and(|addr| addr.ip().is_loopback()),
+                Diagnostic::access_denied()
+            );
+            return read(&app, input).await;
         }
         "logs" | "placement" => return read(&app, input).await,
         "status" | "bind" => {

@@ -150,9 +150,8 @@
 .connections code,
 .connections a {
   max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .connections code {
   color: var(--secondary);
@@ -195,13 +194,13 @@
   }
   .row {
     grid-template-columns:
-      minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr)
-      minmax(0, 1fr) var(--action-width);
+      minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)
+      minmax(0, 1.25fr) var(--action-width);
   }
 }
 @media (max-width: 780px) {
   .row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
     min-height: 0;
     gap: var(--space-10);
     padding: var(--space-14);
@@ -260,5 +259,24 @@
   }
   .name {
     font-size: var(--text-body);
+  }
+}
+
+@media (max-width: 440px) {
+  .row:not(.head) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-6);
+    padding: var(--space-10);
+  }
+  .row .resource {
+    margin-right: 0;
+  }
+  .row .badge {
+    grid-row: 2;
+    align-self: center;
+  }
+  .row .connections {
+    grid-column: 1 / -1;
+    justify-items: start;
   }
 }

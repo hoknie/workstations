@@ -43,7 +43,8 @@ export function ResourceList({
     scope,
     tag,
     tags,
-    toggleTag,
+    setCategory,
+    setScope,
     checked,
     setChecked,
     reset,
@@ -77,7 +78,8 @@ export function ResourceList({
                     count,
                     total: all.length,
                   })}{" "}
-              <span>-</span> {t("Environment")} - {scopeName(data.target)}
+              <span>-</span> {t("Environment")} -{" "}
+              {scopeName(scope || data.target)}
             </p>
           </div>
           {!data.preview && (
@@ -120,14 +122,25 @@ export function ResourceList({
           </p>
         )}
         <ActivityButton items={historyItems} open={openActivity} />
-        {tags.length > 0 && (
+        {(group || scope || filter !== "All" || query) && (
           <div className="activeTags">
-            {tags.map((id) => (
-              <button key={id} onClick={() => toggleTag(id)}>
-                #{id}
+            {group && (
+              <button onClick={() => setCategory()}>
+                {tags.length ? "#" + tags[0] : tagLabel || t(groups[group])}
                 <X />
               </button>
-            ))}
+            )}
+            {scope && (
+              <button onClick={() => setScope("")}>
+                {scopeName(scope)}
+                <X />
+              </button>
+            )}
+            {!!visible.length && (
+              <button className="link" onClick={reset}>
+                {t("Reset filters")}
+              </button>
+            )}
           </div>
         )}
         {result && (
@@ -143,10 +156,7 @@ export function ResourceList({
               <button
                 key={key}
                 aria-pressed={filter === key}
-                onClick={() => {
-                  setFilter(key);
-                  setChecked([]);
-                }}
+                onClick={() => setFilter(key)}
               >
                 {t(key)}
                 <small>{matches.filter(test).length}</small>
@@ -160,10 +170,7 @@ export function ResourceList({
               placeholder={t("Name, tag, address...")}
               aria-label={t("Find resource")}
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setChecked([]);
-              }}
+              onChange={(e) => setQuery(e.target.value)}
             />
           </label>
         </div>

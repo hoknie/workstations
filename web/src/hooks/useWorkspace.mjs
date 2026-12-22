@@ -12,7 +12,7 @@ export const ACTIVITY = Symbol("activity");
 export const JOB = Symbol("job");
 export const OUTPUT = Symbol("output");
 
-export function useWorkspace(token, { reset, setChecked }) {
+export function useWorkspace(token, { restore, setChecked }) {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
     [pending, setPending] = useState("");
@@ -33,8 +33,8 @@ export function useWorkspace(token, { reset, setChecked }) {
     else sessionStorage.removeItem("ws.openJob");
   }, [panel, job?.id, job?.complete]);
   function snapshot(next) {
+    restore(next);
     if (profile.current !== next.profile) {
-      reset();
       setResult(null);
       setPanel((current) => (current === JOB ? current : null));
     }

@@ -117,7 +117,7 @@ impl Runtime<'_> {
     fn redact(&self, text: &str) -> String {
         let mut result = text.to_owned();
         for (key, value) in self.env.vars.iter().chain(&self.env.child) {
-            if !value.is_empty() && Self::sensitive(key) {
+            if !value.is_empty() && (Self::sensitive(key) || self.env.private.contains(key)) {
                 result = result.replace(value, "[redacted]");
             }
         }
