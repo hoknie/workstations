@@ -1,0 +1,10 @@
+.logFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 175px;
+  gap: var(--space-10);
+}
+@media (max-width: 560px) {
+  .logFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

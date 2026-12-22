@@ -1,0 +1,64 @@
+.drawerTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.drawerTitle .languageField {
+  margin-left: auto;
+  flex: none;
+}
+dialog {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(100%, 520px);
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  box-shadow: var(--shadow-drawer);
+  color: var(--ink);
+  background: var(--surface);
+}
+dialog::backdrop {
+  background: var(--backdrop);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+aside {
+  padding: var(--space-26);
+  display: grid;
+  gap: var(--space-15);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.drawerTitle .icon {
+  flex: none;
+}
+aside section {
+  border-top: var(--border);
+  padding-top: var(--space-18);
+  font-size: var(--text-body);
+  color: var(--sub);
+}
+dialog.wide {
+  width: min(100%, 860px);
+}
+@media (max-width: 520px) {
+  .drawerTitle {
+    flex-wrap: wrap;
+  }
+  .drawerTitle h2 {
+    flex-basis: 100%;
+  }
+  .drawerTitle .languageField {
+    margin-left: 0;
+  }
+  .drawerTitle .icon {
+    margin-left: auto;
+  }
+  aside {
+    padding: var(--space-16);
+  }
+}

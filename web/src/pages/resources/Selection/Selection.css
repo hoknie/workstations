@@ -1,0 +1,8 @@
+.selection {
+  accent-color: var(--accent);
+  width: var(--icon-input);
+  height: var(--icon-input);
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+}

@@ -1,0 +1,12 @@
+.selectField.languageField {
+  --select-end: var(--space-28);
+  flex: none;
+  width: 108px;
+}
+.languageField .language {
+  min-height: var(--control);
+  height: var(--control);
+  line-height: normal;
+  box-shadow: none;
+  border: var(--border);
+}

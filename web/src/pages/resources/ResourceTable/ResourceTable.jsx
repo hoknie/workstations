@@ -1,0 +1,130 @@
+import React from "react";
+import { Box, ChevronRight, Layers } from "lucide-react";
+
+import { Selection } from "#pages/resources/Selection";
+
+import { Stage } from "#features/operations/Stage";
+import { Actions } from "#features/resources/Actions";
+import { Address } from "#features/resources/Address";
+import { Dependencies } from "#features/resources/Dependencies";
+import { EnvironmentSelector } from "#features/resources/EnvironmentSelector";
+import { iconFor } from "#features/resources/icons";
+import { ResourceBadge } from "#features/resources/ResourceBadge";
+
+import { t } from "#i18n";
+
+import { groups, rowTags, webUrl } from "#model/workspace";
+
+import "./ResourceTable.css";
+
+export function ResourceTable({ workspace, selection, visible, inspect }) {
+  const { data, job, activeJob, run, disabled } = workspace;
+  const { checked, toggle } = selection;
+  const all = data.services;
+
+  return (
+    <>
+      {Object.entries(groups).map(([kind, title]) => {
+        const rows = visible.filter((s) => s.kind === kind);
+        if (!rows.length) return null;
+        return (
+          <section key={kind} className={"table " + kind}>
+            <div className="row head">
+              <div>
+                {!data.preview && (
+                  <Selection
+                    rows={rows}
+                    checked={checked}
+                    toggle={toggle}
+                    title={t("Select all") + " - " + t(title)}
+                  />
+                )}
+                {t(title)} <small>{rows.length}</small>
+              </div>
+              <span>{t("Status")}</span>
+              <span>{t("Environment")}</span>
+              <span>{t("Connections")}</span>
+              <span>{data.preview ? "" : t("Actions")}</span>
+            </div>
+            {rows.map((s) => {
+              const Icon = iconFor(s.icon, kind === "app" ? Box : Layers);
+              const address =
+                Object.entries(s.endpoints || {}).find(([, url]) =>
+                  webUrl(url),
+                ) || Object.entries(s.endpoints || {})[0];
+              return (
+                <div
+                  key={s.name}
+                  className={
+                    "row " + (checked.includes(s.name) ? "chosen" : "")
+                  }
+                >
+                  <div className="resource">
+                    {!data.preview && (
+                      <Selection
+                        rows={[s]}
+                        checked={checked}
+                        toggle={toggle}
+                        title={t("Select") + " " + s.name}
+                      />
+                    )}
+                    <button
+                      className="name"
+                      onClick={() => inspect(s.name)}
+                      title={
+                        s.description || t("Open resource") + " - " + s.name
+                      }
+                    >
+                      <b>
+                        <Icon />
+                      </b>
+                      <span>
+                        {s.title || s.name}
+                        <span className="resourceMeta">
+                          <small>{s.name}</small>
+                          {rowTags(data, s).map((tag) => (
+                            <span className="resourceTag" key={tag}>
+                              #{tag}
+                            </span>
+                          ))}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                  {activeJob && job.resources.has(s.name) ? (
+                    <Stage stage={job.resources.get(s.name).stage} />
+                  ) : (
+                    <ResourceBadge s={s} />
+                  )}
+                  <EnvironmentSelector row={s} workspace={workspace} compact />
+                  <div className="connections">
+                    {address ? (
+                      <Address name={address[0]} value={address[1]} compact />
+                    ) : (
+                      <small>{s.ports.join(", ") || "-"}</small>
+                    )}
+                    {s.dependencies.length > 0 && (
+                      <Dependencies row={s} all={all} inspect={inspect} />
+                    )}
+                  </div>
+                  <div className="end">
+                    {!data.preview && (
+                      <Actions s={s} run={run} disabled={disabled} />
+                    )}
+                    <button
+                      className="icon"
+                      onClick={() => inspect(s.name)}
+                      aria-label={t("Details") + " - " + s.name}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+    </>
+  );
+}

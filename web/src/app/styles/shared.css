@@ -1,0 +1,103 @@
+.phase {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: fit-content;
+  border-radius: var(--radius-tag);
+  padding: var(--space-4) var(--space-8);
+}
+.controls,
+.search,
+.tip,
+.loading,
+.empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+[aria-pressed="true"] small {
+  color: inherit;
+}
+.loading,
+.empty {
+  justify-content: center;
+  min-height: 220px;
+  color: var(--sub);
+  flex-wrap: wrap;
+}
+.tip,
+[role="alert"] {
+  border-radius: var(--radius-tile);
+  margin-top: var(--space-20);
+  padding: var(--space-12) var(--space-15);
+  line-height: var(--leading-body);
+  background: var(--pale);
+  color: var(--info);
+  font-size: var(--text-body);
+  gap: var(--space-10);
+}
+[role="alert"] {
+  color: var(--alert);
+  background: var(--alert-bg);
+  overflow-wrap: anywhere;
+}
+.search {
+  border: var(--border-width) solid var(--line-control);
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-12);
+  min-height: var(--control);
+  justify-content: center;
+  font-weight: var(--weight-medium);
+  font-size: var(--text-body);
+}
+.search:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-width);
+}
+.link {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: var(--compact-padding);
+  width: 100%;
+  justify-content: start;
+}
+.link svg {
+  margin-left: auto;
+}
+.controls {
+  flex-wrap: wrap;
+}
+.red {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+.green {
+  color: var(--success);
+  background: var(--success-bg);
+}
+.orange {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+.gray {
+  color: var(--sub);
+  background: var(--neutral-bg);
+}
+i {
+  display: block;
+  width: var(--status-dot);
+  height: var(--status-dot);
+  flex: none;
+  background: currentColor !important;
+  border-radius: var(--radius-round);
+}
+@media (max-width: 780px) {
+  .tip {
+    align-items: start;
+  }
+  .tip svg {
+    margin-top: var(--space-2);
+  }
+}

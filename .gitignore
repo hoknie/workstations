@@ -1,0 +1,14 @@
+/target
+.idea
+/var/
+/.env
+.DS_Store
+
+/web/node_modules/
+/web/dist/
+/config/workspace.yaml
+/workspace.yaml
+*.local.yaml
+/config/.env
+/config/var/
+ws

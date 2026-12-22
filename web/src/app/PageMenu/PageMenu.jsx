@@ -1,0 +1,61 @@
+import React, { useEffect, useState } from "react";
+import { Layers, LayoutGrid, Network, ShieldCheck } from "lucide-react";
+
+import { t } from "#i18n";
+
+import "./PageMenu.css";
+
+const pages = [
+  ["list", "Resources", LayoutGrid],
+  ["map", "Map", Network],
+  ["environments", "Environments", Layers],
+  ["admin", "Admin", ShieldCheck],
+];
+
+function readRoute() {
+  const params = new URLSearchParams(location.search);
+  const view = params.get("view");
+  return {
+    view: pages.some(([id]) => id === view) ? view : "list",
+    resource: params.get("resource"),
+  };
+}
+
+export function usePage(close) {
+  const [route, setRoute] = useState(readRoute);
+  useEffect(() => {
+    function restore() {
+      close(null);
+      setRoute(readRoute());
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [close]);
+  function visit(view, resource) {
+    const url = new URL("/", location.origin);
+    if (view !== "list") url.searchParams.set("view", view);
+    if (resource) url.searchParams.set("resource", resource);
+    history.pushState({ internal: true }, "", url);
+    close(null);
+    setRoute({ view, resource });
+    window.scrollTo(0, 0);
+  }
+  return [route, visit];
+}
+
+export function PageMenu({ view, visit }) {
+  return (
+    <div className="pageMenu" role="group" aria-label={t("Sections")}>
+      {pages.map(([id, label, Icon]) => (
+        <button
+          key={id}
+          onClick={() => visit(id)}
+          aria-current={view === id ? "page" : undefined}
+        >
+          <Icon />
+          {t(label)}
+        </button>
+      ))}
+    </div>
+  );
+}

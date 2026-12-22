@@ -1,0 +1,400 @@
+# yaml-language-server: $schema=../workspace.schema.json
+# Example workspace and sandbox configuration.
+# Workstation reads this file. Docker Compose reads the referenced Compose files.
+# Check ports, paths, process names and health checks against your projects.
+#
+# Values can be strings, integers, booleans, lists or maps.
+# IDs are case-sensitive. Display names can change independently.
+# Omit optional sections as needed. Unknown fields and duplicate keys are errors.
+# Load workspace.yaml first, then workspace.local.yaml if present.
+# Maps merge by key. Lists and scalars replace previous values.
+# Profile selections, manual bindings, PIDs and UI state live outside YAML.
+#
+# Paths are relative to workspace or, if omitted, this file's directory.
+# SSH paths and ~ resolve on the remote host. Absolute paths are valid.
+# The shell executes command and run in the selected context. Use only
+# trusted configurations. Keep secrets out of Git and redact them in logs.
+
+version: 1 # Integer schema version. This example uses version 1.
+name: ${COMPOSE_PROJECT_NAME} # Workspace name, formerly scopes.name.
+server:
+  host: 127.0.0.1
+  port: 7311
+  enabled: false # Snapshot API. Generate a token with ws admin generate.
+  # For network access set the interface IP and configure a certificate for public_host.
+  # public_host: dev.example.org
+  # tls: {cert: tls/fullchain.pem, key: tls/server.key}
+ui:
+  port: 7310 # Fixed dashboard port. Use 0 for an available port.
+
+# Substitution uses ${KEY} for the value or an empty string. For missing or
+# empty values, ${KEY:-value} supplies a fallback and ${KEY:?message} fails.
+# Required variables are checked when selecting a resource or scope.
+# Cycles are invalid. The shell expands unbraced variables like $PID.
+# For optional endpoints use ${infrastructure.db.endpoints.postgres.url:-}.
+# Missing endpoints without a fallback are errors.
+# Precedence from highest to lowest is CLI, root env.vars,
+# profile env.vars, control env.vars, root .env, control .env,
+# manager environment and default value. Only available sources apply.
+env: # Global substitution context for YAML and all launch methods.
+  public: [COMPOSE_PROJECT_NAME] # Safe to display in the dashboard. Never include credentials.
+  vars: # String values passed to every launch. Keep secrets out of this map.
+    COMPOSE_PROJECT_NAME: test # Default Compose project and local instance name.
+  file: .env # Defaults to ./.env. An explicitly named file must exist.
+
+# YAML substitutions can read .env and the manager environment.
+# Use inherit to pass additional keys to child processes.
+# Compose uses these values for interpolation. Set environment or env_file
+# in the Compose file to pass them to containers. Only API clients need API keys.
+scopes: # Environments where Workstation can locate resources.
+  default: local # Registry key used without a profile. Replaces current.
+  registry: # Settings by scope ID. Multiple IDs can share a type.
+    local: # Local machine. Uses the controls below.
+      name: Local # Label in the scope selector.
+      type: local # Choose local, sandbox, workstation or dynamic. Only local runs controls.
+      instance: ${COMPOSE_PROJECT_NAME} # Instance name within the scope.
+      read_only: false # Set false to allow changes subject to permissions.
+    dev: # Shared development sandbox.
+      name: Dev # Display name.
+      type: sandbox # Connect to an existing sandbox through its API.
+      url: https://dev.sandbox.example.org # Absolute HTTPS API URL.
+      api_key: ${DEV_SB_API_KEY:-} # Read from .env. An empty value grants no access.
+      read_only: true # Read only status, endpoints and permitted logs.
+    preprod: # Another sandbox of the same type.
+      name: PreProd # Display name.
+      type: sandbox # The type is independent of the scope ID.
+      url: https://preprod.sandbox.example.org # HTTPS URL API PreProd.
+      api_key: ${PREPROD_SB_API_KEY:-} # Defaults to an empty string if unset.
+      read_only: true # Block changes including exec and hooks.
+    dynamic: # Temporary instance provider.
+      name: Dynamic # Display name.
+      type: dynamic # Select or create an instance by name through the API.
+      instance: ${DYNAMIC_INSTANCE:-test} # For example, a branch or task ID.
+      url: https://dyno.sandbox.example.org # Management API HTTPS URL.
+      api_key: ${DYNO_SB_API_KEY:-} # Empty if unset.
+      read_only: true # Allow selection of existing instances only.
+    workstation: # Personal remote workstation.
+      name: Workstation # Display name.
+      type: workstation # Fetch services, status and endpoints from the workstation API.
+      # ca_file: ../tls/ca.pem # Optional PEM path relative to this file for this API's TLS checks.
+      url: https://${WS_NAME:?Set WS_NAME}.workstation.example.org # HTTPS URL. WS_NAME is a DNS label such as feature-42.
+      api_key: ${WS_API_KEY:-} # The API checks credentials on access.
+      read_only: true # Switching profiles leaves remote applications running.
+
+# Selection order is manual binding, profile overrides, profile scope, scopes.default.
+# Remote scopes look up resources by kind and ID through the API without running local commands.
+# Missing remote resources cause an error without a local fallback.
+# Workstation expands local dependencies. Each remote API manages its own graph.
+# Remote checks cover availability and required endpoints.
+default_profile: backend # Optional ID from profiles.
+profiles: # Development scenarios by ID. Each user saves their selection separately.
+  backend: # Backend development profile.
+    name: Backend development # Display name.
+    scope: local # Any scopes.registry ID. Selecting a profile alone starts nothing.
+    env: # Launch environment for this profile.
+      vars: # String variables with lower priority than root env.vars.
+        APP_ENV: development # Example application variable.
+    overrides: # Overrides by resource kind and ID.
+      services: # Keys from services.
+        catalog: # Override for catalog.
+          control: local # Available control name. Runs just up on the host.
+  frontend: # Hybrid profile. Only front runs locally.
+    name: Frontend development # Display name.
+    scope: workstation # Registry ID. Fetch catalog from this workstation.
+    overrides: # Other resources inherit the profile scope.
+      services: # Application service IDs.
+        front: # Service key from services.
+          scope: local # Scope ID for front.
+          control: local # Control key for front. Runs npm run dev.
+  orders: # Develop orders with a local database and remote Kafka.
+    name: Orders development # Display name.
+    scope: dev # Default scope. The dev API supplies Kafka.
+    overrides: # Resource overrides.
+      services: # Service IDs.
+        orders: # ID from services.
+          scope: local # Run orders on this machine.
+          control: compose # Use this service's control.compose.
+      infrastructure: # Infrastructure resource IDs.
+        db: # ID from infrastructure.
+          scope: local # Run PostgreSQL locally with Compose.
+  full-local: # Local definitions. Kafka keeps its explicit SSH workspace.
+    name: Local controls with SSH Kafka # Display name. This profile requires SSH access.
+    scope: local # Use each resource's default control.
+
+# A tag contains one or more nonempty parts separated by colons.
+# Search matches the full tag or any part. Navigation groups by the first part.
+# Tag dependencies require an exact match on the full tag.
+tags: # Navigation settings. Searchable tags need no declaration.
+  infrastructure: # Infrastructure tags.
+    database: # Navigation group for database and database:lite.
+      name: Database # Defaults to the tag key.
+      visible: true # Defaults to true. Set false to hide only the menu entry.
+      icon: database # Optional UI icon ID.
+      order: 10 # Lower numbers come first, then names break ties.
+    queue: # A null value shows the queue group with its key and default icon.
+  services: # Application tags.
+    channel: # Menu group key.
+      name: Channel # Display label.
+      visible: true # Does not affect search or dependency resolution.
+
+connections: # Named connections can replace full workspace URIs.
+  kafka-server: # ID for use in connection.
+    type: ssh # This version supports SSH.
+    host: 192.0.2.23 # Host IP or DNS name. Authenticate via SSH configuration or agent.
+    user: deploy # Dedicated service management user.
+    port: 22 # Integer from 1 to 65535. SSH defaults to 22.
+
+# Each control.compose specifies either ref or its own file.
+# Control settings extend the template. A string env is shorthand for {file: path}.
+# Always set services on the resource. Only listed services are managed.
+# Stopping one resource must never bring down the entire project.
+compose: # Shared Compose project definitions.
+  infra: # Template for db and rabbitmq.
+    workspace: ../../infra # Base for template file and env.file paths, relative to workspace.yaml.
+    file: docker-compose.yml # Resolves to ../../infra/docker-compose.yml.
+    env: .env # Equivalent to ../../infra/.env relative to the configuration directory.
+    project: ${COMPOSE_PROJECT_NAME}-infra # Explicit project name for docker compose -p.
+  orders: # Application template ID.
+    workspace: ../../orders # Local project directory.
+    file: docker-compose.yml # Resolves to ../../orders/docker-compose.yml.
+    project: ${COMPOSE_PROJECT_NAME}-orders # Separate Compose project name.
+
+# read_only defaults to true. A restriction at any level takes precedence.
+# Legacy immutable is equivalent to read_only. Use only one.
+# permissions further restricts operations. The server checks access independently.
+# Starting a read-only dependency checks its availability.
+# If unavailable, the dependent application fails to start with an explanation.
+#
+# env.inherit selects global keys to pass to this launch.
+# env.provide exposes final values for explicit references by direct consumers,
+# such as ${infrastructure.db.env.PGSQL_HOST}. Processes do not import them automatically.
+# COMPOSE_PROJECT_NAME and PGSQL_ROOT_PASSWORD are inputs here.
+# To expose outputs instead, use provide: [COMPOSE_PROJECT_NAME, PGSQL_ROOT_PASSWORD].
+# Keep the password with db in this example. Never publish it via remote endpoints.
+
+infrastructure: # Infrastructure by ID. Prefix references with infra: or i:.
+  db: # PostgreSQL ID. Use infra:db or i:db.
+    name: PostgreSQL # Name in the resource list.
+    tags: [database] # Matches the exact dependency infra:tag:database.
+    control: # Control methods. A single method needs no default.
+      compose: # Launch with Docker Compose.
+        ref: infra # Template key. Inherit workspace, file, env and project.
+        services: [pgsql] # Nonempty list of Compose service names, formerly containers.
+        env: # Map or file path. Extends the template environment here.
+          file: .env # Relative to ../../infra. Repeated to illustrate the full form for ../../infra/.env.
+          inherit: [COMPOSE_PROJECT_NAME, PGSQL_ROOT_PASSWORD] # Input keys. The root .env can supply the password.
+          vars: # String values for this launch.
+            PGSQL_HOST: localhost # Example address for a host client.
+            PGSQL_PORT: "5432" # Published host port as a string.
+            PGSQL_DATABASE: test # Example database name.
+          provide: [PGSQL_HOST, PGSQL_PORT, PGSQL_DATABASE] # Allowed output keys.
+        read_only: false # Allow operations within permissions.
+        permissions: # When present, this map denies omitted operations.
+          start: true # Allow starting a stopped service.
+          stop: true # Allow graceful shutdown.
+          restart: true # Allow restart.
+          logs: true # Allow reading logs.
+          exec: false # Disallow arbitrary container commands.
+          rebuild: false # Disallow image rebuilds.
+          destroy: false # Disallow deleting the resource and its data.
+    endpoints: # Named client endpoints. Remote scopes obtain them from the API.
+      postgres: # Available as ${infrastructure.db.endpoints.postgres.url}.
+        public_url: postgresql://dev.example.org:5432
+        url: postgresql://localhost:5432 # Connection URI from the local host.
+    healthcheck: # Select one check from tcp, http or compose.
+      tcp: # Check that the port accepts connections. This does not test SQL execution.
+        host: localhost # DNS name or IP reachable by the probe.
+        port: 5432 # Integer from 1 to 65535.
+      interval: 5s # Retry interval with ms, s or m suffix.
+      timeout: 3s # Timeout per attempt.
+      retries: 10 # Positive integer retry limit.
+
+  kafka: # Kafka and its UI. The local definition points to a remote SSH host.
+    name: Kafka # Display name.
+    tags: [queue] # Matches infra:tag:queue exactly.
+    control: # Control methods.
+      compose: # Run Compose on the specified SSH host.
+        connection: kafka-server # ID from connections. Omit for a full URI.
+        workspace: /opt/kafka/ # Remote directory. See the equivalent URI below.
+        # workspace: ssh://deploy@192.0.2.23/opt/kafka/ # Full URI ssh://user@host[:port]/path.
+        immutable: true # Legacy read_only: true. Only checks and reads are allowed.
+        file: docker-compose.yml # Remote path relative to /opt/kafka/.
+        env: # Remote Compose environment.
+          file: .env # Remote /opt/kafka/.env. Contents stay on the remote host.
+        services: [kafka, kafka-ui] # Services in one Compose project.
+        project: kafka # Must match the running remote project name.
+    endpoints: # Verify reachability from the client network.
+      broker: # Endpoint key for Kafka clients.
+        public_url: dev.example.org:9092
+        url: 192.0.2.23:9092 # Match host:port to the broker's advertised listeners.
+
+  rabbitmq: # RabbitMQ broker ID.
+    name: RabbitMQ # Display name.
+    tags: [queue] # Selecting queue includes both kafka and rabbitmq.
+    control: # Control methods.
+      compose: # Inline definition of the same project as compose.infra.
+        file: ../../infra/docker-compose.yml # Relative to workspace.yaml because workspace is omitted.
+        project: ${COMPOSE_PROJECT_NAME}-infra # Same project name as db.
+        env: ../../infra/.env # Short form of env.file. Use ref: infra to replace file, project and env.
+        services: [rabbitmq, rabbitmq-admin] # Compose services managed together.
+        read_only: false # Allow start, stop and restart.
+    endpoints: # Client endpoints.
+      amqp: # Broker connection name.
+        url: amqp://localhost:5672 # Connection URI from the host.
+      management: # Web interface name.
+        url: http://localhost:15672 # Browser HTTP URL.
+
+  sqlite: # Resource managed by a single command.
+    name: SQLite # Display name.
+    tags: ["database:lite"] # Grouped under database. Search by database, lite or database:lite. Excluded from infra:tag:database.
+    control: # Control methods.
+      command: sqlite # One-shot host command. Requires the sqlite executable.
+      read_only: false # Allow manual execution of the short command form.
+
+# dependencies accepts strings or objects. A bare name refers to an application.
+# catalog = service:catalog = s:catalog. infra:db = i:db. Always mark tags explicitly.
+# Use infra:tag:database or service:tag:channel. "i:#database" and "s:#channel" also work.
+# Explicit tag references replace i:database and i:queue to avoid collisions.
+# Exact matches expand to a deduplicated resource list.
+# Cycles, unknown required IDs and unmatched required tags fail before startup.
+# The default condition is started for managed local resources and available for
+# remote or read-only ones. healthy waits for a check and completed for a successful exit.
+# Start dependencies before consumers. Stop in reverse order.
+# Keep shared dependencies running while other running services need them.
+#
+# Examples of dependency objects (inactive):
+#   - tag: queue # Full tag name.
+#     kind: infrastructure # Search infrastructure or services.
+#   - service: orders # Application service ID.
+#     optional: true # Defaults to false. Allow startup if unavailable.
+#     condition: healthy # started, healthy, completed or available.
+#
+# Multiple launch methods require control.default unless explicitly selected.
+# control.scopes lists the allowed scope IDs for a method.
+# Both when.modes and when.scopes apply. on_dev: true is shorthand for
+# when: {scopes: [local], modes: [development]}. This excludes the dev sandbox.
+# Hooks run automatically on events. Actions run manually from the UI.
+# target: host uses the executor's workspace. container runs inside the service.
+# Multiple Compose services require service for target: container.
+# Compose commands default to the container. Local commands run on the host.
+
+services: # Application services by ID.
+  orders: # A profile or template can share this service ID.
+    name: Orders # Display name.
+    description: Orders API # Short description on the service card.
+    icon: calendar # UI icon key.
+    tags: [channel, "cs:orders"] # Search by channel, cs, orders or cs:orders.
+    links: # Card links by label. Replace these examples with your URLs.
+      Swagger: http://localhost:8081/swagger # Local documentation URL.
+      Grafana: https://grafana.example.com # Monitoring URL.
+      GitLab: https://gitlab.example.com/orders # Repository URL.
+    dependencies: # Direct dependencies without tag selection.
+      - i:db # Infrastructure ID equivalent to infra:db.
+      - i:kafka # Infrastructure ID. The orders profile uses dev.
+    control: # Control methods.
+      compose: # Manage with Compose.
+        ref: orders # Template for ../../orders/docker-compose.yml.
+        services: [orders] # Compose service names.
+        read_only: false # Allow startup and manual actions.
+        hooks: # Ordered commands by event.
+          after_start: # Runs automatically after launch. This example prints a message.
+            - command: 'echo "Orders started"' # Shell command. Failure stops the hook sequence.
+              target: host # Choose host or container. Runs from ../../orders here.
+          before_stop: # Run before graceful shutdown.
+            - command: 'echo "Stopping orders"' # Replace with just down if your project supports it.
+              target: host # Host shell context.
+        actions: # Manual commands by ID.
+          fresh: # Action ID replacing the old control.compose.fresh.
+            name: Fresh install # Button label.
+            command: just up # Command inside the orders container.
+            target: container # Run in an existing container.
+            service: orders # Name from control.compose.services.
+          migrate: # Manual action ID.
+            name: Run migrations # Display name.
+            command: just migrate # Example shell command requiring the project's migrate command.
+            target: container # Run inside a container.
+            service: orders # Compose service name.
+          cache_clear: # Manual action ID.
+            name: Clear cache # Display name.
+            command: just cache-clear # Example cache reset command.
+            target: container # Execution context.
+            service: orders # Compose service name.
+          build: # Manual host build ID.
+            name: Build image # Display name.
+            command: docker compose -p "${COMPOSE_PROJECT_NAME}-orders" build orders # Shell command in the project directory.
+            target: host # Run on the Compose host.
+    endpoints: # Service endpoints.
+      http: # API endpoint ID.
+        url: http://localhost:8081 # URL for a local client.
+
+  catalog: # Catalog service ID.
+    name: Catalog # Display name.
+    tags: ["ds:catalog"] # Search by ds, catalog or ds:catalog.
+    dependencies: # Dependencies by exact tag.
+      - infra:tag:database # Only db matches. SQLite has the distinct tag database:lite.
+      - infra:tag:queue # Both brokers match, kafka and rabbitmq.
+    control: # Alternative launch methods. Only one is active at a time.
+      default: compose # Launch method unless overridden by the profile.
+      compose: # First option, run in a container.
+        file: ../../catalog/docker-compose.yml # Path relative to workspace.yaml.
+        project: ${COMPOSE_PROJECT_NAME}-catalog # Independent Compose project name.
+        services: [catalog-api] # Compose uses catalog-api while Workstation uses catalog.
+        read_only: false # Enable management and manual actions.
+        actions: # Manual commands.
+          fresh: # Example action ID.
+            name: Fresh install # Action label in the UI.
+            command: just up # Run inside catalog-api.
+            target: container # Choose host or container.
+            service: catalog-api # Name from this control's services list.
+      local: # Second option, run a local process.
+        workspace: ../../catalog # Application working directory.
+        run: just up # Keep the process in the foreground for PID tracking.
+        read_only: false # Enable local process management.
+        when: # Expanded form of on_dev: true.
+          scopes: [local] # Allowed registry IDs.
+          modes: [development] # Allowed modes from development and production.
+    endpoints: # The workstation API supplies remote addresses.
+      http: # Endpoint referenced by front.
+        url: http://localhost:8080 # Local HTTP URL for browsers and host processes.
+      grpc: # Second protocol ID.
+        url: localhost:9090 # Address in host:port format for gRPC clients.
+    healthcheck: # Local catalog readiness check for either launch method.
+      http: # Send an HTTP GET.
+        url: http://localhost:8080/health # HTTP or HTTPS probe URL.
+        statuses: [200] # Accepted HTTP status codes from 100 to 599.
+      interval: 5s # Interval between attempts.
+      timeout: 3s # Timeout for one request.
+      retries: 10 # Positive integer attempt limit.
+
+  front: # The frontend profile runs front locally with a remote catalog.
+    name: Frontend # Display name.
+    tags: ["front:public"] # Search by front, public or front:public.
+    dependencies: # Direct application dependency.
+      - catalog # Bare names resolve in services. Check remote catalog through the API.
+    control: # Launch methods.
+      local: # Process on the developer's machine.
+        workspace: ~/projects/front # The shell-style ~ prefix resolves to the user's home directory.
+        run: npm run dev # Shell command. Workstation records the PID and tracks the process group.
+        env: # Expanded form of env: .env.
+          file: .env # Resolves to ~/projects/front/.env.
+          vars: # Process variables expand after scope selection.
+            VITE_API_URL: ${services.catalog.endpoints.http.url} # Selected catalog URL. The frontend profile obtains it from workstation.
+        immutable: false # Equivalent to read_only: false. Enable management and actions.
+        stop: # Shutdown settings for the process and its children.
+          signal: SIGTERM # Use SIGTERM or SIGINT for graceful shutdown.
+          timeout: 10s # Wait this long before forcing remaining processes to exit.
+        actions: # Custom actions.
+          fresh: # Original command: kill -9 $PID && npm run dev
+            name: Restart frontend # Button text.
+            operation: restart # Use start, stop or restart in place of command. restart stops then runs again.
+          install: # Dependency installation action ID.
+            name: Install dependencies # Display name.
+            command: npm ci # Run in the frontend workspace.
+            target: host # Execute locally.
+          build: # Build action ID.
+            name: Build # Display name.
+            command: npm run build # Run the build script from package.json.
+            target: host # Command context.
+    endpoints: # Application endpoints.
+      http: # Web UI ID.
+        url: http://localhost:3000 # Browser URL. Check the development server port.

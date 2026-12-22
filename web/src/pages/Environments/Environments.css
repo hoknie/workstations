@@ -1,0 +1,137 @@
+.environmentLayout {
+  --placement-width: 245px;
+  grid-template-columns: minmax(var(--placement-width), 30%) minmax(0, 1fr);
+}
+.profileOptions,
+.scopeList {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.profileOptions {
+  gap: var(--space-6);
+  margin-top: var(--space-16);
+}
+.profileOptions button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  position: relative;
+  padding: var(--space-12);
+  text-align: left;
+  border-color: transparent;
+}
+.profileOptions strong {
+  width: 100%;
+  padding-right: var(--space-20);
+  line-height: var(--leading-body);
+}
+.profileOptions svg {
+  position: absolute;
+  right: var(--space-10);
+  top: var(--space-12);
+}
+.profileOptions button[aria-pressed="true"] {
+  background: var(--pale);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.environmentPage code {
+  color: var(--sub);
+}
+.environmentLayout :is(h2, h3) small,
+.scopeTitle small,
+.profileOptions small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  background: var(--neutral-bg);
+  border-radius: var(--radius-tag);
+  font-weight: var(--weight-medium);
+  letter-spacing: normal;
+  padding: var(--space-3) var(--space-7);
+}
+.profileOptions .activeProfile {
+  color: var(--success);
+  background: var(--success-bg);
+}
+.scopeHeading {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-2);
+}
+.scopeTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  flex-wrap: wrap;
+}
+.scopeTitle div {
+  flex: 1 1 180px;
+  display: grid;
+  gap: var(--space-4);
+}
+.scopeTitle small svg {
+  width: var(--icon-tag);
+}
+.scopeIcon {
+  background: var(--pale);
+  color: var(--accent);
+  border-radius: var(--radius-card);
+  padding: var(--space-11);
+  display: flex;
+}
+.scopeIcon svg {
+  width: var(--icon-brand);
+  height: var(--icon-brand);
+}
+.placementGroup {
+  margin-top: var(--space-16);
+  padding-top: var(--space-16);
+  border-top: var(--border);
+}
+.placementGroup ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-8);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--placement-width)), 1fr)
+  );
+}
+.placementGroup li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-10);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+.placementGroup li svg {
+  color: var(--accent);
+}
+.placementGroup li small {
+  margin-left: auto;
+}
+@media (max-width: 780px) {
+  .environmentLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profileOptions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profileOptions button {
+    border-color: var(--line);
+    padding: var(--space-9);
+    align-content: start;
+  }
+}
+@media (max-width: 440px) {
+  .profileOptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

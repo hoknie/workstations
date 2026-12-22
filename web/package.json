@@ -1,0 +1,50 @@
+{
+  "name": "workstation",
+  "private": true,
+  "imports": {
+    "#api/*": "./src/api/*.mjs",
+    "#app/*.css": "./src/app/*.css",
+    "#app/*": "./src/app/*/*.jsx",
+    "#features/activity/*.css": "./src/features/activity/*.css",
+    "#features/activity/*": "./src/features/activity/*/*.jsx",
+    "#features/logs/*": "./src/features/logs/*/*.jsx",
+    "#features/operations/stageName": "./src/features/operations/stageName.mjs",
+    "#features/operations/*": "./src/features/operations/*/*.jsx",
+    "#features/resources/icons": "./src/features/resources/icons.mjs",
+    "#features/resources/*": "./src/features/resources/*/*.jsx",
+    "#hooks/*": "./src/hooks/*.mjs",
+    "#i18n": "./src/i18n/locale.mjs",
+    "#i18n/*": "./src/i18n/*.mjs",
+    "#model/*": "./src/model/*.mjs",
+    "#pages/*": "./src/pages/*/*.jsx",
+    "#pages/map/*": "./src/pages/map/*/*.jsx",
+    "#pages/resources/*.css": "./src/pages/resources/*.css",
+    "#pages/resources/*": "./src/pages/resources/*/*.jsx",
+    "#ui/*": "./src/ui/*/*.jsx"
+  },
+  "scripts": {
+    "build": "esbuild src/main.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/app.js",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "fix": "npm run lint:fix && npm run format",
+    "check": "npm run lint && npm run format:check"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "@xyflow/react": "13.1.0",
+    "lucide-react": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "esbuild": "0.25.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3"
+  }
+}

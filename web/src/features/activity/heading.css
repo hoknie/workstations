@@ -1,0 +1,15 @@
+.activityHeading {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.activityHeading strong {
+  font-weight: var(--weight-semibold);
+}
+.activityHeading > span {
+  color: var(--sub);
+  font-size: var(--text-small);
+  font-weight: var(--weight-normal);
+}

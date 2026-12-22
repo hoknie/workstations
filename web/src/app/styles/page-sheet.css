@@ -1,0 +1,61 @@
+.pageSheet h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.pageSheet {
+  max-width: 1160px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.pageSheet > p {
+  color: var(--sub);
+  margin-top: var(--space-6);
+}
+.pageGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin-top: var(--space-18);
+  align-items: start;
+}
+.pageGrid section {
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius-panel);
+  padding: var(--panel-padding);
+  min-width: 0;
+  font-size: var(--text-body);
+  color: var(--sub);
+}
+.pageGrid h2 {
+  color: var(--ink);
+  font-size: var(--text-section);
+  letter-spacing: -0.3px;
+}
+.pageGrid :is(h2, h3) svg {
+  color: var(--accent);
+}
+.pageGrid .link {
+  color: var(--ink);
+  padding: var(--space-9) var(--space-10);
+}
+.pageSheet :is(button, a, code) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pageSheet .controls {
+  flex-wrap: wrap;
+}
+.pageGrid p {
+  margin: var(--space-12) 0 var(--space-16);
+}
+@media (max-width: 780px) {
+  .pageGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pageGrid section {
+    padding: var(--panel-padding-small);
+  }
+}

@@ -1,0 +1,36 @@
+.selectField.themeField {
+  width: var(--control);
+  flex: none;
+}
+.themeField select {
+  height: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  line-height: normal;
+  border: var(--border);
+  box-shadow: none;
+}
+.themeField svg:first-child {
+  left: 50%;
+  translate: -50% -50%;
+  color: var(--ink);
+}
+.themeField .selectValue,
+.themeField svg:last-child {
+  display: none;
+}
+.themeField:has(select:is(:hover, :focus-visible)) svg:first-child {
+  color: var(--accent);
+}
+.themeField select:hover {
+  background: var(--pale);
+}
+@media (forced-colors: active) {
+  .themeField select {
+    color: transparent;
+    forced-color-adjust: none;
+  }
+  .themeField svg:first-child {
+    color: ButtonText;
+  }
+}

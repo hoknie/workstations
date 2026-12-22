@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../workspace.schema.json
+# Minimal local workspace. Only Node.js is required.
+version: 1
+name: Workstation
+server:
+  host: 127.0.0.1
+  port: 7311
+  enabled: false # Snapshot API. Generate a token with ws admin generate.
+ui:
+  port: 7310 # Fixed dashboard port. Use 0 for an available port.
+env:
+  file: .env
+  template: .env.example
+  public: [HTTP_PORT]
+scopes:
+  default: local
+  registry:
+    local: {name: Local, type: local, read_only: false}
+profiles:
+  alternate:
+    name: Alternate port
+    scope: local
+    env: {vars: {HTTP_PORT: "8091"}}
+services:
+  api:
+    name: Demo API
+    description: Local HTTP server with JSON responses
+    icon: server
+    endpoints:
+      http: {url: 'http://127.0.0.1:${HTTP_PORT}'}
+    healthcheck:
+      http: {url: 'http://127.0.0.1:${HTTP_PORT}'}
+      interval: 250ms
+      retries: 20
+    control:
+      local:
+        read_only: false
+        wait_healthy: true
+        env: {inherit: [HTTP_PORT]}
+        run: |
+          exec node -e '
+            const http = require("node:http")
+            const port = Number(process.env.HTTP_PORT)
+            http.createServer((req, res) => {
+              res.setHeader("Content-Type", "application/json")
+              res.end(JSON.stringify({status: "ok"}))
+            }).listen(port, "127.0.0.1", () => console.log("Listening on port", port))
+          '
+        actions:
+          version: {name: Node.js version, command: node --version}

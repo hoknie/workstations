@@ -1,0 +1,174 @@
+import React, { useEffect, useState } from "react";
+import {
+  Box,
+  Check,
+  Cloud,
+  Layers,
+  LockKeyhole,
+  Monitor,
+  Pin,
+  Server,
+} from "lucide-react";
+
+import { iconFor } from "#features/resources/icons";
+
+import { serverMessage, t } from "#i18n";
+
+import { groups, methods } from "#model/workspace";
+
+import "./Environments.css";
+
+export function Environments({ workspace }) {
+  const { data, socket, online, scopeName } = workspace;
+  const [choice, setChoice] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const profile = choice ?? data.profile;
+  const active = profile === data.profile;
+  const profiles = data.default_profile
+    ? data.profiles
+    : [
+        { id: "", name: t("Base settings"), scope: data.default_scope },
+        ...data.profiles,
+      ];
+  const selected = profiles.find((item) => item.id === profile);
+
+  useEffect(() => {
+    setPreview(null);
+    if (active || !online) return;
+    let current = true;
+    socket.current
+      .request({ action: "placement", profile })
+      .then((result) => {
+        if (current) setPreview(result);
+      })
+      .catch((error) => {
+        if (current)
+          setPreview({ profile, error: error.cause ?? error.message });
+      });
+    return () => {
+      current = false;
+    };
+  }, [profile, active, online, socket]);
+
+  const result = preview?.profile === profile ? preview : null;
+  const resources = active ? data.services : result?.resources;
+  const details = new Map(data.services.map((row) => [row.name, row]));
+  return (
+    <main className="pageSheet environmentPage">
+      <h1>{t("Environments and profiles")}</h1>
+      <p>
+        {t(
+          "Select a profile to preview its resources without switching the stack.",
+        )}
+      </p>
+      <div className="pageGrid environmentLayout">
+        <section className="profileBrowser" aria-label={t("Profiles")}>
+          <h2>
+            <Layers />
+            {t("Profiles")}
+            <small>{profiles.length}</small>
+          </h2>
+          <div className="profileOptions">
+            {profiles.map((item) => (
+              <button
+                key={item.id}
+                aria-pressed={item.id === profile}
+                onClick={() =>
+                  setChoice(item.id === data.profile ? null : item.id)
+                }
+              >
+                <strong>{item.name || item.id}</strong>
+                <code>{item.id}</code>
+                {item.id === profile && <Check />}
+                {item.id === data.profile && (
+                  <small className="activeProfile">{t("Active profile")}</small>
+                )}
+                {item.id === data.default_profile && (
+                  <small>{t("Default")}</small>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+        <div className="scopeList" aria-live="polite">
+          <div className="scopeHeading">
+            <h2>{selected?.name || profile}</h2>
+            <small>
+              {t("Profile scope")} ·{" "}
+              {scopeName(active ? data.target : selected?.scope)}
+            </small>
+          </div>
+          {!resources && (
+            <p role="status">
+              {!online
+                ? t("Disconnected")
+                : result?.error
+                  ? serverMessage(result.error)
+                  : t("Loading...")}
+            </p>
+          )}
+          {resources &&
+            data.scopes.map((scope) => {
+              const local = scope.type === "local";
+              const Icon = local ? Monitor : Cloud;
+              const rows = resources.filter((row) => row.scope === scope.id);
+              return (
+                <section key={scope.id} className="scopeCard">
+                  <div className="scopeTitle">
+                    <span className="scopeIcon">
+                      <Icon />
+                    </span>
+                    <div>
+                      <h2>{scope.name || scope.id}</h2>
+                      <code>{scope.id}</code>
+                    </div>
+                    <small>{local ? t("Local") : scope.type}</small>
+                    {(!local || scope.read_only || data.preview) && (
+                      <small>
+                        <LockKeyhole />
+                        {t("Read only")}
+                      </small>
+                    )}
+                  </div>
+                  {!rows.length && <p>{t("No resources in this profile")}</p>}
+                  {Object.entries(groups).map(([kind, label]) => {
+                    const items = rows.filter(
+                      (row) => details.get(row.name)?.kind === kind,
+                    );
+                    if (!items.length) return null;
+                    return (
+                      <div className="placementGroup" key={kind}>
+                        <h3>
+                          {t(label)}
+                          <small>{items.length}</small>
+                        </h3>
+                        <ul>
+                          {items.map((row) => {
+                            const detail = details.get(row.name);
+                            const ResourceIcon = iconFor(
+                              detail.icon,
+                              kind === "app" ? Box : Server,
+                            );
+                            return (
+                              <li key={row.name} title={row.name}>
+                                <ResourceIcon />
+                                <span>{detail.title || row.name}</span>
+                                {row.binding && (
+                                  <Pin aria-label={t("Manual binding")} />
+                                )}
+                                <small>{t(methods[row.control])}</small>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </section>
+              );
+            })}
+        </div>
+      </div>
+    </main>
+  );
+}

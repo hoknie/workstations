@@ -1,0 +1,117 @@
+.logView {
+  background: var(--log-bg);
+  border-radius: var(--radius-card);
+  color: var(--log-ink);
+  overflow: hidden;
+}
+.logHeader {
+  display: flex;
+  gap: var(--space-9);
+  align-items: center;
+  padding: var(--space-12) var(--space-16);
+  background: var(--log-header);
+  color: var(--log-ink);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+.logHeader span {
+  margin-left: auto;
+  font-weight: var(--weight-normal);
+  font-size: var(--text-small);
+  color: var(--log-sub);
+}
+.logBody {
+  overflow-anchor: none;
+  max-height: max(260px, calc(100dvh - var(--viewport-reserve)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--log-scrollbar) transparent;
+  font:
+    var(--text-small) / var(--leading-relaxed) ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  padding: var(--space-6) 0;
+}
+.logBody:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.logRow {
+  display: grid;
+  grid-template-columns: 3.8em minmax(0, 1fr);
+  gap: var(--space-14);
+  padding: var(--space-7) var(--space-15) var(--space-7) 0;
+}
+.logRow + .logRow {
+  border-top: var(--border-width) solid var(--log-divider);
+}
+.logRow:hover {
+  background: var(--log-hover);
+}
+.lineNumber {
+  text-align: right;
+  color: var(--log-number);
+  border-right: var(--border-width) solid var(--log-gutter);
+  padding-right: var(--space-12);
+  user-select: none;
+}
+.logMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-micro);
+  color: var(--log-source);
+}
+.logMeta time,
+.logEmpty {
+  color: var(--log-time);
+}
+.logMeta b {
+  font-size: var(--text-micro);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-tag);
+  color: var(--log-sub);
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+.logMeta b[data-level="INFO"],
+.logMeta b[data-level="NOTICE"] {
+  color: var(--log-success);
+}
+.logMeta b[data-level^="WARN"] {
+  color: var(--log-warning);
+}
+.logMeta
+  b:is([data-level="ERROR"], [data-level="FATAL"], [data-level="PANIC"]) {
+  color: var(--log-error);
+}
+.logMessage {
+  white-space: pre-wrap;
+  tab-size: 2;
+}
+.logRow details {
+  color: var(--log-details);
+  margin-top: var(--space-4);
+}
+.logRow summary {
+  cursor: pointer;
+  font-size: var(--text-small);
+}
+.logRow summary:is(:hover, :focus-visible) {
+  background: var(--log-chip);
+}
+.logEmpty {
+  padding: var(--space-24);
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .logRow {
+    grid-template-columns: 3.2em minmax(0, 1fr);
+    gap: var(--space-9);
+    padding-right: var(--space-10);
+  }
+  .logMeta {
+    font-size: var(--text-micro);
+  }
+}

@@ -1,0 +1,134 @@
+.selectField {
+  --select-start: var(--space-11);
+  --select-end: calc(var(--space-10) + var(--icon) + var(--space-7));
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  color: var(--sub);
+}
+.selectField:has(> svg:first-child) {
+  --select-start: calc(var(--space-12) + var(--icon) + var(--space-8));
+}
+.selectField .selectValue {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  left: var(--select-start);
+  right: var(--select-end);
+  font-size: var(--text-body);
+  font-weight: var(--weight-select);
+  text-align: left;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.selectField select:disabled + .selectValue,
+.selectField:has(select:disabled) svg {
+  color: var(--disabled-ink);
+}
+.selectField select:disabled {
+  background: var(--disabled-bg);
+  box-shadow: none;
+}
+.selectField svg {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.selectField svg:first-child {
+  left: var(--space-12);
+  color: var(--accent);
+  z-index: 1;
+}
+.selectField svg:last-child {
+  right: var(--space-10);
+  transition: rotate 0.15s;
+}
+.selectField:has(:open) svg:last-child {
+  rotate: 180deg;
+}
+.selectField select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  padding: 0 var(--select-end) 0 var(--select-start);
+  color: transparent;
+  background: var(--surface);
+  min-height: var(--select-height);
+  font-weight: var(--weight-select);
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: var(--shadow-control);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.selectField option {
+  background: var(--surface);
+  color: var(--ink);
+}
+@media (forced-colors: active) {
+  .selectField .selectValue {
+    display: none;
+  }
+  .selectField select {
+    color: ButtonText;
+  }
+}
+.selectField select:enabled:hover {
+  border-color: var(--control-hover);
+}
+.selectField select:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+@supports (appearance: base-select) {
+  .selectField select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  .selectField select {
+    line-height: var(--select-inner);
+  }
+  .selectField select::picker-icon {
+    display: none;
+  }
+  select::picker(select) {
+    padding: var(--space-5);
+    margin-block: var(--space-5);
+    color: var(--ink);
+    border-radius: var(--radius-card);
+    border: var(--border);
+    box-shadow: var(--shadow-popover);
+    max-height: min(340px, 45dvh);
+    max-width: calc(100vw - 2 * var(--space-12));
+    background: var(--surface);
+  }
+  option {
+    padding: var(--space-9) var(--space-10);
+    border-radius: var(--radius-badge);
+    font-size: var(--text-body);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    gap: var(--space-10);
+  }
+  option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent);
+  }
+  .selectField option:hover,
+  .selectField option:focus-visible {
+    background: var(--surface-muted);
+  }
+  .selectField option:checked {
+    background: var(--pale);
+    color: var(--accent);
+    font-weight: var(--weight-semibold);
+  }
+}

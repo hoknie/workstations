@@ -1,0 +1,178 @@
+import React from "react";
+import {
+  Box,
+  ChevronLeft,
+  ChevronRight,
+  Network,
+  Play,
+  Server,
+  Tag,
+} from "lucide-react";
+
+import { Actions } from "#features/resources/Actions";
+import { Addresses } from "#features/resources/Addresses";
+import { EnvironmentSelector } from "#features/resources/EnvironmentSelector";
+import { iconFor } from "#features/resources/icons";
+import { LaunchVariables } from "#features/resources/LaunchVariables";
+import { ProfileSelector } from "#features/resources/ProfileSelector";
+import { ResourceBadge } from "#features/resources/ResourceBadge";
+
+import { serverMessage, t } from "#i18n";
+
+import { describe } from "#model/status";
+import { groups, methods, rowTags } from "#model/workspace";
+
+import "./ResourceDetail.css";
+
+export function ResourceDetail({
+  workspace,
+  selected,
+  inspect,
+  route,
+  visit,
+  showTag,
+}) {
+  const { data, disabled, run } = workspace;
+  const all = data.services;
+  function related(names) {
+    return names.length
+      ? names.map((name) => {
+          const dep = all.find((s) => s.name === name);
+          return dep ? (
+            <button
+              key={name}
+              className="link relatedResource"
+              title={name}
+              onClick={() => inspect(name)}
+            >
+              <span>{dep.title || name.replace(/^i:/, "")}</span>
+              <ResourceBadge s={dep} />
+              <ChevronRight />
+            </button>
+          ) : (
+            name
+          );
+        })
+      : t("None");
+  }
+
+  const DetailIcon =
+    selected && iconFor(selected.icon, selected.kind === "app" ? Box : Server);
+  return (
+    <main className="pageSheet detailPage">
+      <button
+        className="link backLink"
+        onClick={() =>
+          history.state?.internal ? history.back() : visit(route.view)
+        }
+      >
+        <ChevronLeft />
+        {route.view === "map" ? t("Back to map") : t("Back to resources")}
+      </button>
+      <section className="identity">
+        <div className="identityTop">
+          <b>
+            <DetailIcon />
+          </b>
+          <div>
+            <small>
+              {t(groups[selected.kind])} - {selected.name}
+            </small>
+            <h1>{selected.title || selected.name}</h1>
+          </div>
+          <ResourceBadge s={selected} />
+        </div>
+        {selected.description && <p>{selected.description}</p>}
+        <div className="controls tags">
+          {rowTags(data, selected).map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                showTag(selected.kind, t);
+              }}
+            >
+              <Tag />
+              {t}
+            </button>
+          ))}
+        </div>
+        <dl className="facts">
+          <div>
+            <dt>{t("Environment")}</dt>
+            <dd>
+              <EnvironmentSelector row={selected} workspace={workspace} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("Control")}</dt>
+            <dd>
+              {t(methods[selected.control]) || selected.control}
+              {selected.connection && " - " + selected.connection}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("Profile")}</dt>
+            <dd>
+              <ProfileSelector workspace={workspace} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("Ports")}</dt>
+            <dd>{selected.ports.join(", ") || "-"}</dd>
+          </div>
+        </dl>
+        {selected.detail && (
+          <p className="detail">{serverMessage(selected.detail)}</p>
+        )}
+        {selected.status && <p>{serverMessage(describe(selected.status))}</p>}
+        {!data.preview && (
+          <Actions s={selected} run={run} disabled={disabled} full />
+        )}
+        <LaunchVariables row={selected} />
+      </section>
+      <div className="pageGrid">
+        {!!selected.actions?.length && (
+          <section>
+            <h3>{t("Actions")}</h3>
+            <div className="controls tasks">
+              {selected.actions.map((t) => (
+                <button
+                  key={t.id}
+                  disabled={disabled || data.preview}
+                  onClick={() => run("action", [selected.name], false, t)}
+                >
+                  <Play />
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <section>
+          <h3>
+            <Network />
+            {t("Dependencies")}
+          </h3>
+          {related(selected.dependencies)}
+        </section>
+        <section>
+          <h3>{t("Used by")}</h3>
+          {related(
+            all
+              .filter((s) => s.dependencies.includes(selected.name))
+              .map((s) => s.name),
+          )}
+        </section>
+        <Addresses title={t("Endpoints")} values={selected.endpoints} />
+        <Addresses
+          title={t("Web links")}
+          values={Object.fromEntries(
+            Object.entries(selected.links || {}).filter(
+              ([k, v]) => selected.endpoints?.[k] !== v,
+            ),
+          )}
+        />
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,182 @@
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces, content and interaction */
+  --canvas: light-dark(#f6f8fc, #10141e);
+  --surface: light-dark(#fff, #191f2d);
+  --surface-muted: light-dark(#f5f7fb, #222a3b);
+  --surface-subtle: light-dark(#fbfcfe, #151b28);
+  --surface-hover: light-dark(#f8f9ff, #20293b);
+  --ink: light-dark(#1b263b, #e8ecf7);
+  --sub: light-dark(#65728a, #a6b2ca);
+  --secondary: light-dark(#52627c, #bfcae0);
+  --separator: light-dark(#c4ccda, #909eb8);
+  --disabled-ink: light-dark(#616e85, #99a8c1);
+  --disabled-bg: light-dark(#eef1f6, #252e40);
+  --line: light-dark(#e1e6ef, #313b50);
+  --line-subtle: light-dark(#edf0f6, #293346);
+  --line-control: light-dark(#d9dfeb, #627493);
+  --accent: light-dark(#4e49cd, #b1abff);
+  --on-solid: #fff;
+  --primary: light-dark(#4e49cd, #625be0);
+  --danger-solid: light-dark(#bf3447, #c5304d);
+  --success-solid: #138560;
+  --accent-hover: light-dark(#3833b2, #5852cc);
+  --accent-subtle: light-dark(#f3f3ff, #222440);
+  --accent-line: light-dark(#d2ceff, #474780);
+  --pale: light-dark(#eeedff, #30305b);
+  --focus: light-dark(#938fee, #bbb6ff);
+  --control-hover: light-dark(#a4a5d9, #8986d2);
+  --neutral-bg: light-dark(#f0f3fa, #293246);
+  --neutral-strong: light-dark(#a1adc0, #596987);
+  --infra: light-dark(#107973, #6cd7ca);
+  --infra-bg: light-dark(#e0f6f4, #163c40);
+  --map-edge: light-dark(#94a3bd, #798bab);
+  --map-grid: light-dark(#adb8ce, #40506a);
+
+  /* Feedback and actions */
+  --success: light-dark(#12754e, #74e3b5);
+  --success-action: light-dark(#138560, #61d9ac);
+  --success-bg: light-dark(#e1f7ed, #103e34);
+  --warning: light-dark(#a75704, #ffcb85);
+  --warning-bg: light-dark(#fff3db, #49321b);
+  --danger: light-dark(#bf3447, #ff91a3);
+  --danger-hover: light-dark(#941f32, #ac263f);
+  --danger-bg: light-dark(#ffedf1, #492532);
+  --alert: light-dark(#a82e42, #ffa7b6);
+  --alert-bg: light-dark(#ffe8ec, #442430);
+  --info: light-dark(#40508f, #bfc7ff);
+  --info-muted: light-dark(#5c6283, #b5b9dc);
+
+  /* The terminal keeps its own dark palette in both schemes. */
+  --log-bg: #111a2b;
+  --log-header: #202c42;
+  --log-ink: #e4ebfb;
+  --log-sub: #bdcbe3;
+  --log-time: #a5b6d3;
+  --log-number: #899ab8;
+  --log-scrollbar: #475673;
+  --log-divider: #ffffff0c;
+  --log-gutter: #ffffff15;
+  --log-hover: #ffffff06;
+  --log-source: #b6acff;
+  --log-chip: #293b58;
+  --log-success: #62dbc1;
+  --log-warning: #ffcd78;
+  --log-error: #ff8999;
+  --log-details: #a8c6ff;
+
+  /* Borders, focus and elevation */
+  --border-width: 1px;
+  --border: var(--border-width) solid var(--line);
+  --focus-width: 2px;
+  --focus-ring: var(--focus-width) solid var(--focus);
+  --backdrop: light-dark(#131d3645, #020510aa);
+  --shadow: 0 2px 5px light-dark(#18234405, #03061330);
+  --shadow-control: 0 1px 3px light-dark(#1b263b0a, #03061333);
+  --shadow-tab: 0 1px 4px light-dark(#2028501a, #0306134d);
+  --shadow-focus: 0 0 0 3px light-dark(#5750d61a, #afa9ff38);
+  --shadow-popover:
+    0 10px 35px light-dark(#17244020, #02051080),
+    0 3px 6px light-dark(#17244009, #02051042);
+  --shadow-drawer: -8px 0 40px light-dark(#1221411f, #02051078);
+  --shadow-live:
+    0 1px 0 light-dark(#dcdafa, #41446a),
+    0 4px 12px light-dark(#24215e0c, #03061333);
+
+  /* Spacing */
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-5: 5px;
+  --space-6: 6px;
+  --space-7: 7px;
+  --space-8: 8px;
+  --space-9: 9px;
+  --space-10: 10px;
+  --space-11: 11px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-15: 15px;
+  --space-16: 16px;
+  --space-18: 18px;
+  --space-20: 20px;
+  --space-22: 22px;
+  --space-24: 24px;
+  --space-26: 26px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --page-gutter: 3%;
+  --main-gutter: 3.3%;
+  --main-gutter-tablet: 2.4%;
+  --compact-padding: var(--space-7) var(--space-10);
+  --control-padding: var(--space-6) var(--space-12);
+  --panel-padding: var(--space-22);
+  --panel-padding-small: var(--space-16);
+
+  /* Corners */
+  --radius-tag: 6px;
+  --radius-badge: 8px;
+  --radius-control: 9px;
+  --radius-tile: 10px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-pill: 100vmax;
+  --radius-round: 50%;
+  --radius-inset: calc(var(--radius-card) - var(--border-width));
+
+  /* Typography */
+  --text-micro: 11px;
+  --text-small: 12px;
+  --text-body: 13px;
+  --text-base: 14px;
+  --text-medium: 16px;
+  --text-section: 17px;
+  --text-brand: 18px;
+  --text-heading: 21px;
+  --text-title-small: 23px;
+  --text-title: 27px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --leading-tight: 1.35;
+  --leading-body: 1.5;
+  --leading-relaxed: 1.6;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-select: 550;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Controls, icons and shared layout */
+  --status-dot: 7px;
+  --map-handle: 8px;
+  --progress-height: 9px;
+  --icon-xs: 12px;
+  --icon-tag: 13px;
+  --icon-sm: 14px;
+  --icon-input: 15px;
+  --icon: 16px;
+  --icon-md: 18px;
+  --icon-activity: 19px;
+  --icon-brand: 22px;
+  --icon-detail: 26px;
+  --tile-small: 28px;
+  --control-xs: 30px;
+  --control-sm: 32px;
+  --tile: 34px;
+  --control: 36px;
+  --nav-item: 38px;
+  --select-height: 39px;
+  --tile-large: 52px;
+  --header-height: 66px;
+  --popover-width: 320px;
+  --viewport-reserve: 308px;
+  --control-inner-sm: calc(var(--control-sm) - 2 * var(--border-width));
+  --select-inner: calc(var(--select-height) - 2 * var(--border-width));
+}

@@ -1,0 +1,66 @@
+import { serverMessage, t } from "#i18n";
+
+import { cleanOutput } from "#model/logs";
+
+export const actions = {
+  up: "Starting",
+  restart: "Restarting",
+  stop: "Stopping",
+  switch: "Switch profile",
+  down: "Stopping stack",
+  action: "Action",
+};
+// Store message keys separately from user-supplied names and profile IDs.
+export function formatTitle(title) {
+  if (typeof title === "string") return title;
+  const label = title.name || t(title.key);
+  const subject = title.profiles
+    ? title.profiles.map((id) => id || t("Default")).join(" -> ")
+    : title.target || t("Entire stack");
+  return label + " - " + subject;
+}
+
+export function operation(event) {
+  const state = {
+    ...event,
+    events: [],
+    resources: new Map(),
+    title: {
+      key: actions[event.action] || event.action,
+      target: event.names?.join(", "),
+      profiles:
+        event.action === "switch" && event.nextProfile != null
+          ? [event.profile, event.nextProfile]
+          : undefined,
+    },
+  };
+  return append(state, event.events || []);
+}
+export function append(state, events) {
+  const resources = new Map(state.resources);
+  let latest = state.latest;
+  for (const e of events) {
+    if (e.resource && e.stage !== "log") {
+      resources.set(e.resource, e);
+      if (e.stage !== "queued") latest = e;
+    }
+  }
+  return {
+    ...state,
+    latest,
+    resources,
+    events: state.events.concat(events).slice(-400),
+  };
+}
+
+export function operationOutput(job) {
+  if (!job.summary) return job.output;
+  return job.summary
+    .map(
+      ({ resource, message, output }) =>
+        resource +
+        " - " +
+        (message ? serverMessage(message) : cleanOutput(output)),
+    )
+    .join("\n");
+}

@@ -1,0 +1,58 @@
+.liveBar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--page-gutter);
+  color: var(--info);
+  background: var(--accent-subtle);
+  box-shadow: var(--shadow-live);
+}
+aside .liveBar {
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-tile);
+}
+.liveBar > small {
+  flex-basis: 100%;
+  color: var(--alert);
+}
+.jobTitle {
+  flex: 1;
+  padding: var(--compact-padding);
+  text-align: left;
+  justify-content: start;
+  color: inherit;
+  background: none;
+  border: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+button.jobTitle:disabled {
+  color: inherit;
+  background: transparent;
+  cursor: default;
+}
+.jobTitle small {
+  display: block;
+  margin-top: var(--space-3);
+  font-size: var(--text-small);
+  color: var(--info-muted);
+  font-weight: var(--weight-normal);
+}
+.cancelJob {
+  background: var(--danger-solid);
+  color: var(--on-solid);
+  border-color: transparent;
+  font-weight: var(--weight-semibold);
+}
+.cancelJob:hover:not(:disabled) {
+  color: var(--on-solid);
+  background: var(--danger-hover);
+}
+.cancelJob svg {
+  fill: currentColor;
+  width: var(--icon-xs);
+}

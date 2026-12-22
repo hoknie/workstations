@@ -1,0 +1,9 @@
+.address {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.address button {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-8);
+}

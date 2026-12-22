@@ -1,0 +1,21 @@
+.endpoint {
+  margin-top: var(--space-10);
+  display: grid;
+  gap: var(--space-4);
+}
+.endpoint strong {
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+}
+.pageGrid .endpoint {
+  border-top: var(--border);
+  padding-top: var(--space-12);
+  justify-items: start;
+}
+.pageGrid .endpoint a {
+  min-width: 0;
+}
+.pageGrid .endpoint code {
+  white-space: normal;
+  word-break: break-all;
+}

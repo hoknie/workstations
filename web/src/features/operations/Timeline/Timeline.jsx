@@ -1,0 +1,132 @@
+import React, { useMemo, useState } from "react";
+import { Terminal } from "lucide-react";
+
+import { LogView } from "#features/logs/LogView";
+import { Stage } from "#features/operations/Stage";
+import { stageName } from "#features/operations/stageName";
+
+import { locale, serverMessage, t } from "#i18n";
+
+import { parseLogs } from "#model/logs";
+import { operationOutput } from "#model/operation";
+
+import "./Timeline.css";
+
+export function Timeline({ job, logs, canRead, showResult = true }) {
+  const [filter, setFilter] = useState("");
+  const rows = useMemo(() => {
+    const rows = [];
+    for (const e of job.events) {
+      if (filter && e.resource !== filter) continue;
+      const source = e.resource || "";
+      const prefix = source ? source + " | " : "";
+      if (e.stage === "log" && typeof e.message === "string") {
+        for (const row of parseLogs(e.message))
+          rows.push({
+            ...row,
+            number: rows.length + 1,
+            source: source || row.source,
+            raw: prefix + row.raw,
+          });
+      } else {
+        const message = serverMessage(e.message) || stageName(e.stage);
+        rows.push({
+          source,
+          number: rows.length + 1,
+          time: "",
+          level: "",
+          message,
+          raw: prefix + message,
+        });
+      }
+    }
+    return rows;
+  }, [job.events, filter, locale]);
+  const resources = Array.from(job.resources.values());
+  const settled = resources.filter((e) =>
+    ["running", "done", "stopped", "failed", "cancelled"].includes(e.stage),
+  );
+  const cancelled = job.cancelled;
+  return (
+    <>
+      {showResult && job.complete && (
+        <p
+          role="status"
+          className={
+            "phase " + (cancelled ? "gray" : job.error ? "red" : "green")
+          }
+        >
+          <i />
+          {cancelled ? t("Cancelled") : job.error ? t("Error") : t("Done")}
+        </p>
+      )}
+      {job.error && (
+        <p role={cancelled ? "note" : "alert"}>{serverMessage(job.error)}</p>
+      )}
+      {resources.length > 0 && (
+        <div className="jobSummary">
+          <strong>{t("Resources")}</strong>
+          {!job.complete && (
+            <progress
+              max={resources.length}
+              value={settled.length}
+              aria-label={t("Operation progress")}
+            />
+          )}
+          <span>
+            {job.complete
+              ? resources.length
+              : t("{count} of {total}", {
+                  count: settled.length,
+                  total: resources.length,
+                })}
+          </span>
+        </div>
+      )}
+      <div className="steps">
+        {Array.from(job.resources, ([resource, e]) => (
+          <div className="step" key={resource}>
+            {job.restored ? (
+              <span className="stepFilter">{resource}</span>
+            ) : (
+              <button
+                className="stepFilter"
+                aria-pressed={filter === resource}
+                onClick={() => setFilter(filter === resource ? "" : resource)}
+                title={t("Filter by resource")}
+              >
+                {resource}
+              </button>
+            )}
+            <Stage
+              stage={
+                job.complete &&
+                job.error &&
+                ["queued", "preparing"].includes(e.stage)
+                  ? "skipped"
+                  : e.stage
+              }
+            />
+            {canRead(resource) && (
+              <button
+                className="icon"
+                title={t("Logs") + " " + resource}
+                aria-label={t("Logs") + " " + resource}
+                onClick={() => logs(resource)}
+              >
+                <Terminal />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {filter && (
+        <button onClick={() => setFilter("")}>{t("Show all resources")}</button>
+      )}
+      {rows.length > 0 && <LogView rows={rows} total={rows.length} />}
+      {(job.output || job.summary?.length > 0) && (
+        <pre>{operationOutput(job)}</pre>
+      )}
+    </>
+  );
+}

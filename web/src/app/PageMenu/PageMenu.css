@@ -1,0 +1,42 @@
+.pageMenu,
+.pageMenu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.pageMenu {
+  background: var(--surface-muted);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  gap: var(--space-2);
+}
+.pageMenu button {
+  color: var(--sub);
+  border: 0;
+  background: none;
+  min-height: var(--control-sm);
+  padding: 0 var(--space-12);
+}
+.pageMenu [aria-current] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-tab);
+}
+@media (max-width: 1030px) {
+  .pageMenu {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    order: 2;
+    width: 100%;
+  }
+  .pageMenu button {
+    overflow-wrap: anywhere;
+    padding: var(--space-6) var(--space-8);
+  }
+}
+
+@media (max-width: 570px) {
+  .pageMenu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

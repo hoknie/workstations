@@ -1,0 +1,23 @@
+.activityButton {
+  text-align: left;
+  min-width: 0;
+}
+.activityButton > svg:first-child {
+  color: var(--accent);
+  width: var(--icon-activity);
+  height: var(--icon-activity);
+}
+.activityButton .activityHeading > span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+@media (max-width: 440px) {
+  .last.activityButton {
+    gap: var(--space-6);
+    padding: var(--space-10);
+  }
+  .activityButton > svg:first-child {
+    display: none;
+  }
+}

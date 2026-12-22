@@ -1,0 +1,63 @@
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
+  gap: var(--space-8);
+  max-height: 32dvh;
+  overflow: auto;
+}
+.step {
+  display: flex;
+  align-items: center;
+  border: var(--border);
+  padding: var(--space-5) var(--space-8);
+  gap: var(--space-6);
+  border-radius: var(--radius-tile);
+}
+.step .badge {
+  max-width: 52%;
+  white-space: normal;
+}
+.stepFilter {
+  border: none;
+  justify-content: start;
+  flex: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: var(--compact-padding);
+  font: var(--text-small) var(--font-mono);
+}
+.stepFilter[aria-pressed="true"] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.steps:empty {
+  display: none;
+}
+.jobSummary {
+  display: flex;
+  align-items: center;
+  font-size: var(--text-body);
+  gap: var(--space-12);
+}
+.jobSummary progress {
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--line);
+  height: var(--progress-height);
+  flex: 1;
+  min-width: 0;
+}
+.jobSummary progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.jobSummary progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.jobSummary progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.jobSummary span {
+  color: var(--sub);
+}

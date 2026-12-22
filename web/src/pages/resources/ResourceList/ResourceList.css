@@ -1,0 +1,113 @@
+.intro,
+.filters,
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.layout {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  max-width: 1700px;
+  margin: auto;
+}
+.intro,
+.toolbar {
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+.intro p {
+  margin-top: var(--space-6);
+}
+.intro p span {
+  margin: 0 var(--space-5);
+}
+.last,
+.batch {
+  border-radius: var(--radius-tile);
+  margin-top: var(--space-20);
+  padding: var(--space-12) var(--space-15);
+  line-height: var(--leading-body);
+  font-size: var(--text-body);
+  gap: var(--space-10);
+  background: var(--surface);
+  border: var(--border);
+  width: 100%;
+  justify-content: start;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.batch {
+  margin: 0 0 var(--space-12);
+}
+.last svg:last-child {
+  margin-left: auto;
+}
+.toolbar {
+  margin: var(--space-24) 0 var(--space-14);
+  flex-wrap: wrap;
+}
+.filters {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.filters button {
+  background: transparent;
+  border: 0;
+  color: var(--sub);
+  padding: 0 var(--space-10);
+  min-height: var(--control-sm);
+}
+.filters [aria-pressed="true"] {
+  font-weight: var(--weight-semibold);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 var(--border-width) var(--line),
+    var(--shadow);
+  color: var(--ink);
+}
+.toolbar .search {
+  color: var(--sub);
+}
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: 216px minmax(0, 1fr);
+  }
+}
+@media (max-width: 1030px) {
+  .layout {
+    display: block;
+  }
+}
+@media (max-width: 780px) {
+  .intro,
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .toolbar {
+    gap: var(--space-12);
+    margin: var(--space-18) 0 var(--space-12);
+  }
+  .filters {
+    justify-content: space-between;
+  }
+  .intro button {
+    flex: 1;
+  }
+}
+@media (max-width: 520px) {
+  .intro button {
+    padding: var(--space-6) var(--space-8);
+    font-size: var(--text-small);
+    gap: var(--space-6);
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-5);
+  }
+  .batch strong {
+    width: 100%;
+  }
+}

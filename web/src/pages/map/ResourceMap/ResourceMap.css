@@ -1,0 +1,97 @@
+.resourceMap > p,
+.mapLegend {
+  color: var(--sub);
+  font-size: var(--text-body);
+  margin-top: var(--space-9);
+}
+.mapToolbar,
+.mapLegend,
+.mapLegend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+}
+.mapToolbar {
+  margin: var(--space-18) 0 var(--space-12);
+}
+.mapToolbar .selectField {
+  margin-right: auto;
+  max-width: var(--popover-width);
+  min-width: 0;
+}
+.mapToolbar .icon {
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+}
+.mapCanvas {
+  height: clamp(390px, calc(100dvh - var(--viewport-reserve)), 940px);
+  position: relative;
+  background: var(--surface-subtle);
+  border: var(--border);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.mapCanvas > p {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: var(--sub);
+}
+.mapCanvas .react-flow {
+  color-scheme: inherit;
+  --xy-background-color: var(--surface-subtle);
+  --xy-attribution-background-color: var(--surface);
+}
+.mapCanvas .react-flow__attribution a {
+  color: var(--sub);
+}
+.mapCanvas .react-flow__handle {
+  width: var(--map-handle);
+  height: var(--map-handle);
+  background: var(--map-edge);
+}
+.mapCanvas .mapCard {
+  transition:
+    background-color 130ms,
+    border-color 130ms,
+    color 130ms;
+}
+.mapLegend span:first-child svg {
+  color: var(--accent);
+}
+.mapLegend span:nth-child(2) svg {
+  color: var(--infra);
+}
+.mapMuted:not(:focus-within) .mapCard {
+  color: var(--sub);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.mapMuted:not(:focus-within) .mapCard svg {
+  color: var(--sub);
+  background: var(--neutral-bg);
+}
+.mapLegend {
+  flex-wrap: wrap;
+  gap: var(--space-10) var(--space-20);
+  margin-top: var(--space-14);
+  font-size: var(--text-small);
+}
+.mapLegend span:last-child {
+  margin-left: auto;
+}
+.mapFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+}
+.mapFilters label {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-6);
+  font-size: var(--text-small);
+  color: var(--sub);
+}

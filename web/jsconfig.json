@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react",
+    "noEmit": true
+  },
+  "include": ["src", "tests"]
+}

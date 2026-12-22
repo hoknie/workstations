@@ -1,0 +1,37 @@
+.switchTrack {
+  --knob: 14px;
+  width: calc(2 * var(--knob) + var(--space-4));
+  border-radius: var(--radius-pill);
+  padding: var(--space-3);
+  background: var(--neutral-strong);
+}
+.switchTrack:before {
+  content: "";
+  display: block;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: var(--radius-round);
+  background: var(--on-solid);
+}
+[aria-checked="true"] .switchTrack {
+  background: var(--success-solid);
+}
+[aria-checked="true"] .switchTrack:before {
+  margin-left: auto;
+}
+.apiPath,
+.tokenBox {
+  background: var(--surface-muted);
+  border-radius: var(--radius-tile);
+  padding: var(--space-14);
+  margin: var(--space-16) 0 var(--space-10);
+  color: var(--ink);
+}
+.apiPath strong {
+  color: var(--success);
+}
+.tokenBox code {
+  display: block;
+  margin: var(--space-12) 0;
+  user-select: all;
+}

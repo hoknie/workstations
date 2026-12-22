@@ -1,0 +1,116 @@
+header,
+.brand,
+.project,
+.live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+header {
+  flex-wrap: wrap;
+  background: var(--surface);
+  border-bottom: var(--border);
+  padding: var(--space-12) var(--page-gutter);
+  min-height: var(--header-height);
+  gap: var(--space-16);
+}
+.brand {
+  font-size: var(--text-brand);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.5px;
+}
+.brand b {
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  border-radius: var(--radius-tile);
+  width: var(--tile);
+  height: var(--tile);
+  color: var(--on-solid);
+  flex: none;
+}
+.brand svg {
+  width: var(--icon-brand);
+  height: var(--icon-brand);
+}
+.project {
+  gap: var(--space-16);
+  color: var(--secondary);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.project span {
+  color: var(--separator);
+}
+.live {
+  margin-left: auto;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+  color: var(--sub);
+}
+.mode,
+.demo {
+  background: var(--neutral-bg);
+  border-radius: var(--radius-tag);
+  color: var(--secondary);
+  font-size: var(--text-small);
+  padding: var(--space-5) var(--space-9);
+}
+.demo {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+@media (max-width: 1320px) {
+  header .mode {
+    display: none;
+  }
+}
+@media (max-width: 1200px) {
+  .project,
+  .mode {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .live {
+    display: none;
+  }
+  header {
+    gap: var(--space-10);
+    min-height: 54px;
+    flex-wrap: wrap;
+  }
+  header .headerTools {
+    margin-left: auto;
+  }
+}
+@media (max-width: 520px) {
+  .brand {
+    font-size: var(--text-medium);
+  }
+}
+.headerTools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.headerTools .icon {
+  height: var(--control);
+  width: var(--control);
+  min-height: var(--control);
+}
+@media (max-width: 520px) {
+  header .demo {
+    order: 3;
+  }
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: var(--text-body);
+    gap: var(--space-4);
+  }
+  .headerTools {
+    gap: var(--space-4);
+  }
+}

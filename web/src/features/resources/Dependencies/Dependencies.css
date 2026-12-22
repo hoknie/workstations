@@ -1,0 +1,53 @@
+.deps {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: var(--compact-padding);
+  min-height: var(--control-xs);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--text-small);
+  color: var(--sub);
+  gap: var(--space-5);
+  justify-self: start;
+}
+.dependencyTip > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.dependencyTip {
+  position: fixed;
+  --tip-width: min(var(--popover-width), 100vw - 2 * var(--space-12));
+  width: var(--tip-width);
+  left: clamp(
+    var(--space-12),
+    var(--anchor-left, var(--space-12)),
+    100vw - var(--tip-width) - var(--space-12)
+  );
+  z-index: 20;
+  pointer-events: none;
+  padding: var(--space-15) var(--space-18);
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  border-radius: var(--radius-panel);
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+  max-height: 44vh;
+  overflow: hidden;
+}
+.dependencyTip > div {
+  justify-content: space-between;
+  border-top: var(--border-width) solid var(--line-subtle);
+  padding: var(--space-7) 0;
+}
+.dependencyTip > div:last-child {
+  padding-bottom: 0;
+}
+.dependencyTip h3 svg {
+  color: var(--accent);
+}
+.dependencyTip .badge {
+  flex-shrink: 0;
+}

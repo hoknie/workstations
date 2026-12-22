@@ -1,0 +1,207 @@
+import React, { useLayoutEffect, useSyncExternalStore } from "react";
+import { RefreshCw, Waypoints } from "lucide-react";
+
+import { PageMenu, usePage } from "#app/PageMenu";
+
+import { Admin } from "#pages/Admin";
+import { Environments } from "#pages/Environments";
+import { ResourceMap } from "#pages/map/ResourceMap";
+import { ResourceDetail } from "#pages/resources/ResourceDetail";
+import { ResourceList } from "#pages/resources/ResourceList";
+
+import { ActivityList } from "#features/activity/ActivityList";
+import { Output } from "#features/logs/Output";
+import { LiveBar } from "#features/operations/LiveBar";
+import { Timeline } from "#features/operations/Timeline";
+
+import { Drawer } from "#ui/Drawer";
+import { LanguageSelector } from "#ui/LanguageSelector";
+import { ThemeSelector } from "#ui/ThemeSelector";
+
+import { useActivity } from "#hooks/useActivity";
+import { useFilters } from "#hooks/useFilters";
+import { ACTIVITY, JOB, OUTPUT, useWorkspace } from "#hooks/useWorkspace";
+
+import { locale, serverMessage, subscribeLanguage, t } from "#i18n";
+
+import { formatTitle } from "#model/operation";
+import { can } from "#model/workspace";
+
+import "./App.css";
+
+const currentLanguage = () => locale;
+
+export function App({ token }) {
+  const language = useSyncExternalStore(
+    subscribeLanguage,
+    currentLanguage,
+    currentLanguage,
+  );
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  const selection = useFilters();
+  const workspace = useWorkspace(token, selection);
+  const {
+    data,
+    error,
+    pending,
+    panel,
+    setPanel,
+    result,
+    socket,
+    job,
+    online,
+    refresh,
+    cancel,
+    run,
+  } = workspace;
+  const [route, visit] = usePage(setPanel);
+  const historyItems = useActivity(job);
+  const bar = (open) => (
+    <LiveBar job={job} open={open} cancel={cancel} online={online} />
+  );
+  const openJob = () => setPanel(JOB);
+  const all = data?.services || [];
+  const selected = all.find((s) => s.name === route.resource);
+  const inspect = (name) => visit(route.view, name);
+  if (!data)
+    return (
+      <main className="loading">
+        <LanguageSelector />
+        <ThemeSelector />
+        {bar()}
+        <Waypoints />
+        {serverMessage(error) || t("Connecting to Workstation...")}
+        {error && <button onClick={() => refresh(true)}>{t("Retry")}</button>}
+      </main>
+    );
+  return (
+    <>
+      <header>
+        <div className="brand">
+          <b>
+            <Waypoints />
+          </b>
+          Workstation
+        </div>
+        <PageMenu view={route.view} visit={visit} />
+        <div className="project">
+          <span>/</span>
+          {data.workspace || data.target}
+        </div>
+        {data.mode && <small className="mode">{t(data.mode)}</small>}
+        {data.preview && <span className="demo">{t("Preview")}</span>}
+        <div className="live" role="status">
+          <i className={error ? "red" : pending ? "orange" : "green"} />
+          {error
+            ? t("Disconnected")
+            : pending ||
+              t("Updated at") + " " + data.time.toLocaleTimeString(language)}
+        </div>
+        <div className="headerTools">
+          <LanguageSelector />
+          <ThemeSelector />
+          <button
+            className="icon"
+            onClick={() => refresh(true)}
+            disabled={!!pending}
+            title={t("Refresh")}
+            aria-label={t("Refresh")}
+          >
+            <RefreshCw />
+          </button>
+        </div>
+      </header>
+      {bar(openJob)}
+      {route.resource && !selected && (
+        <main className="empty">
+          {t("Resource not found")}
+          <button onClick={() => visit(route.view)}>{t("Go back")}</button>
+        </main>
+      )}
+      {!route.resource && route.view === "environments" && (
+        <Environments workspace={workspace} />
+      )}
+      {!route.resource && route.view === "admin" && (
+        <Admin socket={socket} online={online} preview={data.preview} />
+      )}
+      {!route.resource && route.view === "map" && (
+        <main className="mapPage">
+          <ResourceMap workspace={workspace} inspect={inspect} />
+        </main>
+      )}
+      {!route.resource && route.view === "list" && (
+        <ResourceList
+          workspace={workspace}
+          selection={selection}
+          inspect={inspect}
+          historyItems={historyItems}
+          openActivity={() => setPanel(ACTIVITY)}
+          openOutput={() => setPanel(OUTPUT)}
+        />
+      )}
+      {selected && (
+        <ResourceDetail
+          key={selected.name}
+          workspace={workspace}
+          selected={selected}
+          inspect={inspect}
+          route={route}
+          visit={visit}
+          showTag={(kind, tag) => {
+            selection.go(kind);
+            selection.setTags([tag]);
+            visit("list");
+          }}
+        />
+      )}
+      {panel === ACTIVITY && (
+        <Drawer wide title={t("Activity history")} close={() => setPanel(null)}>
+          {bar(openJob)}
+          <ActivityList
+            items={historyItems}
+            logs={(name) => run("logs", [name])}
+            canRead={(name) =>
+              all.some((r) => r.name === name && can(r, "logs"))
+            }
+          />
+        </Drawer>
+      )}
+      {panel === JOB && job && (
+        <Drawer
+          wide
+          title={formatTitle(job.title)}
+          close={() => setPanel(null)}
+        >
+          {bar()}
+          <Timeline
+            key={job.id}
+            job={job}
+            logs={(name) => run("logs", [name])}
+            canRead={(name) =>
+              all.some((r) => r.name === name && can(r, "logs"))
+            }
+          />
+        </Drawer>
+      )}
+      {panel === OUTPUT && result && (
+        <Drawer
+          wide={result.action === "logs"}
+          title={formatTitle(result.title)}
+          close={() => setPanel(null)}
+        >
+          {bar(openJob)}
+          <Output
+            key={result.id}
+            loadEarlier={workspace.loadEarlier}
+            result={result}
+            run={run}
+            disabled={!online}
+            inspect={inspect}
+          />
+        </Drawer>
+      )}
+    </>
+  );
+}
