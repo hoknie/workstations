@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
-    path::{Path, PathBuf},
+    path::Path,
 };
 use workspaces::Diagnostic;
 use workspaces::{Workspace, storage::selection::SelectionStore};
@@ -13,14 +13,14 @@ pub const EXAMPLE: &str = "<built-in>/config.example.yaml";
 #[derive(Clone)]
 pub struct ApplicationState {
     pub config: Value,
-    pub root: PathBuf,
-    pub state: PathBuf,
+    pub paths: super::paths::Paths,
     pub vars: Vars,
     pub mode: String,
     pub preview: bool,
     pub profile: String,
     pub store: LocalSelection,
 }
+
 impl ApplicationState {
     pub fn load(path: &Path, profile: Option<String>, mode: String, vars: Vars) -> Result<Self> {
         let (path, config) = if path == Path::new(EXAMPLE) {
@@ -59,8 +59,10 @@ impl ApplicationState {
         Workspace::resolve(&config, &profile, &mode)?;
         Ok(Self {
             config,
-            root: path.parent().unwrap().into(),
-            state,
+            paths: super::paths::Paths {
+                root: path.parent().unwrap().into(),
+                state,
+            },
             vars,
             mode,
             preview,
@@ -68,12 +70,13 @@ impl ApplicationState {
             store,
         })
     }
+
     pub fn lock(&self) -> Result<Option<fs::File>> {
         if self.preview {
             return Ok(None);
         }
-        fs::create_dir_all(&self.state)?;
-        let file = fs::File::create(self.state.join("lock"))?;
+        fs::create_dir_all(&self.paths.state)?;
+        let file = fs::File::create(self.paths.state.join("lock"))?;
         file.try_lock().context(Diagnostic::workspace_locked())?;
         Ok(Some(file))
     }

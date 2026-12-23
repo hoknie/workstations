@@ -16,6 +16,7 @@
     "#i18n": "./src/i18n/locale.mjs",
     "#i18n/*": "./src/i18n/*.mjs",
     "#model/*": "./src/model/*.mjs",
+    "#pages/Admin/*": "./src/pages/Admin/*/*.jsx",
     "#pages/*": "./src/pages/*/*.jsx",
     "#pages/map/*": "./src/pages/map/*/*.jsx",
     "#pages/resources/*.css": "./src/pages/resources/*.css",

@@ -74,8 +74,8 @@ pub(crate) async fn reconcile(app: &App) -> Result<()> {
     }
     let tls = if server.tls {
         let files = &station.config["server"]["tls"];
-        let cert = station.root.join(workspaces::text(&files["cert"]));
-        let key = station.root.join(workspaces::text(&files["key"]));
+        let cert = station.paths.root.join(workspaces::text(&files["cert"]));
+        let key = station.paths.root.join(workspaces::text(&files["key"]));
         let config = tokio::task::spawn_blocking(move || -> Result<_> {
             let chain =
                 CertificateDer::pem_file_iter(cert)?.collect::<std::result::Result<Vec<_>, _>>()?;

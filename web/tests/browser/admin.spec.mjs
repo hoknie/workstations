@@ -566,6 +566,9 @@ test("named tokens sync permissions without broadcasting secrets", async ({
   const other = await admin.open();
   await mode(page).click();
   await expect(mode(other.page)).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByLabel("Token name")).toHaveCount(0);
+  await button(page, "New token").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".grantRows strong")).toHaveText("Sample service");
   await page.getByLabel("Token name").fill("reader");
   const lifetime = page.locator(".tokenFields .selectValue");
@@ -588,6 +591,7 @@ test("named tokens sync permissions without broadcasting secrets", async ({
   expect((await resource(admin.url, token, "logs")).status).toBe(200);
   expect((await resource(admin.url, token, "restart")).status).toBe(403);
   await other.interrupt();
+  await page.locator(".tokenEdit").filter({ hasText: "reader" }).click();
   await page.getByLabel("Restart - sample").check();
   await page.getByLabel("Logs - sample").uncheck();
   await button(page, "Save permissions").click();
@@ -599,7 +603,13 @@ test("named tokens sync permissions without broadcasting secrets", async ({
   expect((await resource(admin.url, token, "logs")).status).toBe(403);
   expect((await resource(admin.url, token, "restart")).status).toBe(200);
   expect(admin.status().tokens.reader.expires_at).toBe(expiry);
-  await confirmAction(other.page, "Revoke token");
+  await button(other.page, "Revoke token").click();
+  await expect(other.page.getByRole("dialog")).toContainText("reader");
+  await button(other.page, "Cancel").click();
+  await access(admin.url, token, true);
+  await button(other.page, "Revoke token - reader").click();
+  await button(other.page, "Revoke token").click();
+  await expect(reader).toHaveCount(0);
   await expect(box(page)).toHaveCount(0);
   await access(admin.url, token, false);
 });

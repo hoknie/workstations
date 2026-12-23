@@ -46,3 +46,13 @@ dialog.wide {
     padding: var(--space-16);
   }
 }
+
+dialog.centered {
+  margin: auto;
+  width: min(680px, 100% - 2 * var(--space-12));
+  height: fit-content;
+  max-height: calc(100dvh - 2 * var(--space-12));
+  border: var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popover);
+}

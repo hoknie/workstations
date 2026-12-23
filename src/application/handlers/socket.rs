@@ -1,3 +1,4 @@
+use super::request::subscription::Subscription;
 use super::{
     request::workspace::Input,
     workspaces::{dispatch, read},
@@ -18,11 +19,6 @@ use tokio::{
     time::{Duration, sleep, timeout},
 };
 use workspaces::Diagnostic;
-
-#[derive(serde::Deserialize)]
-pub(crate) struct Subscription {
-    resume: Option<String>,
-}
 
 pub(crate) async fn upgrade(
     State(app): State<App>,

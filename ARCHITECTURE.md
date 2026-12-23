@@ -9,11 +9,11 @@ Workstation resolves a versioned YAML description into a set of resources for on
 | Question | Starting point |
 |---|---|
 | Which workspace does the CLI open? | [Command line](src/application/cli/run.rs) |
-| Which requests may change a resource? | [Axum API](src/application/kernel/router.rs) and [application cases](src/application/cases/workspaces.rs) |
+| Which requests may change a resource? | [Axum API](src/application/kernel/router.rs) and [application cases](src/application/cases/workspaces/execution.rs) |
 | How do profiles affect dependencies? | [Domain model](src/libs/workspaces/src/entity/workspace.rs) |
-| Which variables reach a child process? | [Environment](src/infrastructure/src/environment.rs) |
-| How does a service stop? | [Runtime](src/infrastructure/src/runtime.rs) |
-| What can I test without Docker? | [CLI tests](tests/workstation.rs) |
+| Which variables reach a child process? | [Environment](src/infrastructure/src/environment/context.rs) |
+| How does a service stop? | [Runtime](src/infrastructure/src/runtime/lifecycle.rs) |
+| What can I test without Docker? | [CLI tests](tests/workstation/) |
 
 ## 1. Principles
 
@@ -43,9 +43,9 @@ src/
   infrastructure/src/
     providers/            Application state assembly
     storage/              Preview and file-backed selections
-    environment.rs        Environment and endpoint substitution
-    runtime.rs            Compose and process lifecycle
-    peer.rs, ssh.rs       Remote snapshots and SSH execution
+    environment/          Environment and endpoint substitution
+    runtime/              Compose and process lifecycle
+    peer/, ssh.rs         Remote snapshots and SSH execution
 config/                   Starter workspace and read-only example
 web/                      React dashboard and node tests
 tests/                    Isolated CLI scenarios
@@ -63,7 +63,15 @@ flowchart LR
 
 ## 3. Modules and files
 
-Keep module roots declarative. Name files after the responsibility they own. Keep the transport input separate from the resolved resource. The domain uses structured Rust types for the graph and retains validated JSON values for method-specific settings. Project only display fields into snapshots. Adding a YAML property must never automatically expose it over HTTP.
+### Rust
+
+- Keep `lib.rs` and `mod.rs` limited to declarations and re-exports. Bootstrap in `main.rs`. Group related files by responsibility. Keep public facades small and implementation details private to their parent.
+- Give each type or trait its own file. Keep its constants and trait implementations together. Split large inherent implementations by concern, as in [runtime](src/infrastructure/src/runtime/). Keep free functions in separate, focused modules.
+- Keep Rust files and functions within 300 lines, including fixtures. [The layout check](web/tooling/architecture.test.mjs) runs in `just check`. Review types with more than seven fields for natural groups. Keep flat wire DTOs when grouping would change decoding or unknown-field rejection.
+- Keep I/O in adapters and pure rules in domain crates. [Placement](src/libs/workspaces/src/entity/placement.rs) holds resolved controls. [Resource](src/libs/workspaces/src/entity/resource.rs) decides which operations they allow. Cases coordinate preparation, execution and cleanup.
+- Use descriptive names. Preserve CLI help, public contracts and safety comments. Cover subtle behavior with named tests. Keep expensive probes out of the socket event loop.
+
+Keep the transport input separate from the resolved resource. The domain uses structured Rust types for the graph and retains validated JSON values for method-specific settings. Project only display fields into snapshots. Adding a YAML property must never automatically expose it over HTTP.
 
 ### Dashboard
 
@@ -168,7 +176,7 @@ The read-only `GET /api/v1/snapshot` endpoint requires an enabled server, a dedi
 
 When network settings are present, a second listener serves only the snapshot and resource routes. The dashboard stays on loopback. The listener starts and stops with the effective mode, with a one-second refresh for CLI changes. An explicit public host determines the accepted HTTP authority when binding a wildcard or an internal interface. Network listeners require a PEM certificate chain and private key. Clients keep HTTPS verification. Each endpoint can specify a public_url for publication while local probes and processes continue to use url. Legacy configurations retain the panel-port route.
 
-The `admin` action and CLI share the server case. Mode precedence is the persisted local override, then `server.enabled`, then presence of a nonempty legacy `WS_PEER_KEY`. Reset clears only the override. The environment key supersedes the legacy managed token and blocks rotation and revocation while set. Generation replaces the previous token and returns it only to the requester. The private user control directory stores SHA-256 digests, grants and a mode override per canonical workspace, written atomically under the operation lock. Each snapshot request reloads these settings so rotation and revocation work without a daemon restart. The dashboard credential is independent.
+The `admin` action and CLI share the server case. Mode precedence is the persisted local override, then `server.enabled`, then presence of a nonempty legacy `WS_PEER_KEY`. Reset clears only the override. The environment key supersedes the legacy managed token and blocks rotation and revocation while set. Generation replaces the previous token and returns it only to the requester. The private user control directory stores SHA-256 digests, grants and a mode override per canonical workspace, written atomically under the operation lock. Each peer request reloads these settings and checks expiration so rotation and revocation work without a daemon restart. The dashboard credential is independent.
 
 After a successful dashboard admin write, the hub broadcasts `admin_changed`. Open Admin pages request fresh status and ignore superseded replies. Generation and revocation attach a random, non-secret revision to the notification. A generation reply carries the same revision and only its requester receives the token. The page hides the token on disconnect or revision mismatch and never retries a mutation on reconnect.
 
@@ -224,7 +232,7 @@ Run `just check` with Node.js and npm available for compilation. It covers Rust 
 
 ## 10. Compatibility and limits
 
-The CLI uses `-c PATH` when supplied. Otherwise it looks for `./workspace.yaml`, then `~/.config/workstation/workspace.yaml`. Missing configuration is an error. Only `--example` selects the built-in example. Project-specific tools belong to the project and run via configured hooks or actions. They have no dependencies on private manager types. The `down` command stops resources and preserves containers and volumes. Local process tracking requires Unix. Remote API scopes provide read-only discovery. A remote service must implement the snapshot contract. For network access, configure a dedicated HTTPS listener on the server.
+The CLI uses `-c PATH` when supplied. Otherwise it looks for `./workspace.yaml`, then `~/.config/workstation/workspace.yaml`. Missing configuration is an error. Only `--example` selects the built-in example. Project-specific tools belong to the project and run via configured hooks or actions. They have no dependencies on private manager types. The `down` command stops resources and preserves containers and volumes. Local process tracking requires Unix. Remote API scopes provide discovery plus explicitly granted operations. A remote service must implement the snapshot contract. For network access, configure a dedicated HTTPS listener on the server.
 
 ## 11. Recipes
 
@@ -242,7 +250,7 @@ Check the selected scope and control, workspace path, environment files and perm
 
 ## 12. Contract changes
 
-Keep [the schema](assets/workspace.schema.json), [example](config/config.example.yaml), [CLI scenarios](tests/workstation.rs) and dashboard request shape in sync. Record changes to process ownership, authentication or remote execution here with their upgrade consequences.
+Keep [the schema](assets/workspace.schema.json), [example](config/config.example.yaml), [CLI scenarios](tests/workstation/) and dashboard request shape in sync. Record changes to process ownership, authentication or remote execution here with their upgrade consequences.
 
 ### Environment selection and resource details
 

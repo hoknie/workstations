@@ -75,7 +75,7 @@
   overflow-wrap: anywhere;
 }
 .tokenHeading,
-.tokenList button {
+.tokenList .tokenEdit {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -92,7 +92,7 @@
   white-space: normal;
   background: var(--surface-muted);
 }
-.tokenList button span {
+.tokenList .tokenEdit span {
   display: grid;
   flex: 1;
   min-width: 0;
@@ -111,9 +111,51 @@
   padding: var(--space-4) var(--space-8);
   border-radius: var(--radius-pill);
 }
-.tokenPermissions button[aria-pressed="true"] {
+.tokenRow {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+.tokenEdit {
+  flex: 1;
+  min-width: 0;
+}
+.tokenList .tokenEdit:hover,
+.tokenList .tokenEdit:focus-visible {
   border-color: var(--accent);
-  color: var(--accent);
+  background: var(--pale);
+}
+.tokenRevoke {
+  color: var(--danger);
+}
+.tokenRevoke:hover {
+  background: var(--danger-bg);
+}
+.confirmRevoke {
+  background: var(--danger-solid);
+  color: var(--on-solid);
+}
+.confirmRevoke:hover {
+  background: var(--danger-hover);
+}
+.tokenPermissions dialog:has(.confirmRevoke) {
+  width: min(440px, 100% - 2 * var(--space-12));
+}
+.tokenPermissions .grantButtons {
+  justify-content: flex-end;
+}
+.tokenPermissions dialog h2 {
+  font-size: var(--text-base);
+}
+@media (max-width: 440px) {
+  .tokenRow {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .tokenList .tokenEdit {
+    flex-basis: 100%;
+  }
 }
 .tokenFields {
   display: grid;

@@ -8,6 +8,7 @@ pub enum LocalSelection {
     Preview(Selection),
     File(PathBuf),
 }
+
 impl SelectionStore for LocalSelection {
     fn load(&self) -> Result<Selection> {
         match self {
@@ -19,6 +20,7 @@ impl SelectionStore for LocalSelection {
             _ => Ok(Selection::default()),
         }
     }
+
     fn save(&mut self, selection: Selection) -> Result<()> {
         match self {
             Self::Preview(value) => *value = selection,

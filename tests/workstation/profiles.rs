@@ -1,0 +1,109 @@
+use serde_json::Value;
+use std::{fs, process::Command};
+
+use super::fixture::Fixture;
+#[test]
+fn explicit_selection_survives_restart_and_is_scoped_to_profile() {
+    let f = Fixture::new(
+        r#"
+    other: {type: local, read_only: false}
+profiles:
+  back:
+    scope: local
+    overrides:
+      services:
+        web: {scope: other, control: command}
+services:
+  web:
+    control:
+      default: command
+      command: echo
+      local: {run: 'sleep 1'}
+"#,
+    );
+    f.ok(&["profile", "back"]);
+    f.ok(&["bind", "web", "--control", "local", "--scope", "local"]);
+    let snapshot = || serde_json::from_str::<Value>(&f.ok(&["status", "--json"])).unwrap();
+    assert_eq!(snapshot()["profile"], "back");
+    let status = snapshot();
+    let web = &status["services"][0];
+    assert_eq!(web["control"], "local");
+    assert_eq!(web["scope"], "local");
+    assert_eq!(web["profile_control"], "command");
+    assert_eq!(web["profile_scope"], "other");
+    for (key, id) in [("--scope", "missing"), ("--control", "compose")] {
+        assert!(!f.run(&["bind", "web", key, id]).status.success());
+    }
+    assert_eq!(snapshot()["services"][0]["binding"]["control"], "local");
+    f.ok(&["profile"]);
+    assert_eq!(snapshot()["services"][0]["control"], "command");
+    f.ok(&["profile", "back"]);
+    f.ok(&["bind", "web"]);
+    assert!(snapshot()["services"][0]["binding"].is_null());
+}
+
+#[test]
+fn remote_address_fallback_keeps_local_controls_available_offline() {
+    use workstation::infrastructure::environment::{Vars, expand};
+    let mut vars = Vars::new();
+    let key = "infrastructure.db.endpoints.pg.url";
+    assert!(expand(&format!("${{{key}}}"), &vars).is_err());
+    assert!(expand(&format!("${{{key}:?required}}"), &vars).is_err());
+    let optional = format!("${{{key}:-}}");
+    assert_eq!(expand(&optional, &vars).unwrap(), "");
+    vars.insert(key.into(), "db.internal:5432".into());
+    assert_eq!(expand(&optional, &vars).unwrap(), "db.internal:5432");
+}
+
+#[test]
+fn remote_dependency_uses_peer_endpoint_and_never_runs_locally() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Fixture::new(
+        r#"
+profiles:
+  hybrid:
+    scope: local
+    overrides:
+      services:
+        api: {scope: dev}
+services:
+  api:
+    control: {command: 'touch forbidden', read_only: false}
+    endpoints: {http: {url: 'http://localhost:1234'}}
+  client:
+    dependencies: [api]
+    control: {command: 'echo ${services.api.endpoints.http.url}',read_only: false}
+"#,
+    );
+    fs::write(f.0.join("workspace.local.yaml"),"scopes: {registry: {dev: {type: sandbox, url: 'https://peer.invalid', api_key: fake-key, instance: demo, ca_file: peer.pem}}}").unwrap();
+    let curl = f.0.join("curl");
+    fs::write(&curl,r#"#!/bin/sh
+read header
+[ "$2" = "--cacert" ] && [ "$3" = "$PWD/peer.pem" ] || exit 1
+[ "$header" = "Authorization: Bearer fake-key" ] || exit 1
+echo '{"instance":"demo","services":[{"name":"api","kind":"app","state":"running","health":"healthy","endpoints":{"http":"https://api.invalid"}}]}'
+"#).unwrap();
+    fs::set_permissions(&curl, fs::Permissions::from_mode(0o700)).unwrap();
+    let invoke = |name: &str| {
+        Command::new(env!("CARGO_BIN_EXE_ws"))
+            .current_dir(&f.0)
+            .env("HOME", &f.0)
+            .env("PATH", format!("{}:/usr/bin:/bin", f.0.display()))
+            .args(["-p", "hybrid", "up", name])
+            .output()
+            .unwrap()
+    };
+    assert!(!invoke("client").status.success());
+    fs::write(f.0.join("peer.pem"), "fixture").unwrap();
+    let out = invoke("client");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains("https://api.invalid"));
+    assert!(!invoke("api").status.success());
+    fs::write(curl, "#!/bin/sh\necho '{}'\n").unwrap();
+    assert!(!invoke("client").status.success());
+    assert!(!f.0.join("forbidden").exists());
+}

@@ -1,0 +1,205 @@
+use super::{permissions::operation, report::Report, session::Session};
+use anyhow::{Context, Result, bail, ensure};
+use infrastructure::progress;
+use infrastructure::runtime::StartOutcome;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use workspaces::Diagnostic;
+
+impl<'a> Session<'a> {
+    pub(super) fn run(
+        &self,
+        action: &str,
+        names: &[String],
+        task: Option<&str>,
+        log_offset: u16,
+    ) -> Result<Value> {
+        let ws = self.env.ws;
+        let mut op = operation(action);
+        if op == "action" {
+            let r = ws.get(&names[0])?;
+            let t = &r.placement.control["actions"][task.context(Diagnostic::action_required())?];
+            ensure!(r.permits_task(t), Diagnostic::action_forbidden());
+            if let Some(builtin) = t["operation"].as_str() {
+                op = builtin
+            } else {
+                progress::emit(&r.name, "starting", Diagnostic::running_action());
+                progress::check()?;
+                let result = self.runtime(r)?.task(t);
+                progress::check()?;
+                match &result {
+                    Ok(_) => progress::emit(&r.name, "done", Diagnostic::command_completed()),
+                    Err(e) => progress::emit(&r.name, "failed", Diagnostic::from_error(e)),
+                }
+                return result.map(|output| json!({"output":output}));
+            }
+        }
+        let roots: Vec<_> = if names.is_empty() {
+            ws.resources
+                .values()
+                .filter(|r| {
+                    r.placement.method != "command"
+                        && r.permits(op)
+                        && (op == "stop" || r.raw["autostart"] != false)
+                })
+                .map(|r| r.name.clone())
+                .collect()
+        } else {
+            names
+                .iter()
+                .map(|n| Ok(ws.get(n)?.name.clone()))
+                .collect::<Result<_>>()?
+        };
+        ensure!(!roots.is_empty(), Diagnostic::no_eligible_resources());
+        for name in &roots {
+            ensure!(
+                ws.get(name)?.permits(op),
+                Diagnostic::operation_denied(op).at(name)
+            )
+        }
+        if op == "logs" {
+            return self.runtime(ws.get(&roots[0])?)?.logs(log_offset);
+        }
+        let mut order = ws.order(&roots)?;
+        if op == "stop" {
+            order.retain(|n| roots.contains(n));
+            for other in ws
+                .resources
+                .values()
+                .filter(|r| !r.placement.remote && !roots.contains(&r.name))
+            {
+                if other.dependencies.iter().any(|d| roots.contains(&d.name))
+                    && self.runtime(other)?.status()?.0 == "running"
+                {
+                    bail!(Diagnostic::resource_in_use(&other.name))
+                }
+            }
+        }
+        let required = ws.required(&roots)?;
+        for name in &order {
+            progress::emit(name, "queued", Diagnostic::queued());
+        }
+        let mut lines = Report::default();
+        let runners = self.prepare_all(&order, &roots, &required, &mut lines)?;
+        if matches!(op, "stop" | "restart") {
+            for n in order.iter().rev().filter(|n| roots.contains(n)) {
+                progress::check()?;
+                progress::emit(n, "stopping", Diagnostic::stopping());
+                runners[n]
+                    .stop()
+                    .inspect_err(|e| progress::emit(n, "failed", Diagnostic::from_error(e)))?;
+                progress::emit(n, "stopped", Diagnostic::stopped());
+                lines.record(n, Diagnostic::outcome_stopped());
+            }
+        }
+        if op == "stop" {
+            return Ok(lines.finish());
+        }
+        let mut launched = Vec::new();
+        let mut unavailable = BTreeSet::new();
+        let result = (|| -> Result<()> {
+            for name in &order {
+                progress::check()?;
+                let Some(rt) = runners.get(name) else {
+                    continue;
+                };
+                if rt.r.placement.readonly {
+                    continue;
+                }
+                let mut start = || -> Result<StartOutcome> {
+                    if !rt.r.dependencies.is_empty() {
+                        progress::emit(name, "waiting", Diagnostic::checking_dependencies());
+                    }
+                    for d in &rt.r.dependencies {
+                        if ws.get(&d.name)?.placement.remote {
+                            if !d.optional && d.condition == "healthy" {
+                                ensure!(
+                                    self.env.peers.status(ws.get(&d.name)?)?.1 == "healthy",
+                                    Diagnostic::dependency_unhealthy(&d.name)
+                                )
+                            }
+                            continue;
+                        }
+                        let Some(dep) = runners
+                            .get(&d.name)
+                            .filter(|_| !unavailable.contains(&d.name))
+                        else {
+                            if d.optional {
+                                continue;
+                            }
+                            bail!(Diagnostic::dependency_unavailable(&d.name))
+                        };
+                        let condition = if d.condition.is_empty() && !dep.r.placement.readonly {
+                            "started"
+                        } else {
+                            &d.condition
+                        };
+                        if let Err(e) = dep.wait(condition)
+                            && !d.optional
+                        {
+                            return Err(e);
+                        }
+                    }
+                    progress::check()?;
+                    progress::emit(name, "starting", Diagnostic::starting());
+                    if progress::active() && rt.r.permits("stop") && !rt.any_running()? {
+                        launched.push(name);
+                    }
+                    progress::check()?;
+                    rt.start()
+                };
+                match start() {
+                    Ok(msg) => {
+                        if rt.r.placement.method == "command" {
+                            progress::emit(name, "done", Diagnostic::command_completed());
+                        } else {
+                            progress::emit(name, "running", Diagnostic::started());
+                        }
+                        match msg {
+                            StartOutcome::Started => {
+                                lines.record(name, Diagnostic::outcome_started())
+                            }
+                            StartOutcome::AlreadyRunning => {
+                                lines.record(name, Diagnostic::already_running())
+                            }
+                            StartOutcome::Output(text) => lines.raw(name, text),
+                        }
+                    }
+                    Err(_) if !required.contains(name) => {
+                        progress::emit(name, "failed", Diagnostic::optional_failed());
+                        unavailable.insert(name.clone());
+                        lines.record(name, Diagnostic::outcome_optional_failed());
+                    }
+                    Err(e) => {
+                        progress::emit(name, "failed", Diagnostic::from_error(&e));
+                        return Err(e);
+                    }
+                }
+            }
+            progress::check()
+        })();
+        if progress::cancelled() {
+            let mut failures = Vec::new();
+            progress::cleanup(|| {
+                for name in launched.into_iter().rev() {
+                    progress::emit(name, "stopping", Diagnostic::cancelling_startup());
+                    let stop = runners[name].stop();
+                    match stop {
+                        Ok(_) => progress::emit(name, "cancelled", Diagnostic::startup_cancelled()),
+                        Err(e) => {
+                            progress::emit(name, "failed", Diagnostic::from_error(&e));
+                            failures.push(name.clone());
+                        }
+                    }
+                }
+            });
+            ensure!(
+                failures.is_empty(),
+                Diagnostic::cleanup_failed(failures.join(", "))
+            );
+            bail!(Diagnostic::startup_cancelled());
+        }
+        result?;
+        Ok(lines.finish())
+    }
+}

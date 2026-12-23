@@ -11,7 +11,7 @@ export function useAdmin(socket, online, preview, change) {
   const status = state?.status;
   async function send(task, token_name, grants, ttl_seconds) {
     if (
-      (task === "revoke" ||
+      ((task === "revoke" && !token_name) ||
         (task === "generate" &&
           (token_name
             ? status?.tokens?.[token_name]?.issued

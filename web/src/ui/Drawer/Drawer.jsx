@@ -5,7 +5,7 @@ import { t } from "#i18n";
 
 import "./Drawer.css";
 
-export function Drawer({ title, close, children, wide }) {
+export function Drawer({ title, close, children, wide, centered }) {
   const dialog = useRef(null);
   const backdrop = useRef(false);
   function outside(event) {
@@ -27,7 +27,7 @@ export function Drawer({ title, close, children, wide }) {
   return (
     <dialog
       ref={dialog}
-      className={wide ? "wide" : undefined}
+      className={centered ? "centered" : wide ? "wide" : undefined}
       aria-label={title}
       onCancel={(event) => {
         if (event.target === event.currentTarget) close();

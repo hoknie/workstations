@@ -2,7 +2,6 @@ use crate::handlers::{
     response::workspace::error,
     workspaces::{execute, snapshot},
 };
-use infrastructure::providers::application_state::ApplicationState;
 use workspaces::Diagnostic;
 
 use axum::{
@@ -15,23 +14,13 @@ use axum::{
     routing::{get, post},
 };
 
-use std::sync::Arc;
-use tokio::sync::Mutex;
-
 #[cfg(debug_assertions)]
 const CSP: &str =
     "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'";
 #[cfg(not(debug_assertions))]
 const CSP: &str = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-#[derive(Clone)]
-pub(crate) struct App {
-    pub publication: Arc<Mutex<Option<tokio::task::JoinHandle<()>>>>,
-    pub live: crate::handlers::live::Hub,
-    pub host: String,
-    pub auth: String,
-    pub station: Arc<Mutex<ApplicationState>>,
-}
+pub(crate) use super::app::App;
 async fn guard(State(app): State<App>, mut req: Request<Body>, next: Next) -> Response {
     let h = req.headers();
     let api = req.uri().path();
@@ -80,6 +69,7 @@ async fn guard(State(app): State<App>, mut req: Request<Body>, next: Next) -> Re
         .insert(header::CONTENT_SECURITY_POLICY, CSP.parse().unwrap());
     response
 }
+
 pub(super) fn snapshot_router(app: App) -> Router {
     Router::new()
         .route("/api/v1/snapshot", get(snapshot))
@@ -91,6 +81,7 @@ pub(super) fn snapshot_router(app: App) -> Router {
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app)
 }
+
 pub(crate) fn router(app: App, local_session: bool, js: Vec<u8>, css: Vec<u8>) -> Router {
     let mut routes = Router::new();
     let mut html = include_str!("../../../web/index.html").to_owned();
@@ -130,6 +121,9 @@ pub(crate) fn router(app: App, local_session: bool, js: Vec<u8>, css: Vec<u8>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use infrastructure::providers::application_state::ApplicationState;
+    use std::sync::Arc;
+    use tokio::sync::Mutex;
 
     use serde_json::json;
     use tower::ServiceExt;

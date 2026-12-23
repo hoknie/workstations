@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { useLogStream } from "#hooks/useLogStream";
+import { useNamedJob } from "#hooks/useNamedJob";
 
 import { t } from "#i18n";
 
-import { cleanOutput, liveLogs, prependLogs } from "#model/logs";
+import { cleanOutput } from "#model/logs";
 import { append, formatTitle, operation } from "#model/operation";
 import { labels } from "#model/status";
 
@@ -11,23 +14,6 @@ import { connect } from "#api/socket";
 export const ACTIVITY = Symbol("activity");
 export const JOB = Symbol("job");
 export const OUTPUT = Symbol("output");
-
-function useNamedJob(job, data) {
-  // A resumed operation can arrive before the first workspace snapshot.
-  const taskName =
-    job?.action === "action" && job.task && data?.profile === job.profile
-      ? data.services
-          .find((s) => s.name === job.names[0])
-          ?.actions?.find((task) => task.id === job.task)?.name
-      : null;
-  return useMemo(
-    () =>
-      taskName && !job.title.name
-        ? { ...job, title: { ...job.title, name: taskName } }
-        : job,
-    [job, taskName],
-  );
-}
 
 function completedJob(snapshot) {
   const { result } = snapshot;
@@ -51,7 +37,6 @@ export function useWorkspace(token, { restore, setChecked }) {
     [result, setResult] = useState(null);
   const profile = useRef();
   const socket = useRef(null),
-    watcher = useRef(null),
     busy = useRef(false);
   const [job, setJob] = useState(null);
   const [online, setOnline] = useState(false);
@@ -232,68 +217,14 @@ export function useWorkspace(token, { restore, setChecked }) {
       );
     }
   }
-  function showLogs(id, data, error) {
-    setResult((old) =>
-      old?.id === id
-        ? {
-            ...old,
-            phase: error ? "Error" : "Done",
-            ...(error
-              ? { output: error, pages: 0, hasMore: false }
-              : liveLogs(old, data)),
-          }
-        : old,
-    );
-  }
-  async function loadEarlier() {
-    if (!result?.hasMore || result.loading) return;
-    const { id, names, output } = result;
-    const offset = output.split("\n").length - 1;
-    const update = (change) =>
-      setResult((old) => (old?.id === id ? { ...old, ...change(old) } : old));
-    update(() => ({ loading: true, pageError: null }));
-    try {
-      const page = await socket.current.request({
-        action: "logs",
-        names,
-        profile: profile.current,
-        log_offset: offset,
-      });
-      update((old) => {
-        const merged = prependLogs(old, page);
-        return merged
-          ? { ...merged, loading: false }
-          : { loading: false, pageError: "Logs changed. Try again." };
-      });
-    } catch (e) {
-      update(() => ({
-        loading: false,
-        pageError: e.reconnecting ? null : (e.cause ?? e.message),
-      }));
-    }
-  }
-  const logName =
-    panel === OUTPUT && result?.action === "logs" ? result.names[0] : null;
-  const logID = logName && result.id;
-  useEffect(() => {
-    if (!online || !logName) return;
-    watcher.current = logID;
-    const client = socket.current;
-    client
-      .request(
-        { action: "logs", names: [logName], profile: profile.current },
-        logID,
-      )
-      .then((data) => showLogs(logID, data))
-      .catch((e) => {
-        // A new watch will resume this panel. Keep any loaded history.
-        if (!e.reconnecting) showLogs(logID, null, e.cause ?? e.message);
-      });
-    return () => {
-      watcher.current = null;
-      client.request({ action: "unwatch", names: [] }).catch(() => {});
-    };
-  }, [logID, online, logName]);
+  const { watcher, showLogs, loadEarlier } = useLogStream({
+    open: panel === OUTPUT,
+    result,
+    setResult,
+    socket,
+    online,
+    profile,
+  });
   async function run(action, names = [], batch = false, task, nextProfile) {
     if (action === "logs") {
       setResult({

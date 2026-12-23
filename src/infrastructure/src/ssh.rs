@@ -5,6 +5,7 @@ use workspaces::Diagnostic;
 pub fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
+
 pub fn ssh(host: &str, port: u64) -> Result<Command> {
     ensure!(
         !host.is_empty()
