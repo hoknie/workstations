@@ -122,6 +122,11 @@ pub async fn start(
                     continue;
                 }
                 let response = match input.as_str() {
+                    "token_changed" | "admin_changed" => {
+                        let revision = (input == "token_changed").then(|| uuid::Uuid::new_v4().to_string());
+                        app.live.admin_changed(revision.as_deref());
+                        "notified"
+                    }
                     "cancel" if app.live.cancel(None).is_ok() => "cancelled",
                     "cancel" => "inactive",
                     "stop" if app.live.is_busy() || app.station.try_lock().is_err() => "busy",

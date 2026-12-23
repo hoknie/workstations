@@ -91,6 +91,18 @@ pub(super) async fn request(path: &Path, message: &str) -> Result<Option<String>
     .context("dashboard control timed out")?
 }
 
+pub(in crate::cli) async fn notify_admin(path: &Path, task: &str) {
+    let message = match task {
+        "status" => return,
+        "generate" | "revoke" => "token_changed",
+        _ => "admin_changed",
+    };
+    // The write has committed even if the dashboard exits during notification.
+    if let Ok(endpoint) = socket(path) {
+        let _ = timeout(Duration::from_millis(500), request(&endpoint, message)).await;
+    }
+}
+
 pub async fn cancel(path: &Path) -> Result<()> {
     match request(&socket(path)?, "cancel").await?.as_deref() {
         Some("cancelled") => println!("Cancellation requested"),

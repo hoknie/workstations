@@ -707,6 +707,7 @@ base(
   async ({ context }) => {
     await withStack(config("enabled: true"), [], async ({ address, ws }) => {
       const url = new URL("/api/v1/snapshot", address);
+      const { page } = await open(context, address);
       const token = ws(
         "admin",
         "generate",
@@ -720,13 +721,17 @@ base(
       const legacy = ws("admin", "generate", "--ttl-seconds", "2").trim();
       await access(url, token, true);
       await access(url, legacy, true);
-      const { page } = await open(context, address);
-      await expect(page.locator(".tokenList")).toContainText("Expired", {
+      const row = page.locator(".tokenEdit").filter({ hasText: "temporary" });
+      await expect(row).toContainText("Active");
+      await expect(box(page)).toHaveCount(0);
+      await expect(row).toContainText("Expired", {
         timeout: 8000,
       });
       await access(url, token, false);
       await access(url, legacy, false);
       expect((await resource(url, token, "logs")).status).toBe(403);
+      ws("admin", "revoke", "--name", "temporary");
+      await expect(row).toHaveCount(0);
       expect(() => ws("admin", "generate", "--ttl-seconds", "0")).toThrow();
     });
   },

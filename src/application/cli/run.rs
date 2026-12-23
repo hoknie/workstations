@@ -102,7 +102,7 @@ pub async fn run() -> Result<()> {
             ttl_seconds,
             status_only,
         } => {
-            return super::admin::administer(
+            super::admin::administer(
                 &station,
                 &task,
                 name.as_deref(),
@@ -110,7 +110,9 @@ pub async fn run() -> Result<()> {
                 ttl_seconds,
                 status_only,
                 cli.json,
-            );
+            )?;
+            serve::notify_admin(&path, &task).await;
+            return Ok(());
         }
         Command::Check => {
             let doc = &station.config;
