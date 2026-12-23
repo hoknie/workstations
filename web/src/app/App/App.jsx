@@ -124,7 +124,12 @@ export function App({ token }) {
         <Environments workspace={workspace} inspect={inspect} />
       )}
       {!route.resource && route.view === "admin" && (
-        <Admin socket={socket} online={online} preview={data.preview} />
+        <Admin
+          change={workspace.adminChange}
+          socket={socket}
+          online={online}
+          preview={data.preview}
+        />
       )}
       {!route.resource && route.view === "map" && (
         <main className="mapPage">

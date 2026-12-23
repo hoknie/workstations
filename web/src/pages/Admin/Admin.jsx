@@ -15,19 +15,19 @@ import { serverMessage, t } from "#i18n";
 
 import "./Admin.css";
 
-export function Admin({ socket, online, preview }) {
+export function Admin({ socket, online, preview, change }) {
   const {
     state,
     error,
     setError,
     secret,
-    setSecret,
+    hide,
     copied,
     setCopied,
     send,
     locked,
     ready,
-  } = useAdmin(socket, online, preview);
+  } = useAdmin(socket, online, preview, change);
   return (
     <main className="pageSheet">
       <h1>{t("Admin")}</h1>
@@ -149,7 +149,7 @@ export function Admin({ socket, online, preview }) {
                       {copied ? <Check /> : <Copy />}
                       {copied ? t("Copied") : t("Copy")}
                     </button>
-                    <button onClick={() => setSecret("")}>
+                    <button onClick={hide}>
                       <X />
                       {t("Hide")}
                     </button>

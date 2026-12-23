@@ -5,11 +5,28 @@ import { App } from "#app/App";
 
 import { ThemeProvider } from "#ui/ThemeProvider";
 
-const token = location.hash.slice(1) || sessionStorage.getItem("key");
-if (location.hash) {
+async function localSession() {
+  const response = await fetch("/session", {
+    method: "POST",
+    mode: "same-origin",
+    redirect: "error",
+  });
+  return response.ok ? response.text() : "";
+}
+
+const local = document.documentElement.hasAttribute("data-local-session");
+const token = local
+  ? localSession
+  : location.hash.slice(1) || sessionStorage.getItem("key");
+if (local) {
+  if (sessionStorage.getItem("key")) sessionStorage.removeItem("ws.activity");
+  sessionStorage.removeItem("key");
+} else if (location.hash) {
   if (token !== sessionStorage.getItem("key"))
     sessionStorage.removeItem("ws.activity");
   sessionStorage.setItem("key", token);
+}
+if (location.hash) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 

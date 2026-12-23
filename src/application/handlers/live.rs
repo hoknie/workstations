@@ -67,6 +67,12 @@ impl Hub {
         let _ = self.events.send(json!({"type":"bindings_changed"}));
     }
 
+    pub fn admin_changed(&self, token_revision: Option<&str>) {
+        let _ = self
+            .events
+            .send(json!({"type":"admin_changed","token_revision":token_revision}));
+    }
+
     pub fn is_busy(&self) -> bool {
         self.state.lock().unwrap().current.is_some()
     }

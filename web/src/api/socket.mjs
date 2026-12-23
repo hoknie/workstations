@@ -17,8 +17,17 @@ export function connect(token, receive) {
   function open() {
     if (resume) url.searchParams.set("resume", resume);
     else url.searchParams.delete("resume");
-    socket = new WebSocket(url);
-    socket.onopen = () => socket.send(token || "");
+    const connection = new WebSocket(url);
+    socket = connection;
+    socket.onopen = async () => {
+      try {
+        const key = typeof token === "function" ? await token() : token;
+        if (connection.readyState === WebSocket.OPEN)
+          connection.send(key || "");
+      } catch {
+        connection.close();
+      }
+    };
     socket.onmessage = ({ data }) => {
       const event = JSON.parse(data);
       const previous = resume;

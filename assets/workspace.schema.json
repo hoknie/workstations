@@ -54,6 +54,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "require_key": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require the private dashboard link. False grants all local users dashboard access, including secrets."
+        },
         "port": {
           "type": "integer",
           "minimum": 0,

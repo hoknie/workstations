@@ -64,11 +64,8 @@ export function ResourceDetail({
       <button
         className="link backLink"
         onClick={() => {
-          if (route.view === "map" || route.view === "environments") {
-            if (history.state?.detailDepth)
-              history.go(-history.state.detailDepth);
-            else visit(route.view);
-          } else if (history.state?.internal) history.back();
+          if (history.state?.detailDepth)
+            history.go(-history.state.detailDepth);
           else visit(route.view);
         }}
       >

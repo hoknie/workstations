@@ -42,6 +42,7 @@ function completedJob(snapshot) {
 }
 
 export function useWorkspace(token, { restore, setChecked }) {
+  const [adminChange, setAdminChange] = useState({});
   const [bindingRevision, setBindingRevision] = useState(0);
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
@@ -116,6 +117,7 @@ export function useWorkspace(token, { restore, setChecked }) {
         case "ready": {
           flush();
           setOnline(true);
+          setAdminChange({});
           setError("");
           const resumed = event.active ?? event.completed;
           const openJob = sessionStorage.getItem("ws.openJob");
@@ -191,6 +193,11 @@ export function useWorkspace(token, { restore, setChecked }) {
                 }
               : old,
           );
+          break;
+        case "admin_changed":
+          setAdminChange((previous) => ({
+            tokenRevision: event.token_revision ?? previous.tokenRevision,
+          }));
           break;
         case "bindings_changed":
           setBindingRevision((revision) => revision + 1);
@@ -398,6 +405,7 @@ export function useWorkspace(token, { restore, setChecked }) {
   return {
     scopeName,
     bindingRevision,
+    adminChange,
     data,
     error,
     pending: typeof pending === "string" ? t(pending) : formatTitle(pending),

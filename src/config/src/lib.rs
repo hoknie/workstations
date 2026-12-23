@@ -1,4 +1,6 @@
+mod editor_schema;
+pub use editor_schema::{editor_schema_mismatch, update_editor_schema};
 mod server;
 pub use server::Server;
 mod settings;
-pub use settings::{example, load};
+pub use settings::{discover, example, init_workspace, load};

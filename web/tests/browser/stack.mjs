@@ -51,12 +51,12 @@ export async function waitForStart(path) {
   await expect.poll(() => readPids(path)).toHaveLength(1);
 }
 
-export async function withStack(config, resources, use) {
+export async function withStack(config, resources, use, { peerKey = "" } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "ws-browser-"));
   const ws = (...args) =>
     execFileSync(process.env.WS_TEST_BIN, args, {
       cwd,
-      env: { ...process.env, HOME: cwd },
+      env: { ...process.env, HOME: cwd, WS_PEER_KEY: peerKey },
       encoding: "utf8",
       timeout: 15000,
     });
@@ -91,7 +91,7 @@ export const test = base.extend({
 });
 
 // Only gate the WebSocket. Reloads still fetch the actual embedded dashboard.
-export async function openTab(context, address, profileId = "test") {
+export async function openTab(context, address, profileId = "test", onFrame) {
   const page = await context.newPage();
   let blocked = false;
   let pending;
@@ -113,6 +113,7 @@ export async function openTab(context, address, profileId = "test") {
       // Frames queued on the previous connection cannot confirm a reconnect.
       if (current !== client) return;
       const event = JSON.parse(message);
+      onFrame?.(event);
       if (pending?.matches(event)) {
         pending.resolve(() => client.send(message));
         pending = null;
@@ -147,6 +148,10 @@ export async function openTab(context, address, profileId = "test") {
         await expect(page.locator(".scopeList [role=status]")).toHaveText(
           "Disconnected",
         );
+      else if (await page.locator(".apiPath").count())
+        await expect(
+          page.getByRole("switch", { name: "Server mode" }),
+        ).toBeDisabled();
       else await expect(profile).toBeDisabled();
     },
     async reload() {

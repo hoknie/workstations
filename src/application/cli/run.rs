@@ -10,8 +10,9 @@ use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
 use serde_json::Value;
 use std::{
     io::{self, IsTerminal},
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
+use unicode_width::UnicodeWidthStr;
 use workspaces::{Workspace, dto::selection::Binding, fields, text};
 
 const STYLE: Styles = Styles::styled()
@@ -21,9 +22,9 @@ const STYLE: Styles = Styles::styled()
     .placeholder(AnsiColor::Yellow.on_default());
 
 #[derive(Parser)]
-#[command(name="ws",version,styles=STYLE,about="Workstation  -  Services and infrastructure",after_help="Examples\n  ws --example ui\n  ws check -c config/config.yaml\n  ws up api\n  ws logs i:db")]
+#[command(name="ws",version,styles=STYLE,about="Workstation  -  Services and infrastructure",after_help="Examples\n  ws init\n  ws init --global\n  ws --example ui\n  ws check -c config/config.yaml\n  ws up api\n  ws logs i:db")]
 struct Cli {
-    /// Workspace YAML file
+    /// Workspace YAML file (default: ./workspace.yaml, then ~/.config/workstation/workspace.yaml)
     #[arg(short, long, global = true, conflicts_with = "example")]
     config: Option<PathBuf>,
     /// Explore the sample without running commands or probes
@@ -59,6 +60,8 @@ fn parse_var(s: &str) -> Result<(String, String), String> {
 }
 #[derive(Subcommand)]
 enum Dashboard {
+    /// Reload the dashboard and print its URL, leaving services running
+    Restart,
     /// Cancel the current dashboard operation immediately
     Cancel,
     /// Stop only the dashboard for this workspace
@@ -75,13 +78,16 @@ enum Command {
     /// Inspect resources, health and ports
     #[command(visible_alias = "ps")]
     Status,
-    /// Validate YAML, schema, references and dependencies
+    /// Validate YAML, references and dependencies and check the editor schema version
     Check,
     /// Start the local dashboard in the background or print its URL
     Ui {
         /// Keep the server attached to the current terminal
-        #[arg(long)]
+        #[arg(long, global = true)]
         foreground: bool,
+        /// Allow any local user to open the dashboard without a private link
+        #[arg(long, global = true)]
+        no_key: bool,
         #[command(subcommand)]
         action: Option<Dashboard>,
     },
@@ -107,8 +113,15 @@ enum Command {
         #[arg(long)]
         control: Option<String>,
     },
-    /// Create missing environment values from the workspace template
-    Init,
+    /// Create workspace.yaml if missing and initialize configured environment values
+    Init {
+        /// Target ~/.config/workstation/workspace.yaml instead of ./workspace.yaml
+        #[arg(long)]
+        global: bool,
+        /// Add or update the editor schema link for this version without initializing .env
+        #[arg(long)]
+        schema: bool,
+    },
 }
 
 fn paint(s: &str, color: &str) -> String {
@@ -118,7 +131,41 @@ fn paint(s: &str, color: &str) -> String {
         s.into()
     }
 }
+
 fn render(data: &Value) {
+    let header = ["RESOURCE", "STATE", "HEALTH", "PORTS"];
+    let mut widths = header.map(UnicodeWidthStr::width);
+    let rows = workspaces::items(&data["services"])
+        .map(|r| {
+            let cells = [
+                text(&r["name"]).to_owned(),
+                text(&r["state"]).to_owned(),
+                text(&r["health"]).to_owned(),
+                workspaces::strings(&r["ports"])
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ];
+            for (width, cell) in widths.iter_mut().zip(&cells) {
+                *width = (*width).max(cell.width());
+            }
+            (r, cells)
+        })
+        .collect::<Vec<_>>();
+    // Measure before applying terminal colors. Both sections share the same columns.
+    let columns = |cells: [&str; 4], color: Option<&str>| {
+        let mut line = String::new();
+        for (index, cell) in cells.into_iter().enumerate() {
+            if index == 1
+                && let Some(color) = color
+            {
+                line.push_str(&paint(cell, color));
+            } else {
+                line.push_str(cell);
+            }
+            line.extend(std::iter::repeat_n(' ', widths[index] - cell.width() + 2));
+        }
+        line
+    };
     println!(
         "{}  /  {}  {}",
         paint(
@@ -132,8 +179,9 @@ fn render(data: &Value) {
         text(&data["profile"])
     );
     for (kind, title) in [("app", "Services"), ("docker", "Infrastructure")] {
-        let rows = workspaces::items(&data["services"])
-            .filter(|r| r["kind"] == kind)
+        let rows = rows
+            .iter()
+            .filter(|(r, _)| r["kind"] == kind)
             .collect::<Vec<_>>();
         if rows.is_empty() {
             continue;
@@ -141,17 +189,14 @@ fn render(data: &Value) {
         println!(
             "\n{}   {}/{} running",
             paint(title, "1"),
-            rows.iter().filter(|r| r["state"] == "running").count(),
+            rows.iter().filter(|(r, _)| r["state"] == "running").count(),
             rows.len()
         );
         println!(
             "{}",
-            paint(
-                "  RESOURCE             STATE         HEALTH       PORTS             SCOPE / CONTROL",
-                "2"
-            )
+            paint(&format!("  {}SCOPE / CONTROL", columns(header, None)), "2")
         );
-        for r in rows {
+        for (r, cells) in rows {
             let state = text(&r["state"]);
             let color = if r["health"] == "unhealthy" || state == "unknown" {
                 "31"
@@ -160,9 +205,6 @@ fn render(data: &Value) {
             } else {
                 "90"
             };
-            let ports = workspaces::strings(&r["ports"])
-                .collect::<Vec<_>>()
-                .join(", ");
             let detail = if r["scope"].is_string() {
                 let mut label = format!("{} / {}", text(&r["scope"]), text(&r["control"]));
                 if r["ssh"] == true {
@@ -185,11 +227,9 @@ fn render(data: &Value) {
                 text(&r["detail"]).into()
             };
             println!(
-                "{} {:20} {} {:12} {ports:17} {detail}",
+                "{} {}{detail}",
                 paint("*", color),
-                text(&r["name"]),
-                paint(&format!("{state:13}"), color),
-                text(&r["health"])
+                columns(cells.each_ref().map(String::as_str), Some(color))
             );
             if state == "unknown" {
                 eprintln!("  {}", text(&r["detail"]))
@@ -208,30 +248,52 @@ pub async fn run() -> Result<()> {
             ),
         "--json requires status, bind or admin"
     );
+    if let Command::Init { global: true, .. } = command {
+        ensure!(
+            cli.config.is_none() && !cli.example,
+            "--global cannot be combined with -c/--config or --example"
+        );
+    }
+    let explicit_config = cli.config.is_some();
     let path = if cli.example {
         PathBuf::from(EXAMPLE)
+    } else if let Some(path) = cli.config {
+        path
+    } else if let Command::Init { global, schema } = command {
+        let (path, created) = config::init_workspace(global, schema)?;
+        if created {
+            println!("Created {}", path.display());
+            return Ok(());
+        }
+        path
     } else {
-        cli.config.unwrap_or_else(|| {
-            [
-                "workspace.yaml",
-                "config/config.yaml",
-                "config/workspace.yaml",
-            ]
-            .into_iter()
-            .find(|p| Path::new(p).exists())
-            .unwrap_or(EXAMPLE)
-            .into()
-        })
+        config::discover()?
     };
-    if let Command::Ui {
-        action: Some(action),
-        ..
-    } = command
+    if let Command::Ui { action, .. } = &command {
+        match action {
+            Some(Dashboard::Cancel) => return serve::cancel(&path).await,
+            Some(Dashboard::Stop) => return serve::stop(&path).await,
+            Some(Dashboard::Restart) | None => {}
+        }
+    }
+    if matches!(command, Command::Check)
+        && !cli.example
+        && let Some(version) = config::editor_schema_mismatch(&path)
     {
-        return match action {
-            Dashboard::Cancel => serve::cancel(&path).await,
-            Dashboard::Stop => serve::stop(&path).await,
+        let update = if explicit_config {
+            format!(
+                "ws -c {} init --schema",
+                infrastructure::ssh::quote(&path.to_string_lossy())
+            )
+        } else if path.is_absolute() {
+            "ws init --global --schema".to_owned()
+        } else {
+            "ws init --schema".to_owned()
         };
+        eprintln!(
+            "Warning: editor schema v{version} differs from ws v{}. Run {update} to update the link.",
+            env!("CARGO_PKG_VERSION")
+        );
     }
     let selected = match &command {
         Command::Profile { id } => Some(id.clone().unwrap_or_default()),
@@ -289,9 +351,21 @@ pub async fn run() -> Result<()> {
             );
             return Ok(());
         }
-        Command::Ui { foreground, .. } => {
-            return serve::start(&path, station, cli.port, foreground, cli.profile.as_deref())
-                .await;
+        Command::Ui {
+            foreground,
+            action,
+            no_key,
+        } => {
+            return serve::start(
+                &path,
+                station,
+                cli.port,
+                foreground,
+                no_key,
+                matches!(action, Some(Dashboard::Restart)),
+                cli.profile.as_deref(),
+            )
+            .await;
         }
         Command::Status => ("observe", vec![]),
         Command::Profile { .. } => ("profile", vec![]),
@@ -312,8 +386,22 @@ pub async fn run() -> Result<()> {
             task = Some(id);
             ("action", vec![resource])
         }
-        Command::Init => {
+        Command::Init { schema, .. } => {
             ensure!(!station.preview, "preview is read-only");
+            if schema {
+                let _lock = station.lock()?;
+                let status = if config::update_editor_schema(&path)? {
+                    "Updated schema"
+                } else {
+                    "Schema already current"
+                };
+                println!("{status}: {}", path.display());
+                return Ok(());
+            }
+            if station.config["env"]["template"].is_null() {
+                println!("Workspace already exists: {}", path.display());
+                return Ok(());
+            }
             let _lock = station.lock()?;
             let path =
                 infrastructure::environment::initialize(&station.root, &station.config["env"])?;

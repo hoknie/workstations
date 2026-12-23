@@ -26,6 +26,7 @@ server:
   # tls: {cert: tls/fullchain.pem, key: tls/server.key}
 ui:
   port: 7310 # Fixed dashboard port. Use 0 for an available port.
+  require_key: true # False lets any local user control the stack and reveal secrets.
 
 # Substitution uses ${KEY} for the value or an empty string. For missing or
 # empty values, ${KEY:-value} supplies a fallback and ${KEY:?message} fails.

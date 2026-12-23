@@ -48,6 +48,56 @@ impl Drop for Project {
 }
 
 #[test]
+fn local_sessions_are_opt_in_and_scoped_to_the_dashboard_origin() {
+    let p = Project(PathBuf::from("/tmp").join(format!("ws-{}", uuid::Uuid::new_v4())));
+    fs::create_dir(&p.0).unwrap();
+    let config = p.0.join("workspace.yaml");
+    let configure = |require_key: bool| {
+        fs::write(&config, format!(
+        "version: 1\nui: {{port: 0, require_key: {require_key}}}\nscopes:\n  default: local\n  registry:\n    local: {{type: local}}\nservices:\n  api: {{control: {{command: demo}}}}\n"
+    )).unwrap()
+    };
+    let session = |host: &str, origin: &str| {
+        let mut conn = TcpStream::connect(host).unwrap();
+        conn.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        write!(conn, "POST /session HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        let mut response = String::new();
+        conn.read_to_string(&mut response).unwrap();
+        response
+    };
+    configure(false);
+    let url = p.run(&[]);
+    let origin = url
+        .split_whitespace()
+        .last()
+        .unwrap()
+        .strip_suffix('/')
+        .unwrap();
+    let host = origin.strip_prefix("http://").unwrap();
+    assert!(session(host, "https://example.org").starts_with("HTTP/1.1 403"));
+    let response = session(host, origin);
+    assert!(response.starts_with("HTTP/1.1 200"));
+    let key = response.split_once("\r\n\r\n").unwrap().1;
+    assert_eq!(key.len(), 64);
+    let mut denied = connect(host, "");
+    assert!(matches!(denied.read().unwrap(), Message::Close(_)));
+    receive(&mut connect(host, key), |v| v["type"] == "ready");
+    configure(true);
+    let secure = p.run(&["restart"]);
+    let (origin, _) = secure
+        .split_whitespace()
+        .last()
+        .unwrap()
+        .split_once("/#")
+        .unwrap();
+    let host = origin.strip_prefix("http://").unwrap();
+    assert!(session(host, origin).starts_with("HTTP/1.1 404"));
+    assert!(!p.ws().arg("--no-key").output().unwrap().status.success());
+    assert!(p.run(&["restart", "--no-key"]).trim_end().ends_with('/'));
+    assert!(p.run(&["restart"]).contains("/#"));
+}
+
+#[test]
 fn dashboard_detaches_reuses_and_stops_without_node_or_cargo() {
     let project = Project(PathBuf::from("/tmp").join(format!("ws-{}", uuid::Uuid::new_v4())));
     fs::create_dir(&project.0).unwrap();
@@ -92,6 +142,17 @@ fn dashboard_detaches_reuses_and_stops_without_node_or_cargo() {
             .success()
     );
     fs::write(&config, "broken: [").unwrap();
+    assert!(
+        !project
+            .ws()
+            .arg("restart")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    let mut still_running = connect(host, token);
+    receive(&mut still_running, |v| v["type"] == "ready");
     assert!(project.run(&["stop"]).contains("stopped"));
     assert!(project.run(&["stop"]).contains("not running"));
 }
@@ -189,6 +250,9 @@ services:
     let event = receive(&mut first, |v| {
         v["stage"] == "log" && v["message"].as_str().unwrap().contains("building")
     });
+    let busy = cli(&["ui", "restart", "--port", "0"]);
+    assert!(!busy.status.success());
+    assert!(String::from_utf8_lossy(&busy.stderr).contains("busy"));
     drop(first);
     let mut second = connect(host, key);
     let resumed = receive(&mut second, |v| v["type"] == "ready");
@@ -228,6 +292,9 @@ services:
         .unwrap();
     let finished = receive(&mut second, |v| v["type"] == "finished");
     assert_eq!(finished["cancelled"], true);
+    let restart = cli(&["ui", "restart", "--port", "0"]);
+    assert!(restart.status.success());
+    assert!(restart.stdout != url.as_bytes());
     let status: Value = serde_json::from_slice(&cli(&["status", "--json"]).stdout).unwrap();
     let _ = cli(&["down"]);
     for r in status["services"].as_array().unwrap() {
@@ -270,15 +337,16 @@ fn configured_dashboard_url_survives_restart_and_cli_can_override_port() {
     assert!(!p.ws().output().unwrap().status.success());
     let temporary = p.run(&["--port", "0"]);
     assert!(!temporary.contains(&format!(":{port}/")));
-    p.run(&["stop"]);
     drop(reserve);
-    let url = p.run(&[]);
+    let url = p.run(&["restart"]);
     assert!(url.contains(&format!("127.0.0.1:{port}/#")));
+    assert!(url == p.run(&["restart"]));
     p.run(&["stop"]);
-    assert!(url == p.run(&[]));
-    p.run(&["stop"]);
+    assert!(url == p.run(&["restart"]));
     write("0");
-    assert!(p.run(&[]).contains("http://127.0.0.1:"));
+    let changed = p.run(&["restart"]);
+    assert!(changed != url);
+    assert!(changed == p.run(&[]));
 }
 
 #[test]
@@ -446,7 +514,7 @@ services:
     };
     let authority = addr.to_string();
     let path = "/api/v1/snapshot";
-    for forbidden in ["/", "/ws", "/api", "/app.js"] {
+    for forbidden in ["/", "/ws", "/api", "/app.js", "/session"] {
         assert!(get(forbidden, &authority, &token).starts_with("HTTP/1.1 404"));
     }
     assert!(get(path, host, &token).starts_with("HTTP/1.1 403"));
@@ -457,6 +525,15 @@ services:
     assert!(!snapshot.contains("127.0.0.1:5432"));
     admin("disable");
     assert!(TcpStream::connect(addr).is_err());
+    admin("enable");
+    let restarted = p
+        .ws()
+        .env_remove("WS_PEER_KEY")
+        .args(["restart", "--port", "0"])
+        .output()
+        .unwrap();
+    assert!(restarted.status.success());
+    assert!(get(path, &authority, &token).starts_with("HTTP/1.1 200"));
 }
 
 #[test]

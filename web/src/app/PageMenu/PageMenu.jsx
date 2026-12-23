@@ -37,12 +37,8 @@ export function usePage(close) {
     const url = new URL("/", location.origin);
     if (view !== "list") url.searchParams.set("view", view);
     if (resource) url.searchParams.set("resource", resource);
-    const state = { internal: true };
-    if (
-      resource &&
-      route.view === view &&
-      ["map", "environments"].includes(view)
-    ) {
+    const state = {};
+    if (resource && route.view === view) {
       // Related resources push detail entries too. Keep the overview reachable.
       if (!route.resource) state.detailDepth = 1;
       else if (history.state?.detailDepth)

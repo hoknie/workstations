@@ -48,7 +48,7 @@ async fn guard(State(app): State<App>, req: Request<Body>, next: Next) -> Respon
                 && expected.strip_suffix(":443").is_some_and(|host| v == host))
     });
     if !valid_host
-        || (api == "/ws" && wrong_origin)
+        || (matches!(api, "/ws" | "/session") && wrong_origin)
         || (api == "/api" && (wrong_origin || invalid_auth))
         || (api == "/api/v1/snapshot" && h.contains_key(header::ORIGIN))
     {
@@ -87,12 +87,23 @@ pub(super) fn snapshot_router(app: App) -> Router {
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app)
 }
-pub(crate) fn router(app: App, js: Vec<u8>, css: Vec<u8>) -> Router {
-    Router::new()
-        .route(
-            "/",
-            get(|| async { axum::response::Html(include_str!("../../../web/index.html")) }),
-        )
+pub(crate) fn router(app: App, local_session: bool, js: Vec<u8>, css: Vec<u8>) -> Router {
+    let mut routes = Router::new();
+    let mut html = include_str!("../../../web/index.html").to_owned();
+    if local_session {
+        html = html.replacen("<html ", "<html data-local-session ", 1);
+        routes = routes.route(
+            "/session",
+            post(|State(app): State<App>| async move {
+                app.auth
+                    .strip_prefix("Bearer ")
+                    .unwrap_or_default()
+                    .to_owned()
+            }),
+        );
+    }
+    routes
+        .route("/", get(move || async move { axum::response::Html(html) }))
         .route(
             "/app.js",
             get(move || async { ([(header::CONTENT_TYPE, "text/javascript")], js) }),
@@ -132,7 +143,7 @@ mod tests {
                 .unwrap(),
             )),
         };
-        let routes = router(app, vec![], vec![]);
+        let routes = router(app, false, vec![], vec![]);
         let page = Request::get("/")
             .header("Host", "127.0.0.1:7310")
             .body(Body::empty())

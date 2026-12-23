@@ -31,15 +31,32 @@ function preference() {
 export let locale = languageFor(preference());
 const listeners = new Set();
 
+function updateLanguage(next) {
+  if (next === locale) return;
+  locale = next;
+  for (const listener of listeners) listener();
+}
+
+function onStorage(event) {
+  // Read the latest shared value even if several writes are queued.
+  if (event.key === storageKey || event.key === null)
+    updateLanguage(languageFor(preference()));
+}
+
 export function subscribeLanguage(listener) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  if (listeners.size === 1)
+    globalThis.window?.addEventListener?.("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size)
+      globalThis.window?.removeEventListener?.("storage", onStorage);
+  };
 }
 
 export function switchLanguage(value) {
   const next = languageFor(value);
   if (next === locale) return;
-  locale = next;
   for (const storage of ["localStorage", "sessionStorage"]) {
     try {
       window[storage].setItem(storageKey, next);
@@ -48,7 +65,7 @@ export function switchLanguage(value) {
       // The current tab still works when persistence is unavailable.
     }
   }
-  for (const listener of listeners) listener();
+  updateLanguage(next);
 }
 
 export function translate(language, key, values) {

@@ -1,6 +1,11 @@
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
-use std::{fs, path::Path, sync::LazyLock};
+use std::{
+    fs,
+    io::{ErrorKind, Write},
+    path::{Path, PathBuf},
+    sync::LazyLock,
+};
 use workspaces::merge;
 
 static VALIDATOR: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
@@ -8,6 +13,67 @@ static VALIDATOR: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
         .expect("workspace schema");
     jsonschema::draft7::new(&schema).expect("valid workspace schema")
 });
+
+// A broken symlink is a configuration error, not permission to use another workspace.
+fn present(path: &Path) -> Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error).with_context(|| path.display().to_string()),
+    }
+}
+
+const LOCAL: &str = "workspace.yaml";
+const STARTER: &[u8] = include_bytes!("../../../assets/workspace.yaml");
+
+fn home_workspace() -> Result<PathBuf> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .context(
+            "Cannot locate the home workspace. Set HOME to an absolute path or use -c PATH.",
+        )?;
+    Ok(home.join(".config/workstation/workspace.yaml"))
+}
+
+// Initialization targets one location. Never fall back to a different workspace.
+pub fn init_workspace(global: bool, schema: bool) -> Result<(PathBuf, bool)> {
+    let path = if global {
+        let path = home_workspace()?;
+        fs::create_dir_all(path.parent().unwrap()).with_context(|| path.display().to_string())?;
+        path
+    } else {
+        PathBuf::from(LOCAL)
+    };
+    match fs::File::create_new(&path) {
+        Ok(mut file) => {
+            if schema {
+                writeln!(file, "{}", crate::editor_schema::directive())
+                    .with_context(|| path.display().to_string())?;
+            }
+            file.write_all(STARTER)
+                .with_context(|| path.display().to_string())?;
+            Ok((path, true))
+        }
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok((path, false)),
+        Err(error) => Err(error).with_context(|| path.display().to_string()),
+    }
+}
+
+pub fn discover() -> Result<PathBuf> {
+    let local = PathBuf::from(LOCAL);
+    if present(&local)? {
+        return Ok(local);
+    }
+    let default = home_workspace()?;
+    if present(&default)? {
+        return Ok(default);
+    }
+    bail!(
+        "No workspace configuration found. Checked ./workspace.yaml and {}. Run ws init or ws init --global, or use -c PATH or --example.",
+        default.display()
+    )
+}
 
 fn read(path: &Path) -> Result<Value> {
     let bytes = fs::read(path).with_context(|| path.display().to_string())?;
@@ -68,7 +134,9 @@ mod tests {
             path,
             parse(path, include_bytes!("../../../config/config.yaml"))?,
         )?;
-        for doc in [sample, example()?] {
+        let starter = Path::new(LOCAL);
+        let starter = validate(starter, parse(starter, STARTER)?)?;
+        for doc in [sample, example()?, starter] {
             workspaces::validate(&doc)?;
             workspaces::Workspace::resolve(
                 &doc,

@@ -1,0 +1,16 @@
+version: 1
+name: My workspace
+
+scopes:
+  default: local
+  registry:
+    local: {type: local, read_only: false}
+
+# Replace services: {} with your own services, for example:
+# services:
+#   api:
+#     control:
+#       local:
+#         run: npm start
+services: {}
+infrastructure: {}

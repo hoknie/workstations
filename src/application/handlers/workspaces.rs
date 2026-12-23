@@ -157,9 +157,21 @@ pub(super) async fn dispatch(app: App, input: Input, request_id: Option<&str>) -
             );
             let task = input.task.context(Diagnostic::missing_admin_task())?;
             let station = app.station.lock().await.clone();
-            let mut result =
-                tokio::task::spawn_blocking(move || crate::cases::servers::admin(&station, &task))
-                    .await??;
+            let live = app.live.clone();
+            let mut result = tokio::task::spawn_blocking(move || {
+                let mut status = crate::cases::servers::admin(&station, &task)?;
+                if task != "status" {
+                    // Notify even if the requesting socket closes before reconciliation.
+                    let revision = matches!(task.as_str(), "generate" | "revoke")
+                        .then(|| uuid::Uuid::new_v4().to_string());
+                    if task == "generate" {
+                        status["token_revision"] = serde_json::json!(revision);
+                    }
+                    live.admin_changed(revision.as_deref());
+                }
+                Ok::<_, anyhow::Error>(status)
+            })
+            .await??;
             if let Err(error) = crate::kernel::publication::reconcile(&app).await {
                 result["listen_error"] = serde_json::json!(Diagnostic::from_error(&error));
             }

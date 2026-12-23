@@ -104,31 +104,36 @@ pub async fn cancel(path: &Path) -> Result<()> {
 }
 
 pub async fn stop(path: &Path) -> Result<()> {
-    match request(&socket(path)?, "stop").await?.as_deref() {
-        Some("stopped") => println!("Dashboard stopped"),
-        None => println!("Dashboard is not running"),
-        _ => bail!("dashboard busy, cancel the operation before stopping"),
+    if shutdown(&socket(path)?).await? {
+        println!("Dashboard stopped");
+    } else {
+        println!("Dashboard is not running");
     }
     Ok(())
+}
+
+async fn shutdown(socket: &Path) -> Result<bool> {
+    match request(socket, "stop").await?.as_deref() {
+        Some("stopped") => Ok(true),
+        None => Ok(false),
+        _ => bail!("dashboard busy, wait for completion or run 'ws ui cancel'"),
+    }
 }
 
 fn show(response: &str) -> Result<()> {
     ensure!(
         response.starts_with("http://127.0.0.1:"),
-        "dashboard already running with different settings; run 'ws ui stop' first"
+        "dashboard already running with different settings; run 'ws ui restart'"
     );
     println!("Workstation    {response}");
     Ok(())
 }
 
-async fn launch(path: &Path, message: &str) -> Result<()> {
+async fn launch(path: &Path, message: &str, mut cmd: Command) -> Result<()> {
     if let Some(link) = request(path, message).await? {
         return show(&link);
     }
-    let mut cmd = Command::new(std::env::current_exe()?);
-    cmd.args(std::env::args_os().skip(1))
-        .arg("--foreground")
-        .stdin(Stdio::null())
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
     // SAFETY: setsid is async-signal-safe and doesn't touch the parent runtime.
@@ -168,6 +173,8 @@ pub async fn start(
     station: ApplicationState,
     port_override: Option<u16>,
     foreground: bool,
+    no_key: bool,
+    restart: bool,
     explicit_profile: Option<&str>,
 ) -> Result<()> {
     let configured = station.config["ui"]["port"]
@@ -175,6 +182,10 @@ pub async fn start(
         .map(u16::try_from)
         .transpose()?;
     let port = port_override.or(configured).unwrap_or(7310);
+    let local_session = no_key || station.config["ui"]["require_key"] == false;
+    if local_session {
+        eprintln!("Warning: any local user can control this dashboard and reveal secrets.");
+    }
     let socket = socket(path)?;
     let mut hash = DefaultHasher::new();
     (
@@ -182,12 +193,35 @@ pub async fn start(
         &station.vars,
         &station.mode,
         port,
+        local_session,
         explicit_profile,
     )
         .hash(&mut hash);
     let message = format!("link-{:016x}", hash.finish());
+    if restart {
+        shutdown(&socket).await?;
+    }
     if !foreground {
-        return launch(&socket, &message).await;
+        // Spawn a plain foreground server. Replaying "restart" would stop it twice.
+        let mut cmd = Command::new(std::env::current_exe()?);
+        cmd.args(["ui", "--foreground", "--port"])
+            .arg(port.to_string());
+        if path == Path::new(EXAMPLE) {
+            cmd.arg("--example");
+        } else {
+            cmd.arg("--config").arg(path);
+        }
+        cmd.arg("--mode").arg(&station.mode);
+        if no_key {
+            cmd.arg("--no-key");
+        }
+        if let Some(profile) = explicit_profile {
+            cmd.arg("--profile").arg(profile);
+        }
+        for (key, value) in &station.vars {
+            cmd.arg("--set").arg(format!("{key}={value}"));
+        }
+        return launch(&socket, &message, cmd).await;
     }
 
     let lock = fs::File::create(socket.with_extension("lock"))?;
@@ -196,8 +230,13 @@ pub async fn start(
         .await
         .with_context(|| format!("cannot listen on 127.0.0.1:{port}"))?;
     let host = listener.local_addr()?.to_string();
-    let token = dashboard_token(&socket, configured.filter(|&p| p != 0 && p == port))?;
-    let link = format!("http://{host}/#{token}");
+    let persistent = configured.filter(|&p| !local_session && p != 0 && p == port);
+    let token = dashboard_token(&socket, persistent)?;
+    let mut link = format!("http://{host}/");
+    if !local_session {
+        link.push('#');
+        link.push_str(&token);
+    }
     let app = App {
         host,
         auth: format!("Bearer {token}"),
@@ -209,6 +248,7 @@ pub async fn start(
     let mut refresh = tokio::time::interval(Duration::from_secs(1));
     let routes = router(
         app.clone(),
+        local_session,
         include_bytes!(concat!(env!("OUT_DIR"), "/app.js")).to_vec(),
         include_bytes!(concat!(env!("OUT_DIR"), "/app.css")).to_vec(),
     );
@@ -237,7 +277,12 @@ pub async fn start(
                     "stop" if app.live.is_busy() || app.station.try_lock().is_err() => "busy",
                     "stop" => {
                         drop(server);
+                        if let Some(task) = app.publication.lock().await.take() {
+                            task.abort();
+                            let _ = task.await;
+                        }
                         fs::remove_file(&socket)?;
+                        drop(lock);
                         let _ = conn.write_all(b"stopped").await;
                         return Ok(());
                     }

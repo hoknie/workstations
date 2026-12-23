@@ -19,7 +19,7 @@ resolver = "3"
 members = ["src/libs/workspaces", "src/config", "src/infrastructure"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 
 [workspace.dependencies]
@@ -45,6 +45,7 @@ uuid = { version = "1", features = ["v4"] }
 yaml_serde = "0.10"
 tungstenite = "0.29"
 tower = { version = "0.5", features = ["util"] }
+unicode-width = "0.2"
 
 [dependencies]
 hyper.workspace = true
@@ -63,6 +64,7 @@ sha2.workspace = true
 subtle.workspace = true
 tokio.workspace = true
 uuid.workspace = true
+unicode-width.workspace = true
 
 [dev-dependencies]
 tungstenite.workspace = true
