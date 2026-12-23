@@ -1,7 +1,8 @@
 # Workstation CLI
 
 Run `ws` (also `ws status` or `ws ps`) to see the profile, resource IDs,
-state, health, ports and controls. Use `ws COMMAND --help` for options.
+state, health, ports and controls. Use `ws ps --format=json` or `ws status --format=yaml`
+for scripts.
 
 ## Initialize a workspace
 

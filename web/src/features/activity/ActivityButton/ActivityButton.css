@@ -1,23 +1,15 @@
 .activityButton {
-  text-align: left;
-  min-width: 0;
+  position: relative;
 }
-.activityButton > svg:first-child {
-  color: var(--accent);
-  width: var(--icon-activity);
-  height: var(--icon-activity);
-}
-.activityButton .activityHeading > span {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
-@media (max-width: 440px) {
-  .last.activityButton {
-    gap: var(--space-6);
-    padding: var(--space-10);
-  }
-  .activityButton > svg:first-child {
-    display: none;
-  }
+.activityButton > span {
+  position: absolute;
+  top: calc(-1 * var(--space-5));
+  right: calc(-1 * var(--space-5));
+  min-width: var(--space-16);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-solid);
+  font-size: var(--text-micro);
+  line-height: var(--space-16);
 }

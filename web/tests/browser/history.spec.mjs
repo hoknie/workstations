@@ -26,10 +26,8 @@ const names = (page) => rows(page).locator("strong");
 async function history(page, titles) {
   const labels = titles.map((title) => title + " - worker");
   const latest = page.locator(".activityButton");
-  await expect(latest.locator("strong")).toHaveText(
-    "Activity history - " + labels.length,
-  );
-  if (labels.length) await expect(latest).toContainText(labels[0]);
+  await expect(latest).toHaveAccessibleName("Activity history");
+  await expect(latest).toHaveText(labels.length ? String(labels.length) : "");
   await open(page);
   await expect(names(page)).toHaveText(labels);
   await expect(dialog(page).locator(".activityDetails")).toHaveCount(0);

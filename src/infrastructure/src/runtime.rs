@@ -469,6 +469,7 @@ impl Runtime<'_> {
                 let offset = log.metadata()?.len();
                 progress::check()?;
                 progress::emit(&self.r.name, "launch", Diagnostic::starting_process());
+                let log = super::log_capture::writer(log)?;
                 let mut child = self
                     .local("sh")
                     .args(["-c", &cmd])
@@ -560,7 +561,10 @@ impl Runtime<'_> {
     pub fn logs(&self, offset: u16) -> Result<Value> {
         let count = (usize::from(offset) + 101).to_string();
         let output = if self.r.method == "compose" {
-            self.compose(&["logs", "--no-color", "--tail", &count], true)?
+            self.compose(
+                &["logs", "--no-color", "--timestamps", "--tail", &count],
+                true,
+            )?
         } else {
             let log = self.state.with_extension("log");
             if !log.try_exists()? {
@@ -584,7 +588,14 @@ fn log_page(output: &str, offset: u16) -> Value {
         .and_then(|index| lines.nth(usize::from(index)));
     let mut page = lines.by_ref().take(100).collect::<Vec<_>>();
     page.reverse();
-    let bounded = |line: &str| line.chars().take(4096).collect::<String>();
+    let bounded = |line: &str| {
+        let prefix = "[ws 00:00:00.000Z] ".len();
+        let stamped =
+            line.starts_with("[ws ") && line.get(..prefix).is_some_and(|s| s.ends_with("Z] "));
+        line.chars()
+            .take(if stamped { 4096 + prefix } else { 4096 })
+            .collect::<String>()
+    };
     let mut text = String::new();
     for line in page {
         text.push_str(&bounded(line));

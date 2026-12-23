@@ -1,28 +1,26 @@
 import React from "react";
-import { ChevronRight, History } from "lucide-react";
-
-import { ActivityResult } from "#features/activity/ActivityResult";
+import { History } from "lucide-react";
 
 import { t } from "#i18n";
 
 import { formatTitle } from "#model/operation";
 
-import "#features/activity/heading.css";
 import "./ActivityButton.css";
 
 export function ActivityButton({ items, open }) {
-  const last = items[0];
+  const label = t("Activity history");
+  const title = items.length
+    ? label + " - " + items.length + "\n" + formatTitle(items[0].title)
+    : label;
   return (
-    <button className="last activityButton" onClick={open}>
+    <button
+      className="icon activityButton"
+      onClick={open}
+      aria-label={label}
+      title={title}
+    >
       <History />
-      <span className="activityHeading">
-        <strong>
-          {t("Activity history")} - {items.length}
-        </strong>
-        {last && <span>{formatTitle(last.title)}</span>}
-      </span>
-      {last && <ActivityResult item={last} />}
-      <ChevronRight />
+      {items.length > 0 && <span>{items.length}</span>}
     </button>
   );
 }

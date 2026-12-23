@@ -1,4 +1,18 @@
 export default {
+  "New lines arrive automatically via WebSocket":
+    "\u901a\u8fc7 WebSocket \u81ea\u52a8\u63a5\u6536\u65b0\u65e5\u5fd7",
+  "Launch settings": "\u542f\u52a8\u8bbe\u7f6e",
+  "Source directory": "\u6e90\u7801\u76ee\u5f55",
+  "Working directory": "\u5de5\u4f5c\u76ee\u5f55",
+  "Start with stack": "\u968f\u670d\u52a1\u6808\u542f\u52a8",
+  "Wait for health": "\u7b49\u5f85\u5065\u5eb7\u68c0\u67e5\u901a\u8fc7",
+  "Stop signal": "\u505c\u6b62\u4fe1\u53f7",
+  "Stop timeout": "\u505c\u6b62\u8d85\u65f6",
+  "Health check": "\u5065\u5eb7\u68c0\u67e5",
+  "Check interval": "\u68c0\u67e5\u95f4\u9694",
+  "Check timeout": "\u68c0\u67e5\u8d85\u65f6",
+  "Attempts": "\u5c1d\u8bd5\u6b21\u6570",
+  "Configured": "\u5df2\u914d\u7f6e",
   "Back to environments": "\u8fd4\u56de\u73af\u5883",
   "Resource details open in the active profile.":
     "\u8d44\u6e90\u8be6\u60c5\u5c06\u5728\u5f53\u524d\u6d3b\u52a8\u914d\u7f6e\u4e2d\u6253\u5f00\u3002",

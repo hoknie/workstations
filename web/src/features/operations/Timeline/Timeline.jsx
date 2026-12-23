@@ -24,6 +24,7 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
         for (const row of parseLogs(e.message))
           rows.push({
             ...row,
+            time: row.time || e.time,
             number: rows.length + 1,
             source: source || row.source,
             raw: prefix + row.raw,
@@ -33,7 +34,7 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
         rows.push({
           source,
           number: rows.length + 1,
-          time: "",
+          time: e.time,
           level: "",
           message,
           raw: prefix + message,

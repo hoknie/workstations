@@ -78,7 +78,7 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           "phase " +
           (phase === "Error"
             ? "red"
-            : phase === "In progress..."
+            : phase === "In progress..." || (logs && disabled)
               ? "orange"
               : "green")
         }
@@ -90,6 +90,9 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
             : t("Live")
           : t(phase)}
       </p>
+      {logs && phase === "Done" && !disabled && (
+        <small>{t("New lines arrive automatically via WebSocket")}</small>
+      )}
       {logs && phase === "Done" && (
         <div className="logFilters">
           <label className="search">

@@ -365,8 +365,48 @@ impl<'a> Session<'a> {
             })
             .collect()
     }
+    fn launch_settings(&self, r: &Resource, rt: &Runtime<'_>) -> Value {
+        let control = &r.control;
+        let setting = |value: &Value, default: Value| json!({"value":if value.is_null(){default}else{value.clone()},"configured":!value.is_null()});
+        let mut launch = json!({});
+        let cwd = rt.env.cwd.to_string_lossy();
+        if rt.displayable("workspace", &cwd) {
+            launch["workspace"] =
+                json!({"value":cwd,"configured":control.get("workspace").is_some()});
+        }
+        if let Some(path) = r.raw["source_dir"]
+            .as_str()
+            .and_then(|s| expand(s, &self.public).ok())
+            .filter(|s| !s.is_empty() && !s.contains('$'))
+        {
+            let path = self.station.root.join(path);
+            let path = path.to_string_lossy();
+            if rt.displayable("source_dir", &path) {
+                launch["source_dir"] = json!({"value":path,"configured":true});
+            }
+        }
+        if r.method == "local" || r.method == "compose" {
+            launch["autostart"] = setting(&r.raw["autostart"], json!(true));
+            launch["wait_healthy"] = setting(&control["wait_healthy"], json!(false));
+        }
+        if r.method == "local" {
+            launch["signal"] = setting(&control["stop"]["signal"], json!("SIGTERM"));
+            launch["stop_timeout"] = setting(&control["stop"]["timeout"], json!("10s"));
+        }
+        let probe = &r.raw["healthcheck"];
+        if !probe.is_null() {
+            launch["healthcheck"] = json!({"value":if probe["compose"]==true{"Compose"}else if probe.get("http").is_some(){"HTTP"}else{"TCP"},"configured":true});
+            launch["retries"] = setting(&probe["retries"], json!(5));
+            launch["interval"] = setting(&probe["interval"], json!("1s"));
+            if probe["compose"] != true {
+                launch["timeout"] = setting(&probe["timeout"], json!("3s"));
+            }
+        }
+        launch
+    }
     fn row(&self, r: &'a Resource, publishing: bool) -> Value {
         let mut variables = BTreeMap::new();
+        let mut launch = Value::Null;
         let mut detail = String::new();
         let mut diagnostic = None;
         let preview = self.station.preview;
@@ -383,6 +423,9 @@ impl<'a> Session<'a> {
                     ssh = rt.env.ssh.is_some();
                     if !publishing {
                         variables = self.launch_variables(r, &rt);
+                        if !ssh {
+                            launch = self.launch_settings(r, &rt);
+                        }
                     }
                     rt.status()
                 })
@@ -452,7 +495,7 @@ impl<'a> Session<'a> {
             })
             .collect::<BTreeMap<_, _>>();
         json!({
-            "variables":variables, "compose_services":if !r.remote && r.method=="compose"{strings(&r.control["services"]).collect::<Vec<_>>()}else{vec![]},
+            "launch":launch, "variables":variables, "compose_services":if !r.remote && r.method=="compose"{strings(&r.control["services"]).collect::<Vec<_>>()}else{vec![]},
             "profile_scope":r.profile_scope, "profile_control":r.profile_method,
             "binding":r.binding, "controls":controls,"endpoints":endpoints,"icon":r.raw["icon"],
             "name":r.name, "title":r.raw["name"], "description":r.raw["description"],

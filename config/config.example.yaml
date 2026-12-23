@@ -6,6 +6,7 @@
 # Values can be strings, integers, booleans, lists or maps.
 # IDs are case-sensitive. Display names can change independently.
 # Omit optional sections as needed. Unknown fields and duplicate keys are errors.
+# Replace a value with !include ./parts/file.yaml to load it from another YAML file.
 # Load workspace.yaml first, then workspace.local.yaml if present.
 # Maps merge by key. Lists and scalars replace previous values.
 # Profile selections, manual bindings, PIDs and UI state live outside YAML.

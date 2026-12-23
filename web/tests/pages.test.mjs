@@ -93,11 +93,10 @@ test("resource pages default to English even in a Russian browser", () => {
     },
     scopeName: (id) => id,
   };
-  function List({ state = workspace, items = [] }) {
+  function List({ state = workspace }) {
     return createElement(ResourceList, {
       workspace: state,
       selection: useFilters(),
-      historyItems: items,
     });
   }
   const list = renderToStaticMarkup(createElement(List));
@@ -109,13 +108,13 @@ test("resource pages default to English even in a Russian browser", () => {
       state: {
         ...workspace,
         activeJob: true,
+        result: { title: "Logs - worker", phase: "Done" },
         job: { resources: new Map([["worker", { stage: "starting" }]]) },
       },
-      items: [{ title: "Last operation", cancelled: true }],
     }),
   );
   assert.match(busy, />Starting</);
-  assert.match(busy, /Cancelled/);
+  assert.doesNotMatch(busy, /activityButton|Logs - worker|class="last"/);
   const detail = renderToStaticMarkup(
     createElement(ResourceDetail, {
       workspace,
@@ -481,7 +480,6 @@ test("resource list and detail pin only manually bound values", () => {
     return createElement(ResourceList, {
       workspace,
       selection: useFilters(),
-      historyItems: [],
     });
   }
   for (const binding of [

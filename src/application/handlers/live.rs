@@ -150,8 +150,8 @@ impl Hub {
             return;
         };
         let msg = message.into();
-        let event =
-            json!({"type":"progress","id":op.id,"resource":resource,"stage":stage,"message":msg});
+        let event = json!({"type":"progress","id":op.id,"resource":resource,"stage":stage,"message":msg,
+                "time":infrastructure::log_capture::utc_time()});
         if op.history.len() >= 400
             && let Some(old) = op.history.pop_front()
             && old["stage"] != "log"

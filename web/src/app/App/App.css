@@ -141,3 +141,10 @@ header {
     gap: var(--space-4);
   }
 }
+
+@media (max-width: 440px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}

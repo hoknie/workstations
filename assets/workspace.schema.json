@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Workstations and sandboxes",
   "type": "object",
-  "description": "Workstation configuration, version 1.",
+  "description": "Workstation configuration, version 1. YAML !include paths resolve relative to the containing file before validation.",
   "properties": {
     "version": {
       "type": "integer",
@@ -1721,6 +1721,11 @@
         "description": {
           "type": "string",
           "description": "Short description on the resource card.",
+          "pattern": "\\S"
+        },
+        "source_dir": {
+          "type": "string",
+          "description": "Local source directory shown on the dashboard, relative to the workspace file. Supports endpoint_vars. Does not change the working directory.",
           "pattern": "\\S"
         },
         "icon": {

@@ -48,6 +48,7 @@ tower = { version = "0.5", features = ["util"] }
 unicode-width = "0.2"
 
 [dependencies]
+yaml_serde.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 tokio-rustls.workspace = true

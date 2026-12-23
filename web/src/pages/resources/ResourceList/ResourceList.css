@@ -22,10 +22,9 @@
 .intro p span {
   margin: 0 var(--space-5);
 }
-.last,
 .batch {
   border-radius: var(--radius-tile);
-  margin-top: var(--space-20);
+  margin: 0 0 var(--space-12);
   padding: var(--space-12) var(--space-15);
   line-height: var(--leading-body);
   font-size: var(--text-body);
@@ -36,12 +35,6 @@
   justify-content: start;
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-.batch {
-  margin: 0 0 var(--space-12);
-}
-.last svg:last-child {
-  margin-left: auto;
 }
 .toolbar {
   margin: var(--space-24) 0 var(--space-14);

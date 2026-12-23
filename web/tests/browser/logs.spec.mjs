@@ -86,7 +86,13 @@ test("parse structured fields, filter by level and copy matching raw lines", asy
     "<b>plain text</b>",
     "red",
   ]);
-  await expect(view(page).locator("time")).toHaveText("12:01:00");
+  const times = view(page).locator("time");
+  await expect(times).toHaveCount(6);
+  await expect(times.nth(1)).toHaveText("12:01:00");
+  await expect(times.first()).toHaveText(/^\d\d:\d\d:\d\d\.\d{3}Z$/);
+  const captured = await times.allTextContents();
+  await button(page, "Refresh logs").click();
+  await expect(times).toHaveText(captured);
   await view(page).getByText("Event fields").click();
   await expect(view(page).locator("details")).toContainText("Marker-42");
   await search(page).fill("marker-42");
@@ -442,4 +448,17 @@ test("reopen after all tabs close and recover output emitted without subscribers
   await verify(page, lines(1, 245));
   await stack.write(lines(246, 247));
   await verify(page, lines(1, 247));
+});
+
+test("split terminal warnings and live messages", async ({ stack }) => {
+  await stack.write([" WARN ", "", "WARN", "  ", "Check packages"]);
+  const { page } = await stack.open();
+  await openLogs(page);
+  await expect(
+    panel(page).getByText("New lines arrive automatically via WebSocket"),
+  ).toBeVisible();
+  await verify(page, ["Check packages"]);
+  await expect(view(page).locator('[data-level="WARN"]')).toHaveCount(1);
+  await stack.write(["new output"]);
+  await verify(page, ["Check packages", "new output"]);
 });

@@ -24,6 +24,21 @@ Relative paths start at the YAML directory. A control's `workspace` sets its
 working directory. Machine overrides in `workspace.local.yaml` merge maps
 and replace lists. Keep overrides, dotenv files and `var/ws/` out of Git.
 
+## Split a workspace
+
+Use `scopes: !include ./parts/scopes.yaml` in `workspace.yaml`. Inside
+`parts/scopes.yaml`, write the value of `scopes` directly:
+
+```yaml
+default: local
+registry: !include ./registry.yaml
+```
+
+This loads `parts/registry.yaml`. Only include paths follow the containing
+file. Runtime paths still use the main workspace directory. Both workspace
+files expand independently before overrides and validation. Include only
+trusted YAML. Run `ws check` and reload with `ws ui restart`.
+
 ## Add a Compose dependency
 
 Suppose your `compose.yaml` already defines a service called `postgres`.

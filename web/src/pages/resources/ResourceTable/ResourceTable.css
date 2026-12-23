@@ -1,8 +1,8 @@
 .end,
 .resource,
 .row.head div,
-.target small,
-.target > span {
+button.target small,
+button.target > span {
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -60,7 +60,7 @@
   background: var(--surface-hover);
 }
 .name,
-.target,
+button.target,
 .end button {
   background: transparent;
   border: none;
@@ -96,7 +96,7 @@
   height: var(--icon-md);
 }
 .name > span,
-.target,
+button.target,
 .connections {
   display: grid;
   gap: var(--space-5);
@@ -127,14 +127,14 @@
   background: var(--infra-bg);
   color: var(--infra);
 }
-.target {
+button.target {
   padding: var(--compact-padding);
   gap: var(--space-4);
   justify-self: start;
   max-width: 100%;
 }
-.target small,
-.target > span {
+button.target small,
+button.target > span {
   min-width: 0;
 }
 .connections {
@@ -145,7 +145,7 @@
 .connections > small {
   padding: var(--compact-padding);
 }
-.target svg {
+button.target svg {
   color: var(--accent);
   width: var(--icon-tag);
 }
@@ -220,7 +220,7 @@
     justify-self: end;
     max-width: var(--badge-width);
   }
-  .target,
+  button.target,
   .connections {
     align-self: start;
   }

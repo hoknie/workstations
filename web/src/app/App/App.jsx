@@ -9,6 +9,7 @@ import { ResourceMap } from "#pages/map/ResourceMap";
 import { ResourceDetail } from "#pages/resources/ResourceDetail";
 import { ResourceList } from "#pages/resources/ResourceList";
 
+import { ActivityButton } from "#features/activity/ActivityButton";
 import { ActivityList } from "#features/activity/ActivityList";
 import { Output } from "#features/logs/Output";
 import { LiveBar } from "#features/operations/LiveBar";
@@ -102,6 +103,10 @@ export function App({ token }) {
         <div className="headerTools">
           <LanguageSelector />
           <ThemeSelector />
+          <ActivityButton
+            items={historyItems}
+            open={() => setPanel(ACTIVITY)}
+          />
           <button
             className="icon"
             onClick={() => refresh(true)}
@@ -141,9 +146,6 @@ export function App({ token }) {
           workspace={workspace}
           selection={selection}
           inspect={inspect}
-          historyItems={historyItems}
-          openActivity={() => setPanel(ACTIVITY)}
-          openOutput={() => setPanel(OUTPUT)}
         />
       )}
       {selected && (

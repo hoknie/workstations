@@ -1836,6 +1836,7 @@ dependencies = [
  "unicode-width",
  "uuid",
  "workspaces",
+ "yaml_serde",
 ]
 
 [[package]]

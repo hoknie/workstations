@@ -564,8 +564,9 @@ actionTest(
     await expect(dialog.locator(".phase")).toHaveText("Error");
     await button(page, "Close").click();
     await button(page, "Back to resources").click();
-    await expect(page.locator(".activityButton")).toContainText(
-      "Inspect files",
+    await expect(page.locator(".activityButton")).toHaveAttribute(
+      "title",
+      /Inspect files/,
     );
     await page.reload();
     await page.locator(".activityButton").click();

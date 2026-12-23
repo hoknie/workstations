@@ -33,6 +33,7 @@ services:
     control: {local: {read_only: false, run: 'echo $$ >> db.pids && exec sleep 180'}}
   api:
     name: Backend
+    source_dir: src/api
     dependencies: [db]
     control: {local: {read_only: false, run: 'echo $$ >> api.pids && exec sleep 180'}}
   web:
@@ -182,6 +183,7 @@ for (const id of all) {
         await map(page);
         await select(page, env);
         await card(page, id).click();
+        await button(page, "Open resource details").click();
         await detail(page, id);
         await page.reload();
         await detail(page, id);
@@ -232,6 +234,7 @@ test("follow dependencies and reverse links, then return directly to the filtere
   await map(page);
   await select(page, "west");
   await card(page, "jobs").click();
+  await button(page, "Open resource details").click();
   for (const id of ["web", "api", "db", "web"]) {
     await page
       .locator(".relatedResource")
@@ -250,6 +253,7 @@ test("compact menu and direct infrastructure URL", async ({ stack }) => {
   await sections.selectOption("map");
   await select(page, "west");
   await card(page, "i:queue").press("Enter");
+  await button(page, "Open resource details").click();
   await detail(page, "i:queue");
   const url = page.url();
   await sections.selectOption("map");
@@ -475,6 +479,13 @@ test("keyboard focus, panning, zoom and fit survive a reconnect without changing
   await graph(page);
   const start = await viewport(page);
   const zoomed = await zoomIn(page);
+  for (const side of ["left", "right"]) {
+    const handle = canvas(page)
+      .locator(".react-flow__handle-" + side)
+      .first();
+    await expect(handle).toHaveCSS("width", "8px");
+    await expect(handle).toHaveCSS("height", "8px");
+  }
   const pane = canvas(page).locator(".react-flow__pane");
   const bounds = await pane.boundingBox();
   await page.mouse.move(bounds.x + 12, bounds.y + 12);
@@ -494,6 +505,7 @@ test("keyboard focus, panning, zoom and fit survive a reconnect without changing
   await expect.poll(() => viewport(page)).toEqual(start);
   await graph(page);
   await card(page, "db").press("Enter");
+  await button(page, "Open resource details").click();
   await detail(page, "db");
 });
 
@@ -558,6 +570,7 @@ for (const id of all) {
       await select(page, env);
       await tab.interrupt();
       await card(page, id).click();
+      await button(page, "Open resource details").click();
       await detail(page, id);
       await expect(
         page.locator(".detailPage select[aria-label=Profile]"),
@@ -588,6 +601,7 @@ test("start and stop a dependency chain from a map detail and observe the nodes"
   await select(a.page, "west");
   await graph(b.page);
   await card(a.page, "web").click();
+  await button(a.page, "Open resource details").click();
   await detail(a.page, "web");
   await changeState(a.page, "Start", "web");
   for (const id of ["web", "api", "db"]) await status(b.page, id, "Running");
@@ -600,3 +614,64 @@ test("start and stop a dependency chain from a map detail and observe the nodes"
   await status(a.page, "web", "Stopped");
   expect(stack.pids("db")).toHaveLength(1);
 });
+
+test("inspect both directions and manage a resource without leaving the map", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  await map(page);
+  await card(page, "api").click();
+  await card(page, "jobs").hover();
+  await expect(canvas(page).locator(".mapIncoming")).toHaveCount(1);
+  await expect(canvas(page).locator(".mapOutgoing")).toHaveCount(1);
+  await changeState(page, "Start", "api");
+  await status(page, "api", "Running");
+  await changeState(page, "Stop", "api");
+  await status(page, "api", "Stopped");
+  await button(page, "Close").click();
+  await expect(page.locator(".mapInspector")).toHaveCount(0);
+  await card(page, "api").click();
+  await button(page, "Open resource details").click();
+  const settings = page.locator(
+    ".identity > details.launchSettings:last-child",
+  );
+  await expect(settings.locator("dl")).toBeHidden();
+  await settings.locator("summary").click();
+  await expect(settings.locator("dl")).toBeVisible();
+  await expect(settings).toContainText("src/api");
+  await expect(page.locator(".launchSettings")).toContainText("SIGTERM");
+});
+
+for (const width of [532, 680, 681, 1280]) {
+  test(
+    "inspector floats inside the map at width " + width,
+    async ({ stack }) => {
+      const { page } = await stack.open();
+      await page.setViewportSize({ width, height: 764 });
+      const sections = page.getByRole("combobox", { name: "Sections" });
+      if (await sections.isVisible()) await sections.selectOption("map");
+      else await map(page);
+      await graph(page);
+      const bounds = () =>
+        canvas(page).evaluate((e) => [e.offsetWidth, e.offsetHeight]);
+      const before = await bounds();
+      await card(page, "api").click();
+      const panel = page.locator(".mapInspector");
+      await expect(panel).toBeVisible();
+      expect(await bounds()).toEqual(before);
+      const box = await panel.boundingBox(),
+        frame = await canvas(page).boundingBox();
+      const right = frame.x + frame.width - box.x - box.width;
+      if (width <= 680) {
+        expect(right).toBeCloseTo(12, 0);
+        expect(box.x - frame.x).toBeCloseTo(12, 0);
+        expect(frame.y + frame.height - box.y - box.height).toBeCloseTo(12, 0);
+      } else {
+        expect(right).toBeCloseTo(16, 0);
+        expect(box.y - frame.y).toBeCloseTo(16, 0);
+      }
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+    },
+  );
+}

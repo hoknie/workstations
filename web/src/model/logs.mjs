@@ -1,8 +1,9 @@
 const escapeSequence =
   // eslint-disable-next-line no-control-regex -- Strip ANSI control sequences from process logs.
   /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g;
+const capture = /^\[ws (\d\d:\d\d:\d\d\.\d{3}Z)\] /;
 const timestamp =
-  /^(?:\d{4}-\d{2}-\d{2}[ T])?\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?(?=\s|$)/;
+  /^\[?((?:\d{4}-\d{2}-\d{2}[ T])?\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?)\]?(?=\s|$)/;
 const severity =
   /^\[?(TRACE|DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|FATAL|PANIC)\]?(?=[:\s]|$):?\s*/i;
 
@@ -24,13 +25,21 @@ function structured(value) {
     } else if (fields !== undefined) rest.fields = fields;
     if (timestamp !== undefined && time !== undefined) rest.time = time;
     if (message !== undefined && msg !== undefined) rest.msg = msg;
-    const stamp = timestamp ?? time;
+    const stamp = timestamp ?? time ?? rest["@timestamp"] ?? rest.ts;
     const label = typeof level === "string" ? level.toUpperCase() : "";
     if (level !== undefined && !label) rest.level = level;
-    if (stamp !== undefined && typeof stamp !== "string")
-      rest.timestamp = stamp;
+    let formatted = typeof stamp === "string" ? stamp : "";
+    if (typeof stamp === "number") {
+      const date = new Date(stamp < 1e12 ? stamp * 1000 : stamp);
+      if (Number.isFinite(date.getTime())) formatted = date.toISOString();
+    }
+    if (formatted && timestamp == null && time == null) {
+      if (rest["@timestamp"] != null) delete rest["@timestamp"];
+      else delete rest.ts;
+    }
+    if (stamp !== undefined && !formatted) rest.timestamp = stamp;
     return {
-      time: typeof stamp === "string" ? stamp : "",
+      time: formatted,
       level: label,
       message: body,
       details: Object.keys(rest).length ? JSON.stringify(rest, null, 2) : "",
@@ -43,22 +52,56 @@ function structured(value) {
 export function parseLogs(text) {
   const clean = cleanOutput(text).replace(/\n$/, "");
   if (!clean) return [];
-  return clean.split("\n").map((raw, index) => {
+  const lines = clean.split("\n").map((entry, index) => {
+    const captured = entry.match(capture);
+    const raw = entry.slice(captured?.[0].length ?? 0);
     const prefix = raw.match(/^([\w.:-]+)\s+\| ?/);
     const row = { raw, number: index + 1, source: prefix?.[1] ?? "" };
     const line = raw.slice(prefix?.[0].length ?? 0);
-    const json = structured(line.trimStart());
-    if (json) return { ...row, ...json };
-    const time = line.match(timestamp)?.[0] ?? "";
-    const body = time ? line.slice(time.length).trimStart() : line;
-    const match = body.match(severity);
+    const stamp = line.match(timestamp);
+    const time = stamp?.[1] || captured?.[1] || "";
+    let body = stamp ? line.slice(stamp[0].length).trimStart() : line;
+    const inner = prefix && stamp && body.match(timestamp);
+    if (inner) body = body.slice(inner[0].length).trimStart();
+    const json = structured(body.trimStart());
+    if (json) return { ...row, ...json, time: json.time || time };
+    const match = body.trimStart().match(severity);
     return {
       ...row,
-      time,
+      time: inner?.[1] || time,
       level: match?.[1].toUpperCase() ?? "",
-      message: body.slice(match?.[0].length ?? 0),
+      message: match ? body.trimStart().slice(match[0].length) : body,
     };
   });
+  // Some terminal reporters print a level and the text on separate lines.
+  const rows = [];
+  let pending;
+  for (const line of lines) {
+    if (!line.message.trim() && !line.details && !line.level) continue;
+    if (pending && pending.source === line.source && !line.level) {
+      rows.push({
+        ...line,
+        level: pending.level,
+        time: pending.time || line.time,
+        raw: pending.raw + "\n" + line.raw,
+      });
+      pending = undefined;
+      continue;
+    }
+    if (
+      pending &&
+      (pending.source !== line.source ||
+        pending.level !== line.level ||
+        line.message.trim() ||
+        line.details)
+    )
+      rows.push({ ...pending, message: pending.raw, level: "" });
+    pending = undefined;
+    if (line.level && !line.message.trim() && !line.details) pending = line;
+    else rows.push(line);
+  }
+  if (pending) rows.push({ ...pending, message: pending.raw, level: "" });
+  return rows;
 }
 
 // Keep the live watch at 100 lines even when the user has loaded older pages.

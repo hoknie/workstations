@@ -68,6 +68,13 @@ enum Dashboard {
     Stop,
 }
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum StatusFormat {
+    Std,
+    Json,
+    Yaml,
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Manage read-only snapshots (generate replaces the token, reset restores YAML mode)
@@ -77,7 +84,11 @@ enum Command {
     },
     /// Inspect resources, health and ports
     #[command(visible_alias = "ps")]
-    Status,
+    Status {
+        /// Output format (default: std)
+        #[arg(long, value_enum, conflicts_with = "json")]
+        format: Option<StatusFormat>,
+    },
     /// Validate YAML, references and dependencies and check the editor schema version
     Check,
     /// Start the local dashboard in the background or print its URL
@@ -138,7 +149,15 @@ fn render(data: &Value) {
     let rows = workspaces::items(&data["services"])
         .map(|r| {
             let cells = [
-                text(&r["name"]).to_owned(),
+                {
+                    let name = text(&r["name"]);
+                    if r["kind"] == "docker" {
+                        name.strip_prefix("i:").unwrap_or(name)
+                    } else {
+                        name
+                    }
+                    .to_owned()
+                },
                 text(&r["state"]).to_owned(),
                 text(&r["health"]).to_owned(),
                 workspaces::strings(&r["ports"])
@@ -239,12 +258,19 @@ fn render(data: &Value) {
 }
 pub async fn run() -> Result<()> {
     let cli = Cli::parse();
-    let command = cli.command.unwrap_or(Command::Status);
+    let command = cli.command.unwrap_or(Command::Status { format: None });
+    let format = match &command {
+        Command::Status {
+            format: Some(value),
+        } => *value,
+        _ if cli.json => StatusFormat::Json,
+        _ => StatusFormat::Std,
+    };
     ensure!(
         !cli.json
             || matches!(
                 command,
-                Command::Status | Command::Bind { .. } | Command::Admin { .. }
+                Command::Status { .. } | Command::Bind { .. } | Command::Admin { .. }
             ),
         "--json requires status, bind or admin"
     );
@@ -367,7 +393,7 @@ pub async fn run() -> Result<()> {
             )
             .await;
         }
-        Command::Status => ("observe", vec![]),
+        Command::Status { .. } => ("observe", vec![]),
         Command::Profile { .. } => ("profile", vec![]),
         Command::Bind {
             resource,
@@ -428,10 +454,12 @@ pub async fn run() -> Result<()> {
             }
         }
     }
-    display(&data, op, cli.json)
+    display(&data, op, format)
 }
-fn display(data: &Value, op: &str, json: bool) -> Result<()> {
-    if json {
+fn display(data: &Value, op: &str, format: StatusFormat) -> Result<()> {
+    if matches!(format, StatusFormat::Yaml) {
+        print!("{}", yaml_serde::to_string(data)?);
+    } else if matches!(format, StatusFormat::Json) {
         println!("{data}")
     } else if matches!(op, "observe" | "bind") {
         render(data)

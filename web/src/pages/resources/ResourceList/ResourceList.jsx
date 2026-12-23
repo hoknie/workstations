@@ -1,39 +1,27 @@
 import React from "react";
 import {
-  ChevronRight,
   CircleAlert,
   Play,
   RotateCw,
   Search,
   SlidersHorizontal,
   Square,
-  Terminal,
   X,
 } from "lucide-react";
 
 import { ResourceTable } from "#pages/resources/ResourceTable";
 import { Sidebar } from "#pages/resources/Sidebar";
 
-import { ActivityButton } from "#features/activity/ActivityButton";
-
 import { serverMessage, t } from "#i18n";
 
-import { formatTitle } from "#model/operation";
 import { active, filters, labels, running } from "#model/status";
 import { can, groups, matchesResource, tagMenu } from "#model/workspace";
 
 import "#pages/resources/tags.css";
 import "./ResourceList.css";
 
-export function ResourceList({
-  workspace,
-  selection,
-  inspect,
-  historyItems,
-  openActivity,
-  openOutput,
-}) {
-  const { data, error, disabled, run, result } = workspace;
+export function ResourceList({ workspace, selection, inspect }) {
+  const { data, error, disabled, run } = workspace;
   const {
     query,
     setQuery,
@@ -121,7 +109,6 @@ export function ResourceList({
             {serverMessage(error || data.error)}
           </p>
         )}
-        <ActivityButton items={historyItems} open={openActivity} />
         {(group || scope || filter !== "All" || query) && (
           <div className="activeTags">
             {group && (
@@ -142,13 +129,6 @@ export function ResourceList({
               </button>
             )}
           </div>
-        )}
-        {result && (
-          <button className="last" onClick={openOutput}>
-            <Terminal />
-            {formatTitle(result.title)} - {t(result.phase)}
-            <ChevronRight />
-          </button>
         )}
         <div className="toolbar">
           <div className="filters">

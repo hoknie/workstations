@@ -95,3 +95,58 @@
   font-size: var(--text-small);
   color: var(--sub);
 }
+
+.mapStage {
+  position: relative;
+  isolation: isolate;
+  --map-inset: var(--space-16);
+}
+.mapInspector {
+  position: absolute;
+  z-index: 5;
+  top: var(--map-inset);
+  right: var(--map-inset);
+  width: min(340px, calc(100% - 2 * var(--map-inset)));
+  max-height: min(65%, 55dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-margin-block: var(--map-inset);
+  display: grid;
+  gap: var(--space-9);
+  padding: var(--space-14);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  border: var(--border);
+  border-radius: var(--radius-panel);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .mapStage {
+    --map-inset: var(--space-12);
+  }
+  .mapInspector {
+    top: auto;
+    bottom: var(--map-inset);
+    width: calc(100% - 2 * var(--map-inset));
+    max-height: min(45%, 45dvh);
+  }
+}
+.mapInspector > div:not(.controls) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  flex-wrap: wrap;
+}
+.mapInspector .icon {
+  margin-left: auto;
+}
+.mapInspector small,
+.mapInspector p {
+  color: var(--sub);
+}
+.mapDirections > span:first-child {
+  color: var(--accent);
+}
+.mapDirections > span:nth-child(2):last-child {
+  color: var(--infra);
+}

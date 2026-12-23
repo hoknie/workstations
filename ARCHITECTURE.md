@@ -148,7 +148,7 @@ Prettier uses two spaces, double quotes, semicolons, trailing commas, LF and a t
 
 ## 4. Request path
 
-For `ws -p alternate up api`, Clap selects the file, profile and command. The loader resolves YAML merge keys in each file and merges an optional sibling override. Schema validation catches malformed properties before the domain resolves control references. The application selects roots, verifies permissions, prepares runtimes and starts dependencies before consumers.
+For `ws -p alternate up api`, Clap selects the file, profile and command. The loader expands nested `!include` values relative to each containing file, rejects cycles on the active path, resolves YAML merge keys in each file and merges an optional sibling override. Schema validation catches malformed properties before the domain resolves control references. The application selects roots, verifies permissions, prepares runtimes and starts dependencies before consumers.
 
 The dashboard sends a session token in the first `/ws` frame. By default it comes from the private URL fragment. With `ui.require_key: false` or `--no-key`, the loopback dashboard issues an in-memory token through same-origin `POST /session` on each connection. The snapshot listener never serves this route. Host and Origin must match the loopback listener. Only authenticated clients receive snapshots or operation events. Requests carry a client ID and the same action fields as the compatibility endpoint `POST /api`. A status or logs request also subscribes to changed snapshots. An explicit unwatch stops the log subscription. Background readers use cloned settings and never acquire the operation file lock.
 

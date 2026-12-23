@@ -18,7 +18,7 @@ Expect `hello`. Use **Stop** to shut down the API.
 
 ## Diagnose a failed start
 
-Open **Activity history** and expand the failed operation. Check the first
+Open **Activity history** in the header and expand the failed operation. Check the first
 failed dependency before retrying a skipped service. For an unhealthy process,
 compare the port in its logs with the health check. If no logs exist, check
 launch variables and permissions. For [remote failures](../configuration/sharing.md#check-a-connection),
@@ -27,6 +27,8 @@ verify the snapshot connection.
 ### Read the logs
 
 Open **Logs** to follow output. Scroll up for earlier lines in batches of 100.
+Lines without a source timestamp use the capture time in UTC. Older lines
+without either timestamp show `--:--:--`.
 Search and level filters apply to loaded lines. **Copy** includes only filtered
 lines. Review them for secrets before sharing.
 
@@ -53,6 +55,8 @@ reloads. Save needed command output separately.
 
 ## Inspect launch variables
 
+**Launch settings** shows local paths and marks configured values and defaults.
+Set `source_dir` on a resource when its repository differs from its working directory.
 Expand **Launch variables** to see the next launch values and their sources.
 **Show** reveals a masked value for 30 seconds. **Copy .env** skips masked
 values and respects search. Hiding a value leaves the clipboard intact.

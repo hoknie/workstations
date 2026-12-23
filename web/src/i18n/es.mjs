@@ -1,4 +1,18 @@
 export default {
+  "New lines arrive automatically via WebSocket":
+    "Las nuevas l\u00edneas llegan autom\u00e1ticamente por WebSocket",
+  "Launch settings": "Configuraci\u00f3n de inicio",
+  "Source directory": "Directorio del c\u00f3digo",
+  "Working directory": "Directorio de trabajo",
+  "Start with stack": "Iniciar con el conjunto",
+  "Wait for health": "Esperar disponibilidad",
+  "Stop signal": "Se\u00f1al de parada",
+  "Stop timeout": "Tiempo l\u00edmite de parada",
+  "Health check": "Comprobaci\u00f3n de estado",
+  "Check interval": "Intervalo de comprobaci\u00f3n",
+  "Check timeout": "Tiempo l\u00edmite de comprobaci\u00f3n",
+  "Attempts": "Intentos",
+  "Configured": "Configurado",
   "Back to environments": "Volver a los entornos",
   "Resource details open in the active profile.":
     "Los detalles de los recursos se abren en el perfil activo.",

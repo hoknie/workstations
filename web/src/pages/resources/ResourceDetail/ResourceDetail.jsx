@@ -149,6 +149,55 @@ export function ResourceDetail({
           row={selected}
           workspace={workspace}
         />
+        {selected.launch && (
+          <details className="launchSettings" key={selected.name}>
+            <summary>{t("Launch settings")}</summary>
+            <small>
+              {t(
+                "Configured for the next launch. Running processes may differ.",
+              )}
+            </small>
+            <dl>
+              {[
+                ["source_dir", t("Source directory")],
+                ["workspace", t("Working directory")],
+                ["autostart", t("Start with stack")],
+                ["wait_healthy", t("Wait for health")],
+                ["signal", t("Stop signal")],
+                ["stop_timeout", t("Stop timeout")],
+                ["healthcheck", t("Health check")],
+                ["interval", t("Check interval")],
+                ["timeout", t("Check timeout")],
+                ["retries", t("Attempts")],
+              ].map(([key, label]) => {
+                const item = selected.launch[key];
+                if (!item) return null;
+                return (
+                  <div
+                    key={key}
+                    className={
+                      key === "source_dir" || key === "workspace"
+                        ? "launchPath"
+                        : undefined
+                    }
+                  >
+                    <dt>{label}</dt>
+                    <dd>
+                      {typeof item.value === "boolean"
+                        ? item.value
+                          ? t("Enabled")
+                          : t("Disabled")
+                        : item.value}
+                    </dd>
+                    <small>
+                      {item.configured ? t("Configured") : t("Default")}
+                    </small>
+                  </div>
+                );
+              })}
+            </dl>
+          </details>
+        )}
       </section>
       <div className="pageGrid">
         {!!selected.actions?.length && (

@@ -62,6 +62,20 @@ infrastructure:
     );
     let table = f.ok(&["status"]);
     assert_eq!(table, f.ok(&["ps"]));
+    assert_eq!(table, f.ok(&["status", "--format=std"]));
+    assert!(table.contains("* db ") && !table.contains("i:db"));
+    let json: Value = serde_json::from_str(&f.ok(&["ps", "--format=json"])).unwrap();
+    let yaml: Value = yaml_serde::from_str(&f.ok(&["status", "--format=yaml"])).unwrap();
+    assert_eq!(json["services"], yaml["services"]);
+    assert!(
+        json["services"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "i:db")
+    );
+    assert!(!f.run(&["ps", "--format=text"]).status.success());
+    assert!(!f.run(&["ps", "--json", "--format=yaml"]).status.success());
     assert!(table.contains("very-long-service-identifier-123456"));
     assert!(table.contains("сервис-数据库数据库数据库数据库数据库数据库数据库"));
     let offset = |line: &str, field: &str| line.split_once(field).unwrap().0.width();
@@ -292,7 +306,8 @@ services:
     let action = f.run(&["action", "worker", "hello"]);
     f.ok(&["stop", "worker"]);
     assert!(String::from_utf8_lossy(&status.stdout).contains("running"));
-    assert!(String::from_utf8_lossy(&logs.stdout).contains("alive"));
+    let output = String::from_utf8_lossy(&logs.stdout);
+    assert!(output.starts_with("[ws ") && output.contains("Z] alive"));
     assert!(String::from_utf8_lossy(&action.stdout).contains("world"));
     assert_eq!(
         fs::read_to_string(f.0.join("events")).unwrap(),
@@ -746,4 +761,68 @@ fn network_publication_requires_valid_addresses_and_tls() {
         "host: 0.0.0.0, public_host: dev.example.org, port: 8443, tls: {cert: cert.pem, key: key.pem}"
     ));
     assert!(check("host: '::1', port: 7311"));
+}
+
+#[test]
+fn nested_yaml_includes_resolve_before_overrides_and_validation() {
+    let f = Fixture::new("services: !include parts/apps.yaml\n");
+    fs::create_dir(f.0.join("parts")).unwrap();
+    for (path, body) in [
+        (
+            "parts/apps.yaml",
+            "api: !include service.yaml\nworker: !include ./service.yaml\n",
+        ),
+        (
+            "parts/service.yaml",
+            "<<: !include base.yaml\ntags: [!include tag.yaml]\n",
+        ),
+        (
+            "parts/base.yaml",
+            "control: {command: demo}\nname: Original\n",
+        ),
+        ("parts/tag.yaml", "example\n"),
+        (
+            "workspace.local.yaml",
+            "services: !include parts/overrides.yaml\n",
+        ),
+        ("parts/overrides.yaml", "api: {name: Updated}\n"),
+    ] {
+        fs::write(f.0.join(path), body).unwrap();
+    }
+    f.ok(&["check"]);
+    let data: Value = serde_json::from_str(&f.ok(&["status", "--format=json"])).unwrap();
+    let rows = data["services"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        assert_eq!(
+            row["title"],
+            if row["name"] == "api" {
+                "Updated"
+            } else {
+                "Original"
+            }
+        );
+        assert_eq!(row["tags"][0], "example");
+    }
+}
+
+#[test]
+fn invalid_includes_fail_with_context() {
+    let f = Fixture::new("services: !include apps.yaml\n");
+    for (body, expected) in [
+        ("!include ./workspace.yaml", "cyclic !include"),
+        ("!include missing.yaml", "missing.yaml"),
+        ("!include [api]", "expects a file path"),
+        ("!include ''", "empty !include"),
+        ("api: {}\napi: {}", "duplicate key"),
+        ("api: {unknown: true}", "violates"),
+    ] {
+        fs::write(f.0.join("apps.yaml"), body).unwrap();
+        let out = f.run(&["check"]);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success() && err.contains(expected),
+            "{body}: {err}"
+        );
+    }
 }

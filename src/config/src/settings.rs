@@ -75,28 +75,11 @@ pub fn discover() -> Result<PathBuf> {
     )
 }
 
-fn read(path: &Path) -> Result<Value> {
-    let bytes = fs::read(path).with_context(|| path.display().to_string())?;
-    parse(path, &bytes)
-}
-
-fn parse(path: &Path, bytes: &[u8]) -> Result<Value> {
-    let mut yaml: yaml_serde::Value = yaml_serde::from_slice(bytes).map_err(|e| {
-        anyhow::anyhow!(
-            "invalid YAML or duplicate key in {} at {:?}",
-            path.display(),
-            e.location()
-        )
-    })?;
-    yaml.apply_merge().context("invalid YAML merge")?;
-    Ok(serde_json::to_value(yaml)?)
-}
-
 pub fn load(path: &Path) -> Result<Value> {
-    let mut data = read(path)?;
+    let mut data = crate::includes::read(path)?;
     let local = path.with_extension("local.yaml");
     if local.try_exists()? {
-        merge(&mut data, read(&local)?)
+        merge(&mut data, crate::includes::read(&local)?)
     }
     validate(path, data)
 }
@@ -105,7 +88,7 @@ pub fn example() -> Result<Value> {
     let path = Path::new("config/config.example.yaml");
     validate(
         path,
-        parse(path, include_bytes!("../../../config/config.example.yaml"))?,
+        crate::includes::parse(path, include_bytes!("../../../config/config.example.yaml"))?,
     )
 }
 
@@ -132,10 +115,10 @@ mod tests {
         let path = Path::new("config/config.yaml");
         let sample = validate(
             path,
-            parse(path, include_bytes!("../../../config/config.yaml"))?,
+            crate::includes::parse(path, include_bytes!("../../../config/config.yaml"))?,
         )?;
         let starter = Path::new(LOCAL);
-        let starter = validate(starter, parse(starter, STARTER)?)?;
+        let starter = validate(starter, crate::includes::parse(starter, STARTER)?)?;
         for doc in [sample, example()?, starter] {
             workspaces::validate(&doc)?;
             workspaces::Workspace::resolve(

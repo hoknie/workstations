@@ -55,13 +55,11 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
               {number}
             </span>
             <div>
-              {(time || source || level) && (
-                <div className="logMeta">
-                  {time && <time>{time}</time>}
-                  {source && <span>{source}</span>}
-                  {level && <b data-level={level}>{t(level)}</b>}
-                </div>
-              )}
+              <div className="logMeta">
+                {time ? <time>{time}</time> : <span>--:--:--</span>}
+                {source && <span>{source}</span>}
+                {level && <b data-level={level}>{t(level)}</b>}
+              </div>
               <div className="logMessage">{message}</div>
               {details && (
                 <details open={!!query}>
