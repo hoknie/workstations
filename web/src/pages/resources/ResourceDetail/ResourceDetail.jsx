@@ -63,9 +63,13 @@ export function ResourceDetail({
     <main className="pageSheet detailPage">
       <button
         className="link backLink"
-        onClick={() =>
-          history.state?.internal ? history.back() : visit(route.view)
-        }
+        onClick={() => {
+          if (route.view === "map") {
+            if (history.state?.mapDepth) history.go(-history.state.mapDepth);
+            else visit("map");
+          } else if (history.state?.internal) history.back();
+          else visit(route.view);
+        }}
       >
         <ChevronLeft />
         {route.view === "map" ? t("Back to map") : t("Back to resources")}

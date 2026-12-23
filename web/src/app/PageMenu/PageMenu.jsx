@@ -37,7 +37,14 @@ export function usePage(close) {
     const url = new URL("/", location.origin);
     if (view !== "list") url.searchParams.set("view", view);
     if (resource) url.searchParams.set("resource", resource);
-    history.pushState({ internal: true }, "", url);
+    const state = { internal: true };
+    if (view === "map" && resource && route.view === "map") {
+      // Related resources push detail entries too. Keep the original map reachable.
+      if (!route.resource) state.mapDepth = 1;
+      else if (history.state?.mapDepth)
+        state.mapDepth = history.state.mapDepth + 1;
+    }
+    history.pushState(state, "", url);
     close(null);
     setRoute({ view, resource });
     window.scrollTo(0, 0);

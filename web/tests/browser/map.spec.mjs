@@ -1,0 +1,602 @@
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { expect, test as base } from "playwright/test";
+
+import { dialog, finish } from "./processes.mjs";
+import { openTab, readPids, waitForStart, withStack } from "./stack.mjs";
+
+// The full graph includes a shared dependency, cross-environment edges,
+// an isolated node and a namespaced infrastructure ID.
+const workspace = `
+version: 1
+name: Map tests
+scopes:
+  default: east
+  registry:
+    east: {type: local, name: East, read_only: false}
+    west: {type: local, name: West, read_only: false}
+    empty: {type: local, name: Unused, read_only: false}
+default_profile: test
+profiles:
+  test:
+    scope: east
+    overrides:
+      services:
+        web: {scope: west}
+        jobs: {scope: west}
+      infrastructure:
+        queue: {scope: west}
+  together: {scope: west}
+services:
+  db:
+    name: Database
+    control: {local: {read_only: false, run: 'echo $$ >> db.pids && exec sleep 180'}}
+  api:
+    name: Backend
+    dependencies: [db]
+    control: {local: {read_only: false, run: 'echo $$ >> api.pids && exec sleep 180'}}
+  web:
+    name: Website
+    dependencies: [api, db]
+    control: {local: {read_only: false, run: 'exec sleep 180'}}
+  jobs:
+    name: Jobs
+    dependencies: [web, i:queue]
+    control: {command: 'true'}
+  solo:
+    name: Standalone
+    control: {local: {read_only: false, run: 'echo $$ >> solo.pids && exec sleep 180'}}
+infrastructure:
+  queue:
+    name: Queue
+    control: {command: 'true'}
+`;
+const test = base.extend({
+  stack: async ({ context }, use) =>
+    withStack(workspace, ["db"], async ({ address, cwd, ws }) => {
+      await waitForStart(join(cwd, "db.pids"));
+      await use({
+        open: () => openTab(context, address),
+        status: () => JSON.parse(ws("status", "--json")).services,
+        pids: (id) => readPids(join(cwd, id + ".pids")),
+      });
+    }),
+});
+const titles = {
+  api: "Backend",
+  db: "Database",
+  jobs: "Jobs",
+  solo: "Standalone",
+  web: "Website",
+  "i:queue": "Queue",
+};
+const all = Object.keys(titles);
+const east = ["api", "db", "solo"];
+const west = ["jobs", "web", "i:queue"];
+const groups = { "": all, east, west, empty: [] };
+const links = [
+  ["api", "db"],
+  ["web", "api"],
+  ["web", "db"],
+  ["jobs", "web"],
+  ["jobs", "i:queue"],
+];
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const scope = (page) =>
+  page.locator('.mapFilters select[aria-label="Environment"]');
+const profile = (page) =>
+  page.locator('.mapFilters select[aria-label="Profile"]');
+const picker = (page) => page.locator(".mapToolbar select");
+const canvas = (page) => page.locator(".mapCanvas");
+const card = (page, id) => button(page, "Details - " + id);
+const status = (page, id, value) =>
+  expect(card(page, id).locator(".badge")).toHaveText(value);
+const map = async (page) => {
+  await button(page, "Map").click();
+  await expect(page.locator(".resourceMap h1")).toHaveText("Dependency map");
+};
+const visibleLinks = (ids) =>
+  links.filter(([a, b]) => ids.includes(a) && ids.includes(b));
+async function graph(page, env = "", ids = groups[env]) {
+  const edges = visibleLinks(ids);
+  await expect(scope(page)).toHaveValue(env);
+  await expect(page.locator(".resourceMap > p")).toHaveText(
+    "Resources - " + ids.length + " - Links - " + edges.length,
+  );
+  await expect(page.locator(".mapCard-app")).toHaveCount(
+    ids.filter((id) => !id.startsWith("i:")).length,
+  );
+  await expect(page.locator(".mapCard-docker")).toHaveCount(
+    ids.includes("i:queue") ? 1 : 0,
+  );
+  await expect(canvas(page).getByText("No resources to display")).toHaveCount(
+    ids.length ? 0 : 1,
+  );
+  await expect
+    .poll(() =>
+      picker(page)
+        .locator("option")
+        .evaluateAll((options) => options.map((o) => o.value).sort()),
+    )
+    .toEqual(["", ...ids].sort());
+  for (const id of ids)
+    await expect(card(page, id).locator("strong")).toHaveText(titles[id]);
+  await expect(canvas(page).locator(".react-flow__edge")).toHaveCount(
+    edges.length,
+  );
+  for (const [source, target] of edges) {
+    const edge = canvas(page).getByLabel(source + " depends on " + target, {
+      exact: true,
+    });
+    await expect(edge.locator(".react-flow__edge-path")).toHaveAttribute(
+      "d",
+      /^M/,
+    );
+    await expect(edge.locator(".react-flow__edge-path")).toHaveAttribute(
+      "marker-end",
+      /url/,
+    );
+  }
+}
+async function select(page, env) {
+  await scope(page).selectOption(env);
+  await graph(page, env);
+}
+async function detail(page, id) {
+  await expect(page.locator(".detailPage h1")).toHaveText(titles[id]);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("view")).toBe("map");
+  expect(params.get("resource")).toBe(id);
+}
+for (const from of Object.keys(groups))
+  for (const to of Object.keys(groups)) {
+    test(
+      "environment " + (from || "all") + " to " + (to || "all") + " and reset",
+      async ({ stack }) => {
+        const { page } = await stack.open();
+        await map(page);
+        await select(page, from);
+        await select(page, to);
+        await expect(scope(page).locator("option")).toHaveText([
+          "All environments",
+          "East (3)",
+          "Unused (0)",
+          "West (3)",
+        ]);
+        await select(page, "");
+        expect(
+          stack
+            .status()
+            .filter((s) => s.state === "running")
+            .map((s) => s.name),
+        ).toEqual(["db"]);
+      },
+    );
+  }
+for (const id of all) {
+  for (const env of ["", east.includes(id) ? "east" : "west"]) {
+    test(
+      "navigate " + id + " from " + (env || "all") + " and restore the map",
+      async ({ stack }) => {
+        const { page } = await stack.open();
+        await map(page);
+        await select(page, env);
+        await card(page, id).click();
+        await detail(page, id);
+        await page.reload();
+        await detail(page, id);
+        await button(page, "Back to map").click();
+        await graph(page, env);
+        await page.goForward();
+        await detail(page, id);
+        await page.goBack();
+        await graph(page, env);
+      },
+    );
+  }
+  test(
+    "highlight immediate neighbors of " + id + " by hover and selection",
+    async ({ stack }) => {
+      const { page } = await stack.open();
+      await map(page);
+      await graph(page);
+      const neighbors = links.filter((edge) => edge.includes(id)).flat();
+      const muted = all.filter((n) => n !== id && !neighbors.includes(n));
+      async function highlight() {
+        await expect(page.locator(".mapActive .mapCard strong")).toHaveText(
+          titles[id],
+        );
+        await expect(page.locator(".mapMuted")).toHaveCount(muted.length);
+        for (const name of muted)
+          await expect(
+            page.locator(".mapMuted").getByText(titles[name], { exact: true }),
+          ).toBeVisible();
+      }
+      await card(page, id).hover();
+      await highlight();
+      await page.locator(".resourceMap h1").hover();
+      await expect(page.locator(".mapActive,.mapMuted")).toHaveCount(0);
+      await picker(page).selectOption(id);
+      await highlight();
+      await page.getByTitle("Fit map", { exact: true }).click();
+      await expect(picker(page)).toHaveValue("");
+      await expect(page.locator(".mapActive,.mapMuted")).toHaveCount(0);
+    },
+  );
+}
+
+test("follow dependencies and reverse links, then return directly to the filtered map", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  await map(page);
+  await select(page, "west");
+  await card(page, "jobs").click();
+  for (const id of ["web", "api", "db", "web"]) {
+    await page
+      .locator(".relatedResource")
+      .getByText(titles[id], { exact: true })
+      .click();
+    await detail(page, id);
+  }
+  await button(page, "Back to map").click();
+  await graph(page, "west");
+});
+
+test("compact menu and direct infrastructure URL", async ({ stack }) => {
+  const { page } = await stack.open();
+  await page.setViewportSize({ width: 390, height: 780 });
+  const sections = page.getByRole("combobox", { name: "Sections" });
+  await sections.selectOption("map");
+  await select(page, "west");
+  await card(page, "i:queue").press("Enter");
+  await detail(page, "i:queue");
+  const url = page.url();
+  await sections.selectOption("map");
+  await graph(page, "west");
+  await page.goto(url);
+  await detail(page, "i:queue");
+  await button(page, "Back to map").click();
+  await graph(page, "west");
+  await expect
+    .poll(() =>
+      page.evaluate(() => globalThis.document.documentElement.scrollWidth),
+    )
+    .toBeLessThanOrEqual(390);
+});
+
+const edits = ["keep", "change", "reset"];
+for (const first of edits)
+  for (const second of edits) {
+    for (const [mask, label] of [
+      "neither",
+      "first",
+      "second",
+      "both",
+    ].entries()) {
+      test(
+        "offline map filters " + first + " / " + second + " - reload " + label,
+        async ({ stack }) => {
+          const tabs = await Promise.all([stack.open(), stack.open()]);
+          await Promise.all(
+            tabs.map(async (tab, i) => {
+              const { page } = tab;
+              await map(page);
+              const initial = i ? "west" : "east";
+              const edit = [first, second][i];
+              const next =
+                edit === "reset"
+                  ? ""
+                  : edit === "change"
+                    ? i
+                      ? "east"
+                      : "empty"
+                    : initial;
+              await select(page, initial);
+              await tab.interrupt();
+              if (edit !== "keep") await select(page, next);
+              if (mask & (1 << i)) await tab.reload();
+              await tab.reconnect();
+              await graph(page, next);
+              await expect(profile(page)).toBeEnabled();
+              if (next !== "empty")
+                await status(
+                  page,
+                  next === "west" ? "jobs" : "db",
+                  next === "west" ? "Manual" : "Running",
+                );
+            }),
+          );
+        },
+      );
+    }
+  }
+
+const viewport = (page) =>
+  canvas(page)
+    .locator(".react-flow__viewport")
+    .evaluate((el) => {
+      const { a, e, f } = new globalThis.DOMMatrixReadOnly(
+        globalThis.getComputedStyle(el).transform,
+      );
+      return { zoom: a, x: e, y: f };
+    });
+async function zoomIn(page) {
+  const start = await viewport(page);
+  await page.getByTitle("Zoom in", { exact: true }).click();
+  await expect
+    .poll(async () => (await viewport(page)).zoom)
+    .toBeGreaterThan(start.zoom);
+  return viewport(page);
+}
+async function changeState(page, action, id) {
+  await button(page, action + " " + id).click();
+  await finish(page);
+}
+for (const mode of ["online", "offline", "offline-reload", "twice"]) {
+  for (const env of ["", "east", "west", "empty"]) {
+    test(
+      "live lifecycle - " + (env || "all") + " - " + mode,
+      async ({ stack }) => {
+        const [observer, { page: editor }] = await Promise.all([
+          stack.open(),
+          stack.open(),
+        ]);
+        const { page } = observer;
+        await map(page);
+        await select(page, env);
+        const visible = groups[env].includes("api");
+        if (visible) await status(page, "api", "Stopped");
+        const initial = env === "empty" ? null : await zoomIn(page);
+        for (const action of ["Start", "Restart", "Stop"]) {
+          if (mode !== "online") {
+            await observer.interrupt();
+            if (mode === "offline-reload") await observer.reload();
+          }
+          await changeState(editor, action, "api");
+          if (mode !== "online") {
+            if (visible && mode !== "offline-reload")
+              await status(
+                page,
+                "api",
+                action === "Start" ? "Stopped" : "Running",
+              );
+            await observer.reconnect();
+            if (mode === "twice") {
+              await observer.interrupt();
+              await observer.reconnect();
+            }
+          }
+          await graph(page, env);
+          if (visible) {
+            await status(
+              page,
+              "api",
+              action === "Stop" ? "Stopped" : "Running",
+            );
+            await status(page, "db", "Running");
+          }
+          if (initial && mode !== "offline-reload")
+            expect(await viewport(page)).toEqual(initial);
+        }
+        expect(new Set(stack.pids("api")).size).toBe(2);
+        expect(stack.pids("db")).toHaveLength(1);
+        await select(page, "");
+        await status(page, "api", "Stopped");
+      },
+    );
+  }
+}
+
+async function bind(page, env) {
+  const row = page
+    .locator(".row")
+    .filter({ has: button(page, "Details - api") });
+  await row.locator(".target").click();
+  const form = page.locator(".binding");
+  if (env) {
+    await form.getByLabel("Environment", { exact: true }).selectOption(env);
+    await button(page, "Apply").click();
+  } else await button(page, "Reset binding").click();
+  await expect(form.getByRole("status")).toHaveText(
+    env ? "Binding applied" : "Profile settings restored",
+  );
+  await button(page, "Close").click();
+}
+for (const mode of ["online", "offline", "offline-reload"]) {
+  for (const env of ["", "east", "west", "empty"]) {
+    test(
+      "move a resource and restore its binding - " +
+        (env || "all") +
+        " - " +
+        mode,
+      async ({ stack }) => {
+        const [observer, { page: editor }] = await Promise.all([
+          stack.open(),
+          stack.open(),
+        ]);
+        const { page } = observer;
+        await map(page);
+        await select(page, env);
+        if (env === "east") await picker(page).selectOption("api");
+        for (const dest of ["west", "empty", ""]) {
+          if (mode !== "online") await observer.interrupt();
+          await bind(editor, dest);
+          if (mode === "offline-reload") await observer.reload();
+          if (mode !== "online") await observer.reconnect();
+          const expected =
+            env && dest
+              ? [
+                  ...groups[env].filter((id) => id !== "api"),
+                  ...(env === dest ? ["api"] : []),
+                ]
+              : groups[env];
+          await graph(page, env, expected);
+          await expect(picker(page)).toHaveValue("");
+          await expect(page.locator(".mapActive")).toHaveCount(0);
+        }
+      },
+    );
+  }
+}
+
+test("map, list and profiles keep independent environment filters", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  await page.getByRole("searchbox", { name: "Find resource" }).fill("Database");
+  await map(page);
+  await graph(page);
+  await select(page, "east");
+  await profile(page).selectOption("together");
+  await dialog(page).getByRole("button", { name: "Without restart" }).click();
+  await expect(profile(page)).toHaveValue("together");
+  await graph(page);
+  await scope(page).selectOption("west");
+  await graph(page, "west", all);
+  await profile(page).selectOption("test");
+  await button(page, "Without restart").click();
+  await expect(profile(page)).toHaveValue("test");
+  await graph(page, "east");
+  await button(page, "Resources").click();
+  await expect(
+    page.getByRole("searchbox", { name: "Find resource" }),
+  ).toHaveValue("Database");
+  await map(page);
+  await graph(page, "east");
+});
+
+test("keyboard focus, panning, zoom and fit survive a reconnect without changing edges", async ({
+  stack,
+}) => {
+  const tab = await stack.open();
+  const { page } = tab;
+  await map(page);
+  await graph(page);
+  const start = await viewport(page);
+  const zoomed = await zoomIn(page);
+  const pane = canvas(page).locator(".react-flow__pane");
+  const bounds = await pane.boundingBox();
+  await page.mouse.move(bounds.x + 12, bounds.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 90, bounds.y + 42, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await viewport(page)).x).not.toBe(zoomed.x);
+  const moved = await viewport(page);
+  await tab.interrupt();
+  await tab.reconnect();
+  expect(await viewport(page)).toEqual(moved);
+  await page.getByTitle("Zoom out", { exact: true }).click();
+  await expect
+    .poll(async () => (await viewport(page)).zoom)
+    .toBeLessThan(moved.zoom);
+  await page.getByTitle("Fit map", { exact: true }).click();
+  await expect.poll(() => viewport(page)).toEqual(start);
+  await graph(page);
+  await card(page, "db").press("Enter");
+  await detail(page, "db");
+});
+
+for (const mode of ["online", "offline", "offline-reload"]) {
+  base(
+    "health transitions without stopping the process - " + mode,
+    async ({ context }) => {
+      let code = 200;
+      const probe = createServer((_, response) => {
+        response.writeHead(code);
+        response.end();
+      });
+      await new Promise((resolve, reject) =>
+        probe.once("error", reject).listen(0, "127.0.0.1", resolve),
+      );
+      try {
+        const config = workspace.replace(
+          "name: Database",
+          "name: Database\n    healthcheck: {http: {url: 'http://127.0.0.1:" +
+            probe.address().port +
+            "/health'}}",
+        );
+        await withStack(config, ["db"], async ({ address, cwd }) => {
+          const tab = await openTab(context, address);
+          const { page } = tab;
+          await map(page);
+          await select(page, "east");
+          await status(page, "db", "Healthy");
+          const states = ["Healthy", "Health check failed", "Healthy"];
+          for (const i of [1, 2]) {
+            if (mode !== "online") await tab.interrupt();
+            code = i === 1 ? 503 : 200;
+            if (mode !== "online") {
+              await status(page, "db", states[i - 1]);
+              if (mode === "offline-reload") await tab.reload();
+              await tab.reconnect();
+            }
+            // A connected map should update on the periodic server snapshot.
+            await expect(card(page, "db").locator(".badge")).toHaveText(
+              states[i],
+              { timeout: 12000 },
+            );
+            await graph(page, "east");
+          }
+          expect(readPids(join(cwd, "db.pids"))).toHaveLength(1);
+        });
+      } finally {
+        probe.close();
+      }
+    },
+  );
+}
+
+for (const id of all) {
+  test(
+    "navigate offline and reconnect in the detail page - " + id,
+    async ({ stack }) => {
+      const tab = await stack.open();
+      const { page } = tab;
+      const env = east.includes(id) ? "east" : "west";
+      await map(page);
+      await select(page, env);
+      await tab.interrupt();
+      await card(page, id).click();
+      await detail(page, id);
+      await expect(
+        page.locator(".detailPage select[aria-label=Profile]"),
+      ).toBeDisabled();
+      await tab.reconnect();
+      await expect(
+        page.locator(".detailPage select[aria-label=Profile]"),
+      ).toBeEnabled();
+      await button(page, "Back to map").click();
+      await graph(page, env);
+    },
+  );
+}
+
+test("unknown deep link returns to the map", async ({ stack }) => {
+  const { page } = await stack.open();
+  await page.goto(new URL("/?view=map&resource=missing", page.url()).href);
+  await expect(page.getByText("Resource not found")).toBeVisible();
+  await button(page, "Go back").click();
+  await graph(page);
+});
+
+test("start and stop a dependency chain from a map detail and observe the nodes", async ({
+  stack,
+}) => {
+  const [a, b] = await Promise.all([stack.open(), stack.open()]);
+  await Promise.all([map(a.page), map(b.page)]);
+  await select(a.page, "west");
+  await graph(b.page);
+  await card(a.page, "web").click();
+  await detail(a.page, "web");
+  await changeState(a.page, "Start", "web");
+  for (const id of ["web", "api", "db"]) await status(b.page, id, "Running");
+  await status(b.page, "solo", "Stopped");
+  await changeState(a.page, "Stop", "web");
+  await status(b.page, "web", "Stopped");
+  await status(b.page, "api", "Running");
+  await button(a.page, "Back to map").click();
+  await graph(a.page, "west");
+  await status(a.page, "web", "Stopped");
+  expect(stack.pids("db")).toHaveLength(1);
+});

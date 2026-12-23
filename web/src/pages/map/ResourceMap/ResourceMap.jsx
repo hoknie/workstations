@@ -57,6 +57,8 @@ function buildDiagram(topology) {
         position: { x: x - width / 2, y: y - height / 2 },
         width,
         height,
+        // Fixed-size cards keep their measured handle positions across status updates.
+        measured: { width, height },
         incoming: graph.inEdges(id).length > 0,
         outgoing: graph.outEdges(id).length > 0,
       };
@@ -73,7 +75,29 @@ const nodeTypes = { resource: ResourceNode };
 
 export function ResourceMap({ workspace, inspect }) {
   const { data } = workspace;
-  const [scope, setScope] = useState("");
+  const key =
+    "ws.map.scope." +
+    JSON.stringify([data.workspace, data.profile, !!data.preview]);
+  return (
+    <Diagram
+      key={key}
+      storageKey={key}
+      workspace={workspace}
+      inspect={inspect}
+    />
+  );
+}
+
+function Diagram({ storageKey, workspace, inspect }) {
+  const { data } = workspace;
+  const [scope, setScope] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      return data.scopes?.some((s) => s.id === saved) ? saved : "";
+    } catch {
+      return "";
+    }
+  });
   const rows = data.services.filter((row) => !scope || row.scope === scope);
 
   const flow = useRef(null);
@@ -85,6 +109,10 @@ export function ResourceMap({ workspace, inspect }) {
     rows.map((r) => [r.name, r.dependencies ?? []]),
   );
   const diagram = useMemo(() => buildDiagram(topology), [topology]);
+  useEffect(() => {
+    if (!diagram.nodes.some((n) => n.name === focus)) setFocus("");
+    setHover(null);
+  }, [diagram, focus]);
   const anchor = diagram.nodes.find((n) => n.name === (hover || focus));
   const highlighted = new Set([anchor?.id]);
   const edges = diagram.edges.map((edge) => {
@@ -188,7 +216,14 @@ export function ResourceMap({ workspace, inspect }) {
             aria-label={t("Environment")}
             value={scope}
             onChange={(e) => {
-              setScope(e.target.value);
+              const next = e.target.value;
+              setScope(next);
+              try {
+                if (next) sessionStorage.setItem(storageKey, next);
+                else sessionStorage.removeItem(storageKey);
+              } catch {
+                // Keep filtering even when tab storage is unavailable.
+              }
               setFocus("");
               setHover(null);
             }}

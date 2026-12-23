@@ -127,7 +127,7 @@ export async function openTab(context, address, profileId = "test") {
   });
   await page.goto(address);
   const profile = page.locator(
-    'nav .profile select, .detailPage select[aria-label="Profile"]',
+    'nav .profile select, .detailPage select[aria-label="Profile"], .mapFilters select[aria-label="Profile"]',
   );
   await expect(profile).toHaveValue(profileId);
   return {
