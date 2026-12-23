@@ -7,7 +7,10 @@ the terminal or a browser.
 
 ## Install
 
-On macOS or Linux, install Git, stable Rust with Cargo, Node.js 24+ and npm.
+Download a [release package](docs/getting-started/install.md#install-a-release-package)
+for macOS or Linux. See the [changelog](CHANGELOG.md) for recent changes.
+
+To build from source, install Git, stable Rust with Cargo, Node.js 24+ and npm.
 The installer builds the latest stable Git tag and puts the single `ws`
 executable in `~/.local/bin`. The dashboard is built in.
 

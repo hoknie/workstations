@@ -11,17 +11,23 @@ ws *args:
 ui *args:
     @./ws ui "$@"
 
+# Rebuild CHANGELOG.md or print notes for one existing tag
+changelog tag="":
+    @if [ -n "$1" ]; then bash scripts/changelog.sh section "$1"; else bash scripts/changelog.sh rebuild; fi
+
 alias build := release
 
 # Build and select the dashboard with strict CSP
 release:
     @cargo build --locked --release
     @ln -sfn release/ws "${CARGO_TARGET_DIR:-target}/ws-selected"
+    @if [ ! -e ./ws ] && [ ! -L ./ws ]; then ln -s "${CARGO_TARGET_DIR:-target}/ws-selected" ./ws; fi
 
 # Build and select the dashboard with inline styles for annotations
 dev:
     @cargo build --locked --bin ws
     @ln -sfn debug/ws "${CARGO_TARGET_DIR:-target}/ws-selected"
+    @if [ ! -e ./ws ] && [ ! -L ./ws ]; then ln -s "${CARGO_TARGET_DIR:-target}/ws-selected" ./ws; fi
 
 # Fix dashboard imports and formatting
 web-fix:
@@ -40,15 +46,18 @@ browser-check:
     @cargo build --locked --bin ws
     @WS_TEST_BIN="$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)/ws" npm --prefix web run test:browser
 
-# Verify the complete workspace
+# Exercise the built CLI, dashboard and installer in isolated workspaces
+integration-check:
+    @cargo test --locked --test workstation --test dashboard
+    @just browser-check
+    @sh tests/install.sh
+
+# Verify sources, fixtures and libraries without invoking ws
 check:
     @cargo fmt --all --check
     @cargo clippy --workspace --locked --all-targets -- -D warnings
-    @cargo test --workspace --locked
-    @just browser-check
+    @cargo test --workspace --locked --lib
     @just docs-check
     @just web-check
     @node --test web/tests/*.test.mjs web/tooling/*.test.mjs
-    @sh tests/install.sh
-    @./ws --example check
-    @./ws -c config/config.yaml check
+    @node --test tests/release.test.mjs
