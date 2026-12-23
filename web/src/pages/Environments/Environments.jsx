@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   Box,
   Check,
+  ChevronRight,
   Cloud,
   Layers,
   LockKeyhole,
@@ -18,22 +19,27 @@ import { groups, methods } from "#model/workspace";
 
 import "./Environments.css";
 
-export function Environments({ workspace }) {
+export function Environments({ workspace, inspect }) {
   const { data, socket, online, scopeName, bindingRevision } = workspace;
-  const [choice, setChoice] = useState(null);
+  const [choice, setChoice] = useState(() => globalThis.history?.state?.previewProfile);
   const [preview, setPreview] = useState(null);
-  const profile = choice ?? data.profile;
-  const active = profile === data.profile;
   const profiles = data.default_profile
     ? data.profiles
     : [
         { id: "", name: t("Base settings"), scope: data.default_scope },
         ...data.profiles,
       ];
+  const profile = profiles.some((p) => p.id === choice) ? choice : data.profile;
+  const active = profile === data.profile;
   const selected = profiles.find((item) => item.id === profile);
 
+  function select(id) {
+    const previewProfile = id === data.profile ? null : id;
+    history.replaceState({ ...history.state, previewProfile }, "");
+    setChoice(previewProfile);
+  }
+
   useEffect(() => {
-    setPreview(null);
     if (active || !online) return;
     let current = true;
     socket.current
@@ -73,9 +79,7 @@ export function Environments({ workspace }) {
               <button
                 key={item.id}
                 aria-pressed={item.id === profile}
-                onClick={() =>
-                  setChoice(item.id === data.profile ? null : item.id)
-                }
+                onClick={() => select(item.id)}
               >
                 <strong>{item.name || item.id}</strong>
                 <code>{item.id}</code>
@@ -98,14 +102,9 @@ export function Environments({ workspace }) {
               {scopeName(active ? data.target : selected?.scope)}
             </small>
           </div>
-          {!resources && (
-            <p role="status">
-              {!online
-                ? t("Disconnected")
-                : result?.error
-                  ? serverMessage(result.error)
-                  : t("Loading...")}
-            </p>
+          {!active && <p>{t("Resource details open in the active profile.")}</p>}
+          {!online ? <p role="status">{t("Disconnected")}</p> : !resources && (
+            <p role="status">{result?.error ? serverMessage(result.error) : t("Loading...")}</p>
           )}
           {resources &&
             data.scopes.map((scope) => {
@@ -157,12 +156,15 @@ export function Environments({ workspace }) {
                             );
                             return (
                               <li key={row.name} title={row.name}>
+                                <button onClick={() => inspect(row.name)} aria-label={t("Details") + " - " + row.name}>
                                 <ResourceIcon />
                                 <span>{detail.title || row.name}</span>
                                 {row.binding && (
                                   <Pin aria-label={t("Manual binding")} />
                                 )}
                                 <small>{t(methods[row.control])}</small>
+                                <ChevronRight />
+                                </button>
                               </li>
                             );
                           })}

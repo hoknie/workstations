@@ -69,7 +69,7 @@ test("changelog separates pending changes and reachable stable tags", (t) => {
   assert.throws(() => notes("v9.0.0"));
 });
 
-test("release reruns preserve title and manual notes and require all eight assets", (t) => {
+test("release reruns preserve title and manual notes and require all seven assets", (t) => {
   const { cwd, run, write, read, env } = fixture(t);
   Object.assign(env, {
     TAG: "v0.1.0",
@@ -78,7 +78,6 @@ test("release reruns preserve title and manual notes and require all eight asset
   });
   for (const dir of ["notes", "dist"]) mkdirSync(join(cwd, dir));
   const files = [
-    "workstation-0.1.0-macos-amd64.tar.gz",
     "workstation-0.1.0-macos-arm64.tar.gz",
     "workstation-0.1.0-linux-amd64.tar.gz",
     "workstation-0.1.0-linux-arm64.tar.gz",
@@ -104,7 +103,7 @@ if [ "$1" = release ]; then
   test "$2" = upload
   test "$3" = v0.1.0
   shift 6
-  test "$#" = 9
+  test "$#" = 8
   for asset do test -f "$asset"; done
   exit 0
 fi

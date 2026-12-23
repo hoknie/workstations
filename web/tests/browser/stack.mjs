@@ -143,7 +143,9 @@ export async function openTab(context, address, profileId = "test") {
       current = undefined;
       synced = false;
       await disconnect();
-      await expect(profile).toBeDisabled();
+      if (await page.locator(".environmentPage").count())
+        await expect(page.locator(".scopeList [role=status]")).toHaveText("Disconnected");
+      else await expect(profile).toBeDisabled();
     },
     async reload() {
       await page.reload();

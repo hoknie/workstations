@@ -71,7 +71,12 @@ main() {
             }
         }
         END { if (count != 1) exit 1 }
-    ' "$work/sums") || fail "Expected one $platform-$arch archive in SHA256SUMS for $version. Check the release assets or install a system package manually."
+    ' "$work/sums") || {
+        if [ "$platform-$arch" = macos-amd64 ]; then
+            fail 'No Intel Mac archive in this release. Current macOS builds require Apple Silicon.'
+        fi
+        fail "Expected one $platform-$arch archive in SHA256SUMS for $version. Check the release assets."
+    }
     version=${match% *}
     expected=${match#* }
     asset=$prefix$version$suffix

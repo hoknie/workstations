@@ -26,7 +26,7 @@ chmod +x "$tools/uname"
 release() {
     dir="$releases/download/v$1"
     mkdir -p "$dir"
-    for target in macos-arm64 macos-amd64 linux-amd64 linux-arm64; do
+    for target in macos-arm64 linux-amd64 linux-arm64; do
         asset="workstation-$1-$target.tar.gz"
         printf 'fixture %s %s\n' "$1" "$target" > "$root/src/ws"
         COPYFILE_DISABLE=1 tar -czf "$dir/$asset" -C "$root/src" ws
@@ -65,8 +65,9 @@ grep -q 'SHA-256 mismatch' "$root/log"
 verify 1.9.9 macos-arm64
 
 export ARCH=x86_64
-run v1.9.9
-verify 1.9.9 macos-amd64
+reject latest
+grep -q "Apple Silicon" "$root/log"
+verify 1.9.9 macos-arm64
 export OS=Linux
 (WS_VERSION=v1.9.9 run 1.10.0)
 verify 1.10.0 linux-amd64

@@ -203,7 +203,7 @@ YAML files must point to `../assets/workspace.schema.json` through their
 
 GitHub creates the tag during publication. The workflow uses that commit,
 checks the version and runs both check suites. After all builds succeed, it attaches
-four tar.gz archives (macOS and Linux for AMD64 and ARM64), two Debian
+three tar.gz archives (macOS ARM64, Linux AMD64 and Linux ARM64), two Debian
 packages, two RPMs and `SHA256SUMS`.
 See [package installation](getting-started/install.md#install-a-release-package)
 for architectures and filenames. Allow the workflow to finish before sharing

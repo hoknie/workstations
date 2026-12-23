@@ -7,9 +7,10 @@ the terminal or a browser.
 
 ## Install
 
-The installer downloads the latest tar.gz archive for macOS or Linux, checks its
-SHA-256 checksum and installs `ws` in `~/.local/bin`. The dashboard is built
-in. No compiler, Node.js or administrator access is required.
+The installer supports macOS on Apple Silicon and Linux on AMD64 or ARM64.
+It downloads the latest tar.gz archive, checks its SHA-256 checksum and
+installs `ws` in `~/.local/bin`. The dashboard is built in. No compiler,
+Node.js or administrator access is required.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hoknie/workstations/main/scripts/install.sh | sh

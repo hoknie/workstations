@@ -2,8 +2,8 @@
 
 ## Install the latest release
 
-Use the [installer](../../scripts/install.sh) on macOS or Linux (AMD64 or
-ARM64). It needs `curl`, `tar` with gzip support and either `sha256sum` or
+Use the [installer](../../scripts/install.sh) on macOS with Apple Silicon
+or Linux on AMD64 or ARM64. It needs `curl`, `tar` with gzip support and either `sha256sum` or
 `shasum`. Both platforms use a tar.gz archive containing only `ws`.
 
 ```sh
@@ -60,7 +60,7 @@ dashboard are bundled together. No build tools are needed for these files.
 
 | System | Intel or AMD 64-bit | ARM64 |
 | --- | --- | --- |
-| macOS | `workstation-0.1.1-macos-amd64.tar.gz` | `workstation-0.1.1-macos-arm64.tar.gz` |
+| macOS | Unavailable | `workstation-0.1.1-macos-arm64.tar.gz` |
 | Linux | `workstation-0.1.1-linux-amd64.tar.gz` | `workstation-0.1.1-linux-arm64.tar.gz` |
 | Debian or Ubuntu | `workstation_0.1.1_amd64.deb` | `workstation_0.1.1_arm64.deb` |
 | Fedora or RHEL | `workstation-0.1.1-1.x86_64.rpm` | `workstation-0.1.1-1.aarch64.rpm` |

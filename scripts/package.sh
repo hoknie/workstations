@@ -16,7 +16,9 @@ case "$(uname -m)" in
   *) exit 1 ;;
 esac
 case "$(uname -s)" in
-  Darwin) platform=macos ;;
+  Darwin)
+    [[ $arch == arm64 ]] || { echo "macOS releases require Apple Silicon." >&2; exit 1; }
+    platform=macos ;;
   Linux) platform=linux ;;
   *) exit 1 ;;
 esac

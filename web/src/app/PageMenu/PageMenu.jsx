@@ -38,11 +38,11 @@ export function usePage(close) {
     if (view !== "list") url.searchParams.set("view", view);
     if (resource) url.searchParams.set("resource", resource);
     const state = { internal: true };
-    if (view === "map" && resource && route.view === "map") {
-      // Related resources push detail entries too. Keep the original map reachable.
-      if (!route.resource) state.mapDepth = 1;
-      else if (history.state?.mapDepth)
-        state.mapDepth = history.state.mapDepth + 1;
+    if (resource && route.view === view && ["map", "environments"].includes(view)) {
+      // Related resources push detail entries too. Keep the overview reachable.
+      if (!route.resource) state.detailDepth = 1;
+      else if (history.state?.detailDepth)
+        state.detailDepth = history.state.detailDepth + 1;
     }
     history.pushState(state, "", url);
     close(null);

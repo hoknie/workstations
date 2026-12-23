@@ -121,7 +121,7 @@ export function App({ token }) {
         </main>
       )}
       {!route.resource && route.view === "environments" && (
-        <Environments workspace={workspace} />
+        <Environments workspace={workspace} inspect={inspect} />
       )}
       {!route.resource && route.view === "admin" && (
         <Admin socket={socket} online={online} preview={data.preview} />
