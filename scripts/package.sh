@@ -1,27 +1,29 @@
 #!/usr/bin/env bash
-# Package a native release build. Keep the executable name identical on all targets.
+# Package a release build. Keep the executable name identical on all targets.
 set -euo pipefail
 binary=$1
 version=$2
 out=$3
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-[[ $("$binary" --version) == "ws $version" ]] || { echo "Unexpected ws version" >&2; exit 1; }
-"$binary" --example check
+target=${4:?Expected a Rust target triple}
+case "$target" in
+  aarch64-apple-darwin)
+    # The Linux runner cannot execute Mach-O. Check the target before archiving.
+    file -b "$binary" | grep -E '^Mach-O 64-bit (arm64 executable|executable arm64)([ ,]|$)'
+    platform=macos
+    arch=arm64 ;;
+  x86_64-unknown-linux-musl|aarch64-unknown-linux-musl)
+    [[ "$target" == "$(uname -m)-unknown-linux-musl" ]]
+    [[ $("$binary" --version) == "ws $version" ]] || { echo "Unexpected ws version" >&2; exit 1; }
+    "$binary" --example check
+    platform=linux
+    rpm_arch=$(uname -m)
+    if [[ $rpm_arch == x86_64 ]]; then arch=amd64; else arch=arm64; fi ;;
+  *) echo "Unsupported target: $target" >&2; exit 1 ;;
+esac
 mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-case "$(uname -m)" in
-  x86_64) arch=amd64; rpm_arch=x86_64 ;;
-  arm64|aarch64) arch=arm64; rpm_arch=aarch64 ;;
-  *) exit 1 ;;
-esac
-case "$(uname -s)" in
-  Darwin)
-    [[ $arch == arm64 ]] || { echo "macOS releases require Apple Silicon." >&2; exit 1; }
-    platform=macos ;;
-  Linux) platform=linux ;;
-  *) exit 1 ;;
-esac
 
 # The per-user installer expects a single executable at the archive root.
 archive="$out/workstation-$version-$platform-$arch.tar.gz"
