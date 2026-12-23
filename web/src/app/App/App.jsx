@@ -130,6 +130,7 @@ export function App({ token }) {
       )}
       {!route.resource && route.view === "admin" && (
         <Admin
+          resources={all}
           change={workspace.adminChange}
           socket={socket}
           online={online}

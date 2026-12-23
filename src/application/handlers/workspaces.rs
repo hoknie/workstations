@@ -11,22 +11,74 @@ use infrastructure::{progress, providers::application_state::ApplicationState};
 use serde_json::Value;
 use workspaces::Diagnostic;
 
-pub(crate) async fn snapshot(State(app): State<App>) -> Response {
-    respond(
-        read(
-            &app,
-            Input {
-                action: "inspect".into(),
-                names: vec![],
-                profile: None,
-                next_profile: None,
-                task: None,
-                log_offset: 0,
-                binding: None,
-            },
-        )
-        .await,
+pub(crate) async fn resource(
+    State(app): State<App>,
+    headers: axum::http::HeaderMap,
+    Json(request): Json<crate::cases::workspaces::ResourceRequest>,
+) -> Response {
+    let token = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or_default()
+        .to_owned();
+    let mut station = app.station.lock().await.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        crate::cases::workspaces::peer_operation(&mut station, &token, request)
+    })
+    .await;
+    match result {
+        Ok(Ok(data)) => Json(data).into_response(),
+        Ok(Err(e)) if Diagnostic::from_error(&e).code == "access_denied" => {
+            error(StatusCode::FORBIDDEN, Diagnostic::access_denied())
+        }
+        Ok(Err(e)) if Diagnostic::from_error(&e).code == "resource_in_use" => {
+            let detail = Diagnostic::from_error(&e);
+            error(
+                StatusCode::CONFLICT,
+                Diagnostic::resource_in_use(workspaces::text(&detail.params["consumer"])),
+            )
+        }
+        _ => error(StatusCode::CONFLICT, Diagnostic::execution_failed()),
+    }
+}
+
+pub(crate) async fn snapshot(
+    State(app): State<App>,
+    axum::Extension(grants): axum::Extension<infrastructure::storage::server::Grants>,
+) -> Response {
+    let mut result = read(
+        &app,
+        Input {
+            action: "inspect".into(),
+            names: vec![],
+            profile: None,
+            next_profile: None,
+            task: None,
+            token_name: None,
+            grants: None,
+            ttl_seconds: None,
+            log_offset: 0,
+            binding: None,
+        },
     )
+    .await;
+    if let Ok(data) = &mut result
+        && let Some(rows) = data["services"].as_array_mut()
+    {
+        for row in rows {
+            let permitted = grants.get(workspaces::text(&row["name"]));
+            if let Some(allowed) = row["allowed"].as_array_mut() {
+                for op in allowed.iter_mut() {
+                    if op == "up" {
+                        *op = serde_json::json!("start");
+                    }
+                }
+                allowed.retain(|op| permitted.is_some_and(|g| g.contains(workspaces::text(op))));
+            }
+        }
+    }
+    respond(result)
 }
 
 pub(crate) async fn execute(
@@ -159,7 +211,13 @@ pub(super) async fn dispatch(app: App, input: Input, request_id: Option<&str>) -
             let station = app.station.lock().await.clone();
             let live = app.live.clone();
             let mut result = tokio::task::spawn_blocking(move || {
-                let mut status = crate::cases::servers::admin(&station, &task)?;
+                let mut status = crate::cases::servers::admin(
+                    &station,
+                    &task,
+                    input.token_name.as_deref(),
+                    input.grants,
+                    input.ttl_seconds,
+                )?;
                 if task != "status" {
                     // Notify even if the requesting socket closes before reconciliation.
                     let revision = matches!(task.as_str(), "generate" | "revoke")

@@ -1,4 +1,30 @@
 export default {
+  "Lifetime on rotation": "\u8f6e\u6362\u540e\u7684\u6709\u6548\u671f",
+  "Token lifetime": "\u4ee4\u724c\u6709\u6548\u671f",
+  "No expiration": "\u6c38\u4e0d\u8fc7\u671f",
+  "1 day": "1 \u5929",
+  "{days} days": "{days} \u5929",
+  "Expired": "\u5df2\u8fc7\u671f",
+  "Expires": "\u5230\u671f\u65f6\u95f4",
+  "No named tokens on this server":
+    "\u6b64\u670d\u52a1\u5668\u6ca1\u6709\u547d\u540d\u4ee4\u724c",
+  "Not issued": "\u672a\u7b7e\u53d1",
+  "Named tokens can also grant access to logs and controls.":
+    "\u547d\u540d\u4ee4\u724c\u8fd8\u53ef\u6388\u4e88\u65e5\u5fd7\u67e5\u770b\u548c\u8d44\u6e90\u7ba1\u7406\u6743\u9650\u3002",
+  "Resource permissions": "\u8d44\u6e90\u6743\u9650",
+  "All tokens can read status and endpoints. Select additional permissions for each resource.":
+    "\u6240\u6709\u4ee4\u724c\u90fd\u80fd\u8bfb\u53d6\u72b6\u6001\u548c\u7aef\u70b9\u3002\u8bf7\u4e3a\u6bcf\u4e2a\u8d44\u6e90\u9009\u62e9\u9644\u52a0\u6743\u9650\u3002",
+  "Named tokens": "\u547d\u540d\u4ee4\u724c",
+  "New token": "\u65b0\u5efa\u4ee4\u724c",
+  "Active": "\u6709\u6548",
+  "Inactive": "\u672a\u542f\u7528",
+  "Token name": "\u4ee4\u724c\u540d\u79f0",
+  "Permissions are managed in YAML.":
+    "\u6743\u9650\u7531 YAML \u7ba1\u7406\u3002",
+  "Save permissions": "\u4fdd\u5b58\u6743\u9650",
+  "Rotate key": "\u8f6e\u6362\u5bc6\u94a5",
+  "Issue token": "\u7b7e\u53d1\u4ee4\u724c",
+  "Revoke token": "\u64a4\u9500\u4ee4\u724c",
   "New lines arrive automatically via WebSocket":
     "\u901a\u8fc7 WebSocket \u81ea\u52a8\u63a5\u6536\u65b0\u65e5\u5fd7",
   "Launch settings": "\u542f\u52a8\u8bbe\u7f6e",
@@ -75,8 +101,6 @@ export default {
   "Connection refused": "\u8fde\u63a5\u88ab\u62d2\u7edd",
   "Connections": "\u8fde\u63a5",
   "Control": "\u63a7\u5236\u65b9\u5f0f",
-  "Controls and logs stay in the dashboard.":
-    "\u63a7\u5236\u64cd\u4f5c\u548c\u65e5\u5fd7\u4ec5\u5728\u9762\u677f\u4e2d\u53ef\u7528\u3002",
   "Copied": "\u5df2\u590d\u5236",
   "Copy": "\u590d\u5236",
   "Copy .env": "\u590d\u5236 .env",

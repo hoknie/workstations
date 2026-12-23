@@ -100,6 +100,17 @@ fn check_scope(doc: &Value, scope: &str) -> Result<()> {
 }
 
 pub fn validate(doc: &Value) -> Result<()> {
+    for (_, grants) in fields(&doc["server"]["tokens"]) {
+        for (name, _) in fields(grants) {
+            let (kind, key) = name
+                .strip_prefix("i:")
+                .map_or(("services", name.as_str()), |id| ("infrastructure", id));
+            ensure!(
+                doc[kind].get(key).is_some(),
+                "unknown server token resource {name}"
+            );
+        }
+    }
     check_scope(doc, text(&doc["scopes"]["default"]))?;
     if let Some(id) = doc["default_profile"].as_str() {
         ensure!(

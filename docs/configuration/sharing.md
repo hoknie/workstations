@@ -1,6 +1,6 @@
-# Share a read-only snapshot
+# Share resources
 
-Use the Admin tab or `ws admin` to manage access to `GET /api/v1/snapshot`. Run `ws ui` on the server. The dashboard and controls stay on 127.0.0.1. A dedicated API port publishes only local resource status, health checks and endpoints. Requests require the `Authorization: Bearer <token>` header. Publication is disabled in the example.
+Use the Admin tab or `ws admin` to manage access to `GET /api/v1/snapshot`. Run `ws ui` on the server. The dashboard stays on 127.0.0.1. All valid tokens can read local status, health and endpoints. Only named tokens can grant additional operations. Requests require the `Authorization: Bearer <token>` header. Publication is disabled in the example.
 
 For a development server at 10.20.0.5, adapt the interface and certificate settings below.
 
@@ -21,16 +21,53 @@ With only a port configured, the host defaults to 127.0.0.1. With only a host, t
 
 ```sh
 ws admin status     # Show settings and token availability
-ws admin generate   # Replace any existing token immediately
-ws admin enable     # Allow authenticated reads
+ws admin generate   # Rotate the legacy status-only key
+ws admin enable     # Enable authenticated access
 ws admin disable    # Block access and keep the token
-ws admin revoke     # Revoke the token
+ws admin revoke     # Revoke the legacy key
 ws admin reset      # Restore the YAML mode and keep the token
 ```
 
-Save the new token immediately. It is shown only once. For the snapshot API, `~/.ws-ui/` stores only the token hash and local mode override for this configuration. Changes made in Admin or the CLI persist across restarts until `reset`. Access remains closed when the server is enabled without a token.
+Save the new token immediately. It is shown only once. `~/.ws-ui/` stores token hashes, grants and the local mode override. Changes made in Admin or the CLI persist across restarts until `reset`. Access remains closed when the server is enabled without a token.
 
-For compatibility, the process environment variable `WS_PEER_KEY` overrides the generated key and blocks generation and revocation while set. It also enables publication if neither YAML nor a local override sets the mode. Use the same environment for the CLI and dashboard. Restart the dashboard after changing the variable or YAML.
+For compatibility, the process environment variable `WS_PEER_KEY` overrides the legacy key and blocks its rotation and revocation while set. It also enables publication if neither YAML nor a local override sets the mode. Use the same environment for the CLI and dashboard. Restart the dashboard after changing the variable or YAML.
+
+## Grant resource access
+
+In **Admin > Resource permissions**, name a token, select actions and issue it.
+Admin defaults to 30 days. Choose a lifetime at issuance or rotation (up to 365 days or no expiration). Existing keys and CLI keys without a TTL remain valid until revoked. Permission edits preserve expiry. Copy the secret once. Save changes to permissions without changing the key.
+The CLI equivalent uses full IDs and replaces the entire grant list on update.
+
+```sh
+ws admin generate --name developer --ttl-seconds 604800 --grant i:db=logs,restart --grant api=logs
+ws admin update --name developer --grant i:db=logs
+ws admin update --name developer --status-only
+ws admin status
+ws admin revoke --name developer
+```
+
+Alternatively define a policy under `server` and issue it with
+`ws admin generate --name operator`. Keep secrets out of YAML.
+
+```yaml
+server:
+  enabled: true
+  tokens:
+    operator:
+      "i:db": [logs, start, stop, restart]
+```
+
+Run `ws ui restart` after editing YAML. Removing a policy disables its key.
+Revoke it permanently before reusing the name. Local restrictions still apply.
+Grant controls only to trusted operators. They run configured hooks and affect
+all users of the resource. Logs may contain sensitive data.
+
+Set `read_only: false` on the client scope for changes. Use individual resource
+buttons or `ws restart i:db`. Stack operations skip API resources. Dependencies
+must already be running. Each HTTPS request to `POST /api/v1/resource` accepts
+one JSON object such as `{"resource":"i:db","action":"logs","log_offset":0}`.
+Use the same bearer header as for snapshots. Browser updates use the dashboard
+WebSocket. Revocation blocks subsequent requests, including log refreshes.
 
 ## Connect a second workstation
 
@@ -71,4 +108,4 @@ Check the result with `ws -p shared-data status --json`. The API returns `public
 2. Run `ws -p shared-data status --json` on the client. Look for the shared scope and the advertised database address.
 3. If the address is correct but an application cannot connect, check that the service itself accepts connections from the client. The snapshot server does not proxy traffic.
 
-To stop sharing immediately, run `ws admin disable`. To replace a lost token, run `ws admin generate` and update each client. Keep the dashboard URL private even when sharing a snapshot.
+To stop sharing immediately, run `ws admin disable`. Rotate a lost key in Admin and update each client. Keep the dashboard URL private even when sharing a snapshot.

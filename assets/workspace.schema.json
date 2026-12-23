@@ -16,9 +16,21 @@
     },
     "server": {
       "type": "object",
-      "description": "Share local status with other workstations. Requires a separate token.",
+      "description": "Publish status and explicitly authorized resource operations.",
       "additionalProperties": false,
       "properties": {
+        "tokens": {
+          "description": "Named policies for tokens issued with ws admin generate --name NAME. No secrets.",
+          "type": "object",
+          "propertyNames": {"pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array", "minItems": 1, "uniqueItems": true,
+              "items": {"enum": ["logs", "start", "stop", "restart"]}
+            }
+          }
+        },
         "host": {
           "type": "string",
           "minLength": 1,

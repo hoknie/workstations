@@ -32,9 +32,10 @@ pub(crate) struct App {
     pub auth: String,
     pub station: Arc<Mutex<ApplicationState>>,
 }
-async fn guard(State(app): State<App>, req: Request<Body>, next: Next) -> Response {
+async fn guard(State(app): State<App>, mut req: Request<Body>, next: Next) -> Response {
     let h = req.headers();
     let api = req.uri().path();
+    let peer = matches!(api, "/api/v1/snapshot" | "/api/v1/resource");
     let invalid_auth = h
         .get(header::AUTHORIZATION)
         .is_none_or(|v| v != app.auth.as_str());
@@ -43,18 +44,16 @@ async fn guard(State(app): State<App>, req: Request<Body>, next: Next) -> Respon
         .is_none_or(|v| v != format!("http://{}", app.host).as_str());
     let expected = app.host.as_str();
     let valid_host = h.get(header::HOST).is_some_and(|v| {
-        v == expected
-            || (api == "/api/v1/snapshot"
-                && expected.strip_suffix(":443").is_some_and(|host| v == host))
+        v == expected || (peer && expected.strip_suffix(":443").is_some_and(|host| v == host))
     });
     if !valid_host
         || (matches!(api, "/ws" | "/session") && wrong_origin)
         || (api == "/api" && (wrong_origin || invalid_auth))
-        || (api == "/api/v1/snapshot" && h.contains_key(header::ORIGIN))
+        || (peer && h.contains_key(header::ORIGIN))
     {
         return error(StatusCode::FORBIDDEN, Diagnostic::reopen_link());
     }
-    if api == "/api/v1/snapshot" {
+    if peer {
         let Some(token) = h
             .get(header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
@@ -64,13 +63,13 @@ async fn guard(State(app): State<App>, req: Request<Body>, next: Next) -> Respon
             return error(StatusCode::FORBIDDEN, Diagnostic::access_denied());
         };
         let station = app.station.lock().await.clone();
-        if !matches!(
+        let Ok(Ok(Some(grants))) =
             tokio::task::spawn_blocking(move || crate::cases::servers::authorize(&station, &token))
-                .await,
-            Ok(Ok(true))
-        ) {
+                .await
+        else {
             return error(StatusCode::FORBIDDEN, Diagnostic::access_denied());
-        }
+        };
+        req.extensions_mut().insert(grants);
     }
     let mut response = next.run(req).await;
     response
@@ -84,6 +83,11 @@ async fn guard(State(app): State<App>, req: Request<Body>, next: Next) -> Respon
 pub(super) fn snapshot_router(app: App) -> Router {
     Router::new()
         .route("/api/v1/snapshot", get(snapshot))
+        .route(
+            "/api/v1/resource",
+            post(crate::handlers::workspaces::resource),
+        )
+        .layer(DefaultBodyLimit::max(16384))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app)
 }
@@ -115,6 +119,10 @@ pub(crate) fn router(app: App, local_session: bool, js: Vec<u8>, css: Vec<u8>) -
         .route("/ws", get(crate::handlers::socket::upgrade))
         .route("/api", post(execute))
         .route("/api/v1/snapshot", get(snapshot))
+        .route(
+            "/api/v1/resource",
+            post(crate::handlers::workspaces::resource),
+        )
         .layer(DefaultBodyLimit::max(16384))
         .layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app)

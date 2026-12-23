@@ -11,4 +11,7 @@ pub struct Input {
     #[serde(default)]
     pub log_offset: u16,
     pub task: Option<String>,
+    pub ttl_seconds: Option<u64>,
+    pub token_name: Option<String>,
+    pub grants: Option<infrastructure::storage::server::Grants>,
 }

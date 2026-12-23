@@ -9,9 +9,13 @@ export function useAdmin(socket, online, preview, change) {
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
   const status = state?.status;
-  async function send(task) {
+  async function send(task, token_name, grants, ttl_seconds) {
     if (
-      (task === "revoke" || (task === "generate" && status?.has_token)) &&
+      (task === "revoke" ||
+        (task === "generate" &&
+          (token_name
+            ? status?.tokens?.[token_name]?.issued
+            : status?.has_token))) &&
       !confirm(
         t("The current token will stop working for all clients. Continue?"),
       )
@@ -21,17 +25,43 @@ export function useAdmin(socket, online, preview, change) {
     setPending(true);
     try {
       // Notifications refresh status. Only the issuing request carries a secret.
-      const result = await socket.current.request({ action: "admin", task });
+      const result = await socket.current.request({
+        action: "admin",
+        task,
+        token_name,
+        grants,
+        ttl_seconds,
+      });
       if (result.token) {
-        setIssued({ token: result.token, revision: result.token_revision });
+        setIssued({
+          name: token_name,
+          token: result.token,
+          revision: result.token_revision,
+        });
         setCopied(false);
       }
+      return true;
     } catch (e) {
       setError(e.cause ?? e.message);
     } finally {
       setPending(false);
     }
   }
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    if (!online || !status) return;
+    const next = Math.min(
+      ...[status, ...Object.values(status.tokens ?? {})]
+        .filter((entry) => entry.expires_at && !entry.expired)
+        .map((entry) => entry.expires_at),
+    );
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => setRefresh((value) => value + 1),
+      Math.min(2_147_000_000, (next - status.server_time) * 1000),
+    );
+    return () => clearTimeout(timer);
+  }, [online, status]);
   useEffect(() => {
     if (!online || preview) {
       setIssued(null);
@@ -44,7 +74,15 @@ export function useAdmin(socket, online, preview, change) {
         if (!current) return;
         setState({ status, change });
         setError(status.listen_error || "");
-        if (!status.has_token) setIssued(null);
+        setIssued((old) =>
+          (
+            old?.name
+              ? status.tokens?.[old.name]?.active
+              : status.has_token && !status.expired
+          )
+            ? old
+            : null,
+        );
       })
       .catch((e) => {
         if (current) setError(e.cause ?? e.message);
@@ -52,13 +90,18 @@ export function useAdmin(socket, online, preview, change) {
     return () => {
       current = false;
     };
-  }, [online, preview, socket, change]);
+  }, [online, preview, socket, change, refresh]);
   const locked = pending || !online || !status || state.change !== change;
-  const ready = status?.enabled && status.has_token && !status.listen_error;
+  const ready =
+    status?.enabled &&
+    ((status.has_token && !status.expired) ||
+      Object.values(status.tokens ?? {}).some((item) => item.active)) &&
+    !status.listen_error;
   return {
     state: status,
     error,
     setError,
+    issuedName: issued?.name,
     secret:
       online && issued && issued.revision === change.tokenRevision
         ? issued.token

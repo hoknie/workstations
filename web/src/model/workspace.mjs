@@ -8,7 +8,8 @@ export const methods = {
   api: "API",
 };
 export const can = (s, action) => s.allowed?.includes(action) === true;
-export const mutable = (s) => ["up", "stop", "restart"].some((a) => can(s, a));
+export const mutable = (s) =>
+  s.control !== "api" && ["up", "stop", "restart"].some((a) => can(s, a));
 
 function tagRegistry(data, kind) {
   return data.tags?.[kind === "app" ? "services" : "infrastructure"] || {};

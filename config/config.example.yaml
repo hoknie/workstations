@@ -21,7 +21,10 @@ name: ${COMPOSE_PROJECT_NAME} # Workspace name, formerly scopes.name.
 server:
   host: 127.0.0.1
   port: 7311
-  enabled: false # Snapshot API. Generate a token with ws admin generate.
+  enabled: false # Generate a status token with ws admin generate.
+  # tokens: # Issue with ws admin generate --name developer
+  #   developer:
+  #     "i:kafka": [logs]
   # For network access set the interface IP and configure a certificate for public_host.
   # public_host: dev.example.org
   # tls: {cert: tls/fullchain.pem, key: tls/server.key}

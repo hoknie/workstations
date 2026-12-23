@@ -73,7 +73,10 @@ export function ResourceList({ workspace, selection, inspect }) {
           {!data.preview && (
             <div className="controls">
               <button
-                disabled={disabled || !all.some((s) => can(s, "stop"))}
+                disabled={
+                  disabled ||
+                  !all.some((s) => s.control !== "api" && can(s, "stop"))
+                }
                 onClick={() => run("down")}
               >
                 <Square />
@@ -83,7 +86,12 @@ export function ResourceList({ workspace, selection, inspect }) {
                 className="primary"
                 disabled={
                   disabled ||
-                  !all.some((s) => can(s, "up") && s.control !== "command")
+                  !all.some(
+                    (s) =>
+                      can(s, "up") &&
+                      s.control !== "api" &&
+                      s.control !== "command",
+                  )
                 }
                 onClick={() => run("up")}
               >

@@ -1,4 +1,28 @@
 export default {
+  "Lifetime on rotation": "Duraci\u00f3n al renovar",
+  "Token lifetime": "Duraci\u00f3n del token",
+  "No expiration": "Sin vencimiento",
+  "1 day": "1 d\u00eda",
+  "{days} days": "{days} d\u00edas",
+  "Expired": "Venci\u00f3",
+  "Expires": "Vence",
+  "No named tokens on this server": "No hay tokens con nombre en este servidor",
+  "Not issued": "Sin emitir",
+  "Named tokens can also grant access to logs and controls.":
+    "Los tokens con nombre tambi\u00e9n pueden permitir consultar registros y controlar recursos.",
+  "Resource permissions": "Permisos de recursos",
+  "All tokens can read status and endpoints. Select additional permissions for each resource.":
+    "Todos los tokens permiten ver el estado y las direcciones. Elige permisos adicionales para cada recurso.",
+  "Named tokens": "Tokens con nombre",
+  "New token": "Nuevo token",
+  "Active": "Activo",
+  "Inactive": "Inactivo",
+  "Token name": "Nombre del token",
+  "Permissions are managed in YAML.": "Los permisos se gestionan en YAML.",
+  "Save permissions": "Guardar permisos",
+  "Rotate key": "Renovar clave",
+  "Issue token": "Emitir token",
+  "Revoke token": "Revocar token",
   "New lines arrive automatically via WebSocket":
     "Las nuevas l\u00edneas llegan autom\u00e1ticamente por WebSocket",
   "Launch settings": "Configuraci\u00f3n de inicio",
@@ -73,8 +97,6 @@ export default {
   "Connection refused": "Conexi\u00f3n rechazada",
   "Connections": "Conexiones",
   "Control": "Control",
-  "Controls and logs stay in the dashboard.":
-    "Los controles y registros permanecen en el panel.",
   "Copied": "Copiado",
   "Copy": "Copiar",
   "Copy .env": "Copiar .env",

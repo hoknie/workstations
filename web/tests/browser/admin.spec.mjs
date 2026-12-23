@@ -14,6 +14,7 @@ scopes:
     local: {type: local, read_only: false}
 services:
   sample:
+    name: Sample service
     control: {local: {read_only: false, run: 'exec sleep 120'}}
 `;
 
@@ -538,3 +539,185 @@ for (const revoke of [false, true]) {
     },
   );
 }
+
+async function resource(
+  url,
+  token,
+  action,
+  resource = "sample",
+  extra = {},
+  headers = {},
+) {
+  return fetch(new URL("/api/v1/resource", url), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+      ...headers,
+    },
+    body: JSON.stringify({ resource, action, ...extra }),
+  });
+}
+
+test("named tokens sync permissions without broadcasting secrets", async ({
+  admin,
+}) => {
+  const { page } = await admin.open();
+  const other = await admin.open();
+  await mode(page).click();
+  await expect(mode(other.page)).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".grantRows strong")).toHaveText("Sample service");
+  await page.getByLabel("Token name").fill("reader");
+  const lifetime = page.locator(".tokenFields .selectValue");
+  await expect(lifetime).toHaveText("30 days");
+  await page.locator(".tokenFields select").selectOption("604800");
+  await expect(lifetime).toHaveText("7 days");
+  await page.getByLabel("Logs - sample").check();
+  await button(page, "Issue token").click();
+  await expect(box(page)).toBeVisible();
+  const token = await box(page).textContent();
+  const reader = other.page
+    .locator(".tokenList button")
+    .filter({ hasText: "reader" });
+  await expect(reader).toContainText("Expires");
+  const expiry = admin.status().tokens.reader.expires_at;
+  expect(expiry).toBeGreaterThan(Date.now() / 1000 + 604700);
+  await expect(box(other.page)).toHaveCount(0);
+  await reader.click();
+  await expect(other.page.getByLabel("Logs - sample")).toBeChecked();
+  expect((await resource(admin.url, token, "logs")).status).toBe(200);
+  expect((await resource(admin.url, token, "restart")).status).toBe(403);
+  await other.interrupt();
+  await page.getByLabel("Restart - sample").check();
+  await page.getByLabel("Logs - sample").uncheck();
+  await button(page, "Save permissions").click();
+  await expect
+    .poll(() => admin.status().tokens.reader.grants.sample)
+    .toEqual(["restart"]);
+  await other.reconnect();
+  await expect(other.page.getByLabel("Restart - sample")).toBeChecked();
+  expect((await resource(admin.url, token, "logs")).status).toBe(403);
+  expect((await resource(admin.url, token, "restart")).status).toBe(200);
+  expect(admin.status().tokens.reader.expires_at).toBe(expiry);
+  await confirmAction(other.page, "Revoke token");
+  await expect(box(page)).toHaveCount(0);
+  await access(admin.url, token, false);
+});
+
+base(
+  "API applies exact grants, rejects unrelated operations and isolates dependencies",
+  async () => {
+    const fixture =
+      config(
+        "enabled: true, tokens: {operator: {sample: [logs, start, stop, restart]}}",
+      ).replace("exec sleep 120", "echo boot && exec sleep 120") +
+      `
+  child:
+    dependencies: [sample]
+    control: {local: {read_only: false, run: 'exec sleep 120'}}
+  other:
+    control: {local: {read_only: false, run: 'exec sleep 120'}}
+`;
+    await withStack(fixture, null, async ({ address, ws }) => {
+      const url = new URL("/api/v1/snapshot", address);
+      const operator = ws("admin", "generate", "--name", "operator").trim();
+      const legacy = ws("admin", "generate").trim();
+      const generated = ws(
+        "admin",
+        "generate",
+        "--name",
+        "two",
+        "--grant",
+        "child=start",
+        "--grant",
+        "other=logs",
+      ).trim();
+      const call = async (key, op, id = "sample", extra = {}, headers = {}) =>
+        (await resource(url, key, op, id, extra, headers)).status;
+      expect(await call(legacy, "start")).toBe(403);
+      expect(await call(operator, "start", "other")).toBe(403);
+      expect(await call(operator, "action")).toBe(403);
+      expect(
+        await call(
+          operator,
+          "logs",
+          "sample",
+          {},
+          { Origin: "http://example.org" },
+        ),
+      ).toBe(403);
+      expect(
+        await call(operator, "start", "sample", { names: ["other"] }),
+      ).toBe(422);
+      expect(
+        await call(operator, "start", "sample", { instance: "wrong" }),
+      ).toBe(403);
+      expect(await call(generated, "start", "child")).toBe(409);
+      expect(
+        JSON.parse(ws("status", "--json")).services.every(
+          (s) => s.state === "stopped",
+        ),
+      ).toBe(true);
+      expect(await call(operator, "start")).toBe(200);
+      await expect
+        .poll(
+          async () =>
+            (await (await resource(url, operator, "logs")).json()).output,
+        )
+        .toContain("boot");
+      expect(await call(operator, "restart")).toBe(200);
+      expect(await call(generated, "start", "child")).toBe(200);
+      const blocked = await resource(url, operator, "stop");
+      expect(blocked.status).toBe(409);
+      expect((await blocked.json()).error).toMatchObject({
+        code: "resource_in_use",
+        params: { consumer: "child" },
+      });
+      ws("stop", "child");
+      expect(await call(operator, "stop")).toBe(200);
+      expect(await call(generated, "logs", "other")).toBe(200);
+      ws("admin", "update", "--name", "two", "--grant", "child=logs");
+      expect(await call(generated, "logs", "other")).toBe(403);
+      expect(await call(generated, "logs", "child")).toBe(200);
+      expect(ws("admin", "status", "--json").includes(generated)).toBe(false);
+      ws("admin", "update", "--name", "two", "--status-only");
+      expect(await call(generated, "logs", "child")).toBe(403);
+      await access(url, generated, true);
+      ws("admin", "revoke", "--name", "operator");
+      await access(url, operator, false);
+      await access(url, generated, true);
+      ws("admin", "disable");
+      expect(await call(generated, "logs", "child")).toBe(403);
+    });
+  },
+);
+
+base(
+  "token expiration blocks status and resource access",
+  async ({ context }) => {
+    await withStack(config("enabled: true"), [], async ({ address, ws }) => {
+      const url = new URL("/api/v1/snapshot", address);
+      const token = ws(
+        "admin",
+        "generate",
+        "--name",
+        "temporary",
+        "--grant",
+        "sample=logs",
+        "--ttl-seconds",
+        "4",
+      ).trim();
+      const legacy = ws("admin", "generate", "--ttl-seconds", "2").trim();
+      await access(url, token, true);
+      await access(url, legacy, true);
+      const { page } = await open(context, address);
+      await expect(page.locator(".tokenList")).toContainText("Expired", {
+        timeout: 8000,
+      });
+      await access(url, token, false);
+      await access(url, legacy, false);
+      expect((await resource(url, token, "logs")).status).toBe(403);
+      expect(() => ws("admin", "generate", "--ttl-seconds", "0")).toThrow();
+    });
+  },
+);

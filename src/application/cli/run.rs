@@ -77,10 +77,22 @@ enum StatusFormat {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Manage read-only snapshots (generate replaces the token, reset restores YAML mode)
+    /// Manage server mode and tokens. Generate rotates a key, update replaces its grants.
     Admin {
-        #[arg(default_value = "status", value_parser = ["status", "enable", "disable", "generate", "revoke", "reset"])]
+        #[arg(default_value = "status", value_parser = ["status", "enable", "disable", "generate", "revoke", "reset","update"])]
         task: String,
+        /// Named token. Omit for the legacy status-only key.
+        #[arg(long)]
+        name: Option<String>,
+        /// Repeat for each resource, e.g. --grant i:db=logs,restart
+        #[arg(long = "grant", requires = "name", value_name = "ID=ACTION,...")]
+        grants: Vec<String>,
+        /// Expire a generated token after 1 to 31536000 seconds (default: never)
+        #[arg(long)]
+        ttl_seconds: Option<u64>,
+        /// Explicitly remove all resource grants from a named token
+        #[arg(long, requires = "name", conflicts_with = "grants")]
+        status_only: bool,
     },
     /// Inspect resources, health and ports
     #[command(visible_alias = "ps")]
@@ -332,8 +344,30 @@ pub async fn run() -> Result<()> {
     let mut binding = None;
     let mut task = None;
     let (op, names) = match command {
-        Command::Admin { task } => {
-            let status = crate::cases::servers::admin(&station, &task)?;
+        Command::Admin {
+            task,
+            name,
+            grants,
+            ttl_seconds,
+            status_only,
+        } => {
+            let mut permissions = infrastructure::storage::server::Grants::new();
+            for grant in grants {
+                let (resource, actions) = grant
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("expected ID=ACTION,..."))?;
+                permissions
+                    .entry(resource.into())
+                    .or_default()
+                    .extend(actions.split(',').map(str::to_owned));
+            }
+            let status = crate::cases::servers::admin(
+                &station,
+                &task,
+                name.as_deref(),
+                (status_only || !permissions.is_empty()).then_some(permissions),
+                ttl_seconds,
+            )?;
             if cli.json {
                 println!("{status}");
             } else if let Some(key) = status["token"].as_str() {
@@ -346,14 +380,29 @@ pub async fn run() -> Result<()> {
                 };
                 let token = if status["external"] == true {
                     "WS_PEER_KEY"
+                } else if status["expired"] == true {
+                    "expired"
                 } else if status["has_token"] == true {
                     "configured"
                 } else {
                     "missing"
                 };
-                println!("Snapshot API - {mode}  /  Token - {token}");
+                println!("Server API - {mode}  /  Status-only key - {token}");
                 if let Some(url) = status["url"].as_str() {
                     println!("Endpoint     - {url}");
+                }
+                for (name, entry) in workspaces::fields(&status["tokens"]) {
+                    let state = if entry["expired"] == true {
+                        "expired"
+                    } else if entry["active"] == true {
+                        "issued"
+                    } else {
+                        "inactive"
+                    };
+                    println!("  {name} ({state}) {}", entry["grants"]);
+                    if let Some(end) = entry["expires_at"].as_u64() {
+                        println!("    Expires (Unix seconds) - {end}");
+                    }
                 }
             }
             return Ok(());

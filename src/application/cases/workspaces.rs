@@ -32,7 +32,15 @@ pub fn execute(
     } else {
         station.lock()?
     };
-    execute_locked(station, profile, action, names, task, binding, log_offset)
+    execute_locked(
+        station,
+        profile,
+        action,
+        names,
+        task,
+        Access::Local(binding),
+        log_offset,
+    )
 }
 
 pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> Result<Value> {
@@ -42,11 +50,11 @@ pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> R
     let _lock = station.lock()?;
     // Resolve the destination, including manual bindings, before stopping anything.
     Workspace::selected(&station.config, to, &station.mode, &station.store.load()?)?;
-    let stopped = execute_locked(station, from, "down", &[], None, None, 0)
+    let stopped = execute_locked(station, from, "down", &[], None, Access::Local(None), 0)
         .map_err(|e| Diagnostic::stack_stop_failed().caused_by(&e))?;
     progress::check()?;
-    execute_locked(station, to, "profile", &[], None, None, 0)?;
-    let started = execute_locked(station, to, "up", &[], None, None, 0)
+    execute_locked(station, to, "profile", &[], None, Access::Local(None), 0)?;
+    let started = execute_locked(station, to, "up", &[], None, Access::Local(None), 0)
         .map_err(|e| Diagnostic::stack_start_failed().caused_by(&e))?;
     let summary = workspaces::items(&stopped["summary"])
         .chain(workspaces::items(&started["summary"]))
@@ -56,15 +64,80 @@ pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> R
     )
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceRequest {
+    resource: String,
+    action: String,
+    #[serde(default)]
+    instance: String,
+    #[serde(default)]
+    log_offset: u16,
+}
+
+enum Access<'a> {
+    Local(Option<Binding>),
+    Peer(&'a str),
+}
+
+pub fn peer_operation(
+    station: &mut ApplicationState,
+    token: &str,
+    request: ResourceRequest,
+) -> Result<Value> {
+    let ResourceRequest {
+        resource,
+        action,
+        instance,
+        log_offset,
+    } = request;
+    ensure!(
+        matches!(action.as_str(), "logs" | "start" | "stop" | "restart")
+            && (log_offset == 0 || action == "logs"),
+        Diagnostic::access_denied()
+    );
+    let _lock = if action == "logs" {
+        None
+    } else {
+        station.lock()?
+    };
+    let grants = super::servers::authorize(station, token)?
+        .ok_or_else(|| anyhow::anyhow!(Diagnostic::access_denied()))?;
+    ensure!(
+        grants.get(&resource).is_some_and(|g| g.contains(&action)),
+        Diagnostic::access_denied()
+    );
+    let profile = station.profile.clone();
+    let op = if action == "start" { "up" } else { &action };
+    let data = execute_locked(
+        station,
+        &profile,
+        op,
+        &[resource],
+        None,
+        Access::Peer(&instance),
+        log_offset,
+    )?;
+    if action == "logs" {
+        Ok(data)
+    } else {
+        Ok(json!({"ok":true}))
+    }
+}
+
 fn execute_locked(
     station: &mut ApplicationState,
     profile: &str,
     action: &str,
     names: &[String],
     task: Option<&str>,
-    binding: Option<Binding>,
+    access: Access<'_>,
     log_offset: u16,
 ) -> Result<Value> {
+    let (binding, peer) = match access {
+        Access::Local(binding) => (binding, None),
+        Access::Peer(instance) => (None, Some(instance)),
+    };
     let observing = action == "observe";
     let action = if observing { "status" } else { action };
     match action {
@@ -93,6 +166,23 @@ fn execute_locked(
         selection.bind(profile, name, binding);
     }
     let mut ws = Workspace::selected(doc, profile, &station.mode, &selection)?;
+    if peer.is_some() {
+        let id = &names[0];
+        ensure!(
+            ws.resources.get(id).is_some_and(|r| !r.remote
+                && r.method != "command"
+                && r.permits(operation(action))),
+            Diagnostic::access_denied()
+        );
+        // A grant covers one resource only. Dependencies must already be running.
+        for r in ws.resources.values_mut() {
+            if r.name != *id {
+                r.readonly = true;
+            } else if r.method == "compose" {
+                r.control["include_dependencies"] = json!(false);
+            }
+        }
+    }
     if action == "variables" {
         ensure!(
             !station.preview && profile == station.profile,
@@ -177,7 +267,33 @@ fn execute_locked(
         cli: &station.vars,
         peers: &empty,
     };
-    let peers = if station.preview || matches!(action, "inspect" | "stop" | "down" | "logs") {
+    if let Some(expected) = peer {
+        let scope = &doc["scopes"]["registry"][&ws.scope];
+        ensure!(
+            expected.is_empty() || expand(text(&scope["instance"]), &vars)? == expected,
+            Diagnostic::access_denied()
+        );
+    } else if let [name] = names
+        && matches!(action, "up" | "stop" | "restart" | "logs")
+        && let Ok(r) = ws.get(name)
+        && r.remote
+    {
+        ensure!(
+            !station.preview && remote_allowed(&base, r, action),
+            Diagnostic::operation_denied(action).at(name)
+        );
+        let result = infrastructure::peer::operate(&base, r, operation(action), log_offset)?;
+        if action == "logs" {
+            return Ok(result);
+        }
+        let mut report = Report::default();
+        report.record(&r.name, Diagnostic::command_completed());
+        return Ok(report.finish());
+    }
+    let peers = if peer.is_some()
+        || station.preview
+        || matches!(action, "inspect" | "stop" | "down" | "logs")
+    {
         PeerSnapshot::default()
     } else {
         let targets = if matches!(action, "status" | "bind") {
@@ -231,7 +347,7 @@ fn execute_locked(
         let instance = expand(text(&scope["instance"]), &context.env.global()?)?;
         let services = ws.resources.values().filter(|r|!r.remote).map(|r| {
             let row = context.row(r, true);
-            json!({"name":row["name"],"kind":row["kind"],"state":row["state"],"health":row["health"],"endpoints":row["endpoints"]})
+            json!({"allowed":if r.method=="command"{json!([])}else{row["allowed"].clone()},"name":row["name"],"kind":row["kind"],"state":row["state"],"health":row["health"],"endpoints":row["endpoints"]})
         }).collect::<Vec<_>>();
         return Ok(json!({"instance":instance,"services":services}));
     }
@@ -274,6 +390,18 @@ struct Session<'a> {
 fn visible(env: &Value, key: &str) -> bool {
     !strings(&env["private"]).any(|k| k == key)
         && (env.get("public").is_none() || strings(&env["public"]).any(|k| k == key))
+}
+
+fn remote_allowed(env: &ContextEnv<'_>, r: &Resource, action: &str) -> bool {
+    let control = &r.raw["control"];
+    let method = operation(action);
+    r.control["permissions"][method] != false
+        && (action == "logs"
+            || (env.doc["scopes"]["registry"][&r.scope]["read_only"] == false
+                && control["immutable"] != true
+                && control["read_only"] != true
+                && r.control["immutable"] != true
+                && r.control["read_only"] != true))
 }
 
 fn operation(action: &str) -> &str {
@@ -438,7 +566,15 @@ impl<'a> Session<'a> {
         };
         let permissions = ["up", "stop", "restart", "logs"]
             .into_iter()
-            .filter(|a| !preview && r.permits(operation(a)))
+            .filter(|a| {
+                !preview
+                    && (r.permits(operation(a))
+                        || (r.remote
+                            && remote_allowed(&self.env, r, a)
+                            && self.env.peers.resources.get(&r.name).is_some_and(|row| {
+                                strings(&row["allowed"]).any(|op| op == operation(a))
+                            })))
+            })
             .collect::<Vec<_>>();
         let tasks = fields(&r.control["actions"])
             .filter(|(_, t)| task_allowed(r, t))
@@ -505,7 +641,7 @@ impl<'a> Session<'a> {
             "dependencies":deps, "scope":r.scope, "control":if r.remote{"api"}else{&r.method},
             "ssh":ssh && !publishing,
             "connection":if r.remote{Value::Null}else{r.control["connection"].clone()},
-            "readonly":r.readonly||preview, "allowed":permissions, "actions":tasks
+            "readonly":preview || (r.readonly && !permissions.iter().any(|a|*a!="logs")), "allowed":permissions, "actions":tasks
         })
     }
     fn prepare(&self, r: &'a Resource, dependency: bool) -> Result<Runtime<'a>> {
