@@ -1,6 +1,6 @@
 # Develop Workstation
 
-[First build](#first-build) | [Choose a check](#choose-a-check) | [Test the API](#test-the-included-service) | [Browser tests](#test-dashboard-recovery) | [Release](#prepare-a-tag)
+[First build](#first-build) | [Choose a check](#choose-a-check) | [Test the API](#test-the-included-service) | [Browser tests](#test-dashboard-recovery) | [Release](#publish-a-release)
 
 Run commands from the repository root. Use `./ws` to exercise the checkout.
 A bare `ws` runs whichever version your shell finds on `PATH`.
@@ -15,7 +15,6 @@ The supported older lines start at 20.19 and 22.13.
 git clone https://github.com/hoknie/workstations.git
 cd workstations
 npm --prefix web ci
-npm --prefix web exec -- playwright install --only-shell chromium
 just dev
 ./ws --example check
 ```
@@ -37,18 +36,21 @@ then run `./ws --example ui stop`. To install a binary on your PATH, see
 
 Run `just` to list the available recipes. Use the smallest relevant check
 while editing, then run **`just check`** before submitting changes.
+This checks sources and libraries without running the `ws` executable.
+Run **`just integration-check`** separately to exercise the built program.
 
 | What changed | Command | What it checks |
 | --- | --- | --- |
-| Rust behavior | `cargo test --workspace --locked` | Unit tests, CLI fixtures and HTTP and WebSocket behavior |
+| Rust libraries | `cargo test --workspace --locked --lib` | Unit tests, request handling and bundled configurations |
+| CLI and dashboard | `just integration-check` | CLI fixtures, WebSockets, browser tests and the offline installer |
 | Dashboard source | `just web-check` | Imports, hardcoded UI text, static translation keys and formatting |
 | UI logic and catalogs | `node --test web/tests/*.test.mjs` | Rendering, state, translations, placeholders and server error codes |
 | Browser behavior | `just browser-check` | Embedded dashboard, reconnects and profile changes in Chromium |
 | Documentation or file locations | `just docs-check` | Local links, heading fragments and YAML schema paths |
-| YAML contract | `./ws -c config/config.yaml check` and `./ws --example check` | Both configurations against the schema in the selected binary |
+| YAML contract | `cargo test -p config --lib` | Both bundled configurations, schema and profile resolution |
 
-The full check also runs rustfmt, Clippy with warnings denied, tooling tests
-and the [offline installer test](../tests/install.sh). It uses temporary
+`just check` also runs rustfmt, Clippy with warnings denied, tooling tests
+and [release tests](../tests/release.test.mjs). Integration tests use temporary
 workspaces and fake executables for external tools. Live Docker, SSH and
 project integrations require separate environments.
 
@@ -64,9 +66,8 @@ embeds them in the executable alongside the HTML and preview YAML.
 | `just dev` | `debug/ws` | Allows inline styles for Annotate |
 | `just release` or `just build` | `release/ws` | Strict Content Security Policy |
 
-The [launcher](../ws) follows `ws-selected` in the Cargo target directory.
+Both recipes create a local `./ws` link if missing and update `ws-selected` in the Cargo target directory.
 To see the current selection, run `ls -l "${CARGO_TARGET_DIR:-target}/ws-selected"`.
-If no build is selected, the launcher uses the newer available binary.
 A plain Cargo build leaves an existing selection in place.
 
 ### See a dashboard change
@@ -100,8 +101,7 @@ semantic validation and tests together. Run `just dev` before checking
 the new schema with `./ws`. Editing a user's YAML requires restarting the
 dashboard but does not require recompiling the manager.
 
-See [Architecture](../ARCHITECTURE.md) for the package boundaries and
-[AGENTS.md](../AGENTS.md) for repository conventions.
+See [Architecture](../ARCHITECTURE.md) for package boundaries and repository conventions.
 
 ## Test the included service
 
@@ -130,6 +130,13 @@ port 8091 for curl. The flag applies only to that invocation.
 
 ## Test dashboard recovery
 
+Before running browser or integration tests, install the matching Chromium
+build once and repeat this step after Playwright upgrades.
+
+```sh
+npm --prefix web exec -- playwright install --only-shell chromium
+```
+
 Run `just browser-check` to build the debug binary and exercise it in
 headless Chromium. The [test harness](../web/tests/browser/stack.mjs)
 uses a temporary home directory, disposable local processes and a free
@@ -138,7 +145,9 @@ so a tab can reload during an outage.
 
 | Suite | What it exercises |
 | --- | --- |
+| [Manual bindings](../web/tests/browser/bindings.spec.mjs) | Apply, replace and reset overrides across two tabs, reloads and WebSocket outages. Check draft edits, field inheritance, profile and resource isolation, live previews and continued execution of the original process. |
 | [Filters](../web/tests/browser/filters.spec.mjs) | Two tabs independently keep, edit or reset filters. The tests reload either, both or neither tab and verify the visible rows after reconnecting, including empty results. |
+| [Logs](../web/tests/browser/logs.spec.mjs) | Two local processes emit numbered batches on stdout and stderr. Check pagination, filtering, scroll position, delayed replies and independent live streams across disconnects and reloads. |
 | [Profiles](../web/tests/browser/profiles.spec.mjs) | A hook pauses startup between dependent processes. Tests reload, disconnect or close tabs during a switch, then verify progress, log order and actual process state after completion or cancellation. |
 
 To reproduce a single failure, copy a distinctive part of its test name
@@ -150,9 +159,6 @@ just dev
 WS_TEST_BIN="$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)/ws" \
   npm --prefix web run test:browser -- --grep "cancel during shutdown"
 ```
-
-If Playwright reports a missing executable, repeat the Chromium installation
-from [First build](#first-build). Do this after upgrading Playwright too.
 
 ## Check documentation after moving files
 
@@ -166,25 +172,49 @@ containing the link. If a heading changed, update its fragment. Both sample
 YAML files must point to `../assets/workspace.schema.json` through their
 `yaml-language-server` directive. Rerun `just docs-check` after the fix.
 
-## Prepare a tag
+## Publish a release
 
-1. Match the workspace version in `Cargo.toml` and `Cargo.lock` to the release.
-   Run `just check` and review the files in the release commit.
-2. Include the [build script](../assets/build.rs), [schema](../assets/workspace.schema.json),
-   [installer](../scripts/install.sh), launcher, both lockfiles, example YAML
-   and dashboard sources. Exclude credentials, local overrides and runtime data.
-3. Create a local stable tag on that commit. Replace `v1.2.3` below with
-   the tag you created. The installer builds the tagged source, so uncommitted
-   edits are excluded.
+1. Set the workspace version in `Cargo.toml` and refresh `Cargo.lock` with Cargo.
+   For example, version `0.1.0` matches tag `v0.1.0`.
+2. Run `just check` and `just integration-check`. Review the release commit
+   and push it with the [workflow](../.github/workflows/release.yml) to GitHub.
+3. Open **Releases > Draft a new release**. Choose **Create new tag**,
+   enter `v0.1.0` (or the matching version) and select the release commit.
+   Set the release title and add any manual notes. Choose **Publish release**.
+
+GitHub creates the tag during publication. The workflow uses that commit,
+checks the version and runs both check suites. It attaches two macOS archives,
+two Debian packages, two RPMs and `SHA256SUMS` after all builds succeed.
+See [package installation](getting-started/install.md#install-a-release-package)
+for architectures and filenames. Allow the workflow to finish before sharing
+the download links. The release must allow asset uploads after publication.
+
+### Generate release notes
+
+Run `just changelog` with a complete Git history to rebuild
+[CHANGELOG.md](../CHANGELOG.md). The [script](../scripts/changelog.sh) groups
+commit subjects by type and separates unreleased work from each stable tag.
+Use English commit subjects such as `feat(cli): Add JSON output` and
+`fix(ui): Restore filters`. Merges and repeated subjects are skipped.
+
+For an existing local tag, `just changelog v0.1.0` prints only that release's
+changes. The workflow uses this command with the published tag. It updates
+only the generated Changelog block in the description. Rerunning the workflow
+replaces that block and same-named assets, preserving the title and manual
+text outside the markers. Neither command creates tags or commits.
+
+### Verify the source installer locally
+
+For a tag already fetched into your checkout, test installation into a
+temporary directory. Replace `v0.1.0` with the tag to test.
 
 ```sh
 test_bin=$(mktemp -d)
-WS_REPO="$PWD" WS_INSTALL_DIR="$test_bin" sh scripts/install.sh v1.2.3
+WS_REPO="$PWD" WS_INSTALL_DIR="$test_bin" sh scripts/install.sh v0.1.0
 "$test_bin/ws" --version
 "$test_bin/ws" --example check
 ```
 
-Check the reported version and example validation before publishing the tag.
 The [one-line installer](getting-started/install.md#install-the-latest-stable-tag)
-downloads the script from `main`, so that branch must contain the installer.
-A GitHub Release and prebuilt binaries are optional.
+downloads the script from `main` and builds the tagged source independently
+of the prebuilt packages.

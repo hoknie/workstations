@@ -2,7 +2,7 @@
 
 Workstation resolves a versioned YAML description into a set of resources for one developer. The Rust binary serves both terminal users and a local React dashboard. Every project uses the same YAML loader, resource graph, runtime and snapshot contract.
 
-[Getting started](README.md) | [Configuration example](config/config.example.yaml) | [Workspace schema](assets/workspace.schema.json) | [Contributor rules](AGENTS.md)
+[Getting started](README.md) | [Configuration example](config/config.example.yaml) | [Workspace schema](assets/workspace.schema.json)
 
 ## 0. Reading guide
 
@@ -216,7 +216,7 @@ Version 1 is the accepted wire format. Change the example and schema together. F
 
 ## 9. Quality and delivery
 
-Run `just check` with Node.js and npm available for compilation. It covers Rust formatting, Clippy with warnings denied, Rust tests, the web bundle, ESLint, Prettier, UI tests, [local documentation links and YAML schema paths](docs/development.md#check-documentation-after-moving-files) and validation of both sample configurations. CLI fixtures isolate files, mock Docker and use a short-lived process. Axum tests exercise authentication and the preview boundary. Live SSH, Docker and project integrations require their own environments.
+Run `just check` with Node.js and npm available for compilation. It covers Rust formatting, Clippy with warnings denied, Rust library tests, the web bundle, ESLint, Prettier, UI tests, [local documentation links and YAML schema paths](docs/development.md#check-documentation-after-moving-files) and validation of both sample configurations. It does not invoke the ws binary. Run `just integration-check` separately for CLI, browser and installer tests. CLI fixtures isolate files, mock Docker and use a short-lived process. Axum tests exercise authentication and the preview boundary. Live SSH, Docker and project integrations require their own environments.
 
 ## 10. Compatibility and limits
 
@@ -241,6 +241,8 @@ Check the selected scope and control, workspace path, environment files and perm
 Keep [the schema](assets/workspace.schema.json), [example](config/config.example.yaml), [CLI scenarios](tests/workstation.rs) and dashboard request shape in sync. Record changes to process ownership, authentication or remote execution here with their upgrade consequences.
 
 ### Environment selection and resource details
+
+Saving a binding wakes status watchers and broadcasts a `bindings_changed` event to connected dashboards. An open preview of an inactive profile requests its placement again because the active profile's status can remain unchanged. The notification contains no resource data.
 
 The profile picker in the list, map, resource details and environment drawer changes the entire workspace. Inside the drawer the separate manual binding form uses a select for each of the environment and control overrides. Apply saves the scope and control for one resource in the selected profile. Current marks the effective scope until the draft is saved. The map environment filter narrows the graph to matching nodes and their internal edges. Filters never change bindings. Tag options keep the complete visible tag set and count matches under the current group, environment, search and status filters. A selected tag can always be removed.
 

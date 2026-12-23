@@ -1,8 +1,43 @@
 # Install and update Workstation
 
+## Install a release package
+
+Download the matching file and `SHA256SUMS` from the
+[GitHub release](https://github.com/hoknie/workstations/releases).
+Replace `0.1.0` in the examples with the published version. The CLI and
+dashboard are bundled together. No build tools are needed for these files.
+
+| System | Intel or AMD 64-bit | ARM64 |
+| --- | --- | --- |
+| macOS | `workstation-0.1.0-macos-amd64.tar.gz` | `workstation-0.1.0-macos-arm64.tar.gz` |
+| Debian or Ubuntu | `workstation_0.1.0_amd64.deb` | `workstation_0.1.0_arm64.deb` |
+| Fedora or RHEL | `workstation-0.1.0-1.x86_64.rpm` | `workstation-0.1.0-1.aarch64.rpm` |
+
+Check `uname -m` for the architecture. Compare the file's SHA-256 with
+its entry in `SHA256SUMS` before installing. For example, on Apple Silicon run the following commands.
+
+```sh
+shasum -a 256 workstation-0.1.0-macos-arm64.tar.gz
+mkdir -p "$HOME/.local/bin"
+tar -xzf workstation-0.1.0-macos-arm64.tar.gz -C "$HOME/.local/bin" ws
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+The macOS archives are not signed with an Apple Developer ID or notarized.
+On Linux, use `sha256sum FILE` and install one package with the system package
+manager. The following commands show the x86-64 variants.
+
+| Distribution | Install | Remove |
+| --- | --- | --- |
+| Debian or Ubuntu | `sudo apt install ./workstation_0.1.0_amd64.deb` | `sudo apt remove workstation` |
+| Fedora or RHEL | `sudo dnf install ./workstation-0.1.0-1.x86_64.rpm` | `sudo dnf remove workstation` |
+
+Linux packages install `/usr/bin/ws`. Check `command -v ws` and `ws --version`
+if an older user installation takes precedence.
+
 ## Requirements
 
-Use macOS or Linux with Git, a native linker, stable Rust with Cargo, Node.js
+For a source build, use macOS or Linux with Git, a native linker, stable Rust with Cargo, Node.js
 and npm. Node.js 24+ is recommended. The installer also accepts 20.19+ on
 the 20 line and 22.13+ on the 22 line. Downloading source and dependencies
 requires network access unless you use a local mirror and cached packages.
@@ -82,7 +117,7 @@ and running services alone.
 
 To uninstall, stop any managed services you want to shut down with `ws down`
 before stopping the panel. Verify the path with `command -v ws`, then remove
-only the installed executable, normally `~/.local/bin/ws`. The workspace,
+the installed executable for a source build or use the package manager for a Linux package. The workspace,
 its environment files, local state and dashboard tokens remain on disk.
 
 Next, [run a service](first-service.md).
