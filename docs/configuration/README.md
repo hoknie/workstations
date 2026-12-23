@@ -1,37 +1,28 @@
 # Configure a workspace
 
-Start with the [working HTTP service](../getting-started/first-service.md).
-The [annotated example](../../config/config.example.yaml) shows all control
-types, permissions, hooks and remote scopes. The [JSON Schema](../../assets/workspace.schema.json)
-lists valid fields. Run `ws check` after each configuration change.
-
-For editor completion, the YAML files in `config/` use the following first line.
-
-```yaml
-# yaml-language-server: $schema=../assets/workspace.schema.json
-```
-
-The path is relative to the YAML file. Adjust it if you copy the configuration
-elsewhere. The CLI validates against the schema embedded in the binary.
+Run `ws check` to see the active file and validate it offline.
+Start with [one service](../getting-started/first-service.md). See the
+[annotated example](../../config/config.example.yaml) and
+[schema](../../assets/workspace.schema.json) for fields.
 
 ## Find the active file
 
-An explicit `-c PATH` takes priority. Otherwise Workstation checks the current
-directory in this order.
+Workstation uses `-c PATH`, then `./workspace.yaml`, then
+`~/.config/workstation/workspace.yaml`. An explicit path must exist.
+An invalid file stops discovery. `--example` and `config.example.yaml` select read-only preview.
 
-1. `workspace.yaml`
-2. `config/config.yaml`
-3. `config/workspace.yaml`
+`ws init` creates a local file even if a home default exists. `ws init --global`
+targets the home file. Both preserve existing YAML and can fill missing values
+from `env.template`. For a custom file use `ws -c PATH init`.
 
-If nothing matches, the read-only example opens. The name
-`config.example.yaml` also selects preview mode. Use `workspace.yaml` for
-your editable configuration. Paths start at the YAML directory. A control's
-`workspace` sets its working directory for relative files and commands.
+If `ws check` warns about an outdated editor schema, run `ws init --schema`
+with the same `-c PATH` or `--global` when appropriate. It adds or updates the
+link for the installed release, preserving other YAML and skipping dotenv setup.
+The release tag is independent of `version: 1`.
 
-Keep team defaults in YAML. A sibling such as `workspace.local.yaml` overrides
-them for one machine. Maps merge recursively and lists are replaced as a
-whole. Each file can use YAML anchors and `<<`. Exclude local overrides,
-dotenv files and the generated `var/ws/` directory from version control.
+Relative paths start at the YAML directory. A control's `workspace` sets its
+working directory. Machine overrides in `workspace.local.yaml` merge maps
+and replace lists. Keep overrides, dotenv files and `var/ws/` out of Git.
 
 ## Add a Compose dependency
 
@@ -104,7 +95,8 @@ env:
   endpoint_vars: [HTTP_PORT]
 ```
 
-`ws init` fills missing or empty generated keys and keeps existing secrets.
+For this local workspace, `ws init` fills missing or empty generated keys
+and keeps existing secrets. Use `ws init --global` for the home workspace.
 Use `env.inherit` on a control to pass named dotenv values to the child
 process. Use `env.vars` for explicit settings. In descending priority,
 overrides come from `--set KEY=VALUE`, root variables, profile variables,
