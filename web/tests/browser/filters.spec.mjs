@@ -1,0 +1,158 @@
+import { expect } from "playwright/test";
+
+import { openTab, test } from "./stack.mjs";
+
+const all = {
+  scope: "All resources",
+  status: "All",
+  query: "",
+  rows: ["exporter", "reader", "writer", "i:archive", "i:inbox"],
+};
+const initial = [
+  {
+    tag: "jobs",
+    scope: "East",
+    status: "Running",
+    query: "writ",
+    rows: ["writer"],
+  },
+  {
+    tag: "queues",
+    scope: "West",
+    status: "All",
+    query: "inb",
+    rows: ["i:inbox"],
+  },
+];
+const changed = [
+  {
+    tag: "storage",
+    scope: "West",
+    status: "All",
+    query: "arch",
+    rows: ["i:archive"],
+  },
+  {
+    tag: "jobs",
+    scope: "East",
+    status: "Stopped",
+    query: "exp",
+    rows: ["exporter"],
+  },
+];
+const empty = [
+  { ...changed[0], status: "Problems", rows: [] },
+  { ...changed[1], status: "Running", rows: [] },
+];
+
+function button(page, selector, label) {
+  return page
+    .locator(selector)
+    .filter({ hasText: new RegExp("^" + label + "\\s*\\d*$") });
+}
+const category = "nav .sub button";
+const environment = ".navbody > button";
+const status = ".filters button";
+
+async function select(page, filters) {
+  await button(page, category, filters.tag).click();
+  await button(page, environment, filters.scope).click();
+  await button(page, status, filters.status).click();
+  await page.getByRole("searchbox").fill(filters.query);
+}
+
+async function verify(page, filters) {
+  await expect(page.getByRole("searchbox")).toHaveValue(filters.query);
+  if (filters.tag)
+    await expect(button(page, category, filters.tag)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  else
+    await expect(page.locator(category + "[aria-pressed=true]")).toHaveCount(0);
+  await expect(button(page, environment, filters.scope)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(button(page, status, filters.status)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".resourceMeta small")).toHaveText(filters.rows);
+  await expect(page.locator("main .empty")).toHaveCount(
+    filters.rows.length ? 0 : 1,
+  );
+}
+
+async function savedFilters(page) {
+  return page.evaluate(() =>
+    Object.entries(globalThis.sessionStorage)
+      .filter(([key]) => key.startsWith("ws.filters."))
+      .map(([, value]) => JSON.parse(value)),
+  );
+}
+
+async function apply(page, action, i) {
+  if (action === "keep") return initial[i];
+  if (action !== "reset") await select(page, changed[i]);
+  if (action === "edit") return changed[i];
+  await page
+    .getByRole("button", { name: "Reset filters", exact: true })
+    .click();
+  if (action === "reset") return all;
+  await select(page, empty[i]);
+  return empty[i];
+}
+
+const actions = ["keep", "edit", "reset"];
+const pairs = actions.flatMap((a) => actions.map((b) => [a, b]));
+pairs.push(["edit-reset-edit", "edit-reset-edit"]);
+
+for (const pair of pairs) {
+  for (const [mask, label] of [
+    "neither",
+    "first",
+    "second",
+    "both",
+  ].entries()) {
+    test(`${pair.join(" / ")} - reload ${label}`, async ({
+      context,
+      dashboard,
+    }) => {
+      const tabs = await Promise.all(
+        pair.map(() => openTab(context, dashboard)),
+      );
+      const each = (fn) => Promise.all(tabs.map(fn));
+      await each(async ({ page }, i) => {
+        await select(page, initial[i]);
+        await verify(page, initial[i]);
+      });
+      await each((tab) => tab.interrupt());
+      const expected = await each(({ page }, i) => apply(page, pair[i], i));
+      const saved = await each(async ({ page }, i) => {
+        await verify(page, expected[i]);
+        const values = await savedFilters(page);
+        if (expected[i] === all) expect(values).toEqual([]);
+        else
+          expect(values).toMatchObject([
+            {
+              query: expected[i].query,
+              filter: expected[i].status,
+              tag: expected[i].tag,
+            },
+          ]);
+        return values;
+      });
+      await each((tab, i) => (mask & (1 << i) ? tab.reload() : undefined));
+      // Both connections stay blocked until every requested reload completes.
+      await each(async ({ page }, i) => {
+        expect(await savedFilters(page)).toEqual(saved[i]);
+      });
+      await each((tab, i) => tab.restore(Boolean(mask & (1 << i))));
+      await each(async ({ page }, i) => {
+        await verify(page, expected[i]);
+        expect(await savedFilters(page)).toEqual(saved[i]);
+      });
+    });
+  }
+}

@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Pin } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
+import { BindingPin } from "#features/resources/BindingPin";
 import { Bindings } from "#features/resources/Bindings";
+import { ProfileSelector } from "#features/resources/ProfileSelector";
 
 import { Drawer } from "#ui/Drawer";
 
@@ -28,34 +30,24 @@ export function EnvironmentSelector({ row, workspace, compact }) {
       >
         <span>
           {compact ? current : <span title={current}>{current}</span>}
-          {row.binding && <Pin />}
+          <BindingPin row={row} field="scope" scopeName={scopeName} />
           <ChevronDown />
         </span>
         {compact && (
           <small>
             {t(methods[row.control]) || row.control}
-            {row.connection && " - SSH"}
+            {(row.ssh || row.connection) && " - SSH"}
+            <BindingPin row={row} field="control" />
           </small>
         )}
       </button>
       {open &&
         createPortal(
           <Drawer title={row.title || row.name} close={() => setOpen(false)}>
-            <h3>{t("Environment")}</h3>
-            <div className="environmentChoices">
-              {data.scopes.map((s) => (
-                <div key={s.id} aria-current={row.scope === s.id}>
-                  <strong>{s.name || s.id}</strong>
-                  <small>
-                    {s.type === "local" ? t("Local") : "API"}
-                    {s.read_only || s.type !== "local"
-                      ? " - " + t("Read only")
-                      : ""}
-                  </small>
-                  {row.scope === s.id && <b>{t("Current")}</b>}
-                </div>
-              ))}
-            </div>
+            <label className="bindingProfile">
+              {t("Workspace profile")}
+              <ProfileSelector workspace={workspace} />
+            </label>
             <Bindings
               key={data.profile}
               row={row}

@@ -22,21 +22,29 @@
   color: var(--accent);
   box-shadow: var(--shadow-tab);
 }
+.pageMenu .sectionPicker {
+  display: none;
+}
 @media (max-width: 1200px) {
   .pageMenu {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     order: 2;
     width: 100%;
   }
   .pageMenu button {
+    flex: 1;
     overflow-wrap: anywhere;
     padding: var(--space-6) var(--space-8);
   }
 }
-
-@media (max-width: 570px) {
+@media (max-width: 780px) {
   .pageMenu {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+    background: transparent;
+  }
+  .pageMenu button {
+    display: none;
+  }
+  .pageMenu .sectionPicker {
+    display: block;
   }
 }

@@ -68,11 +68,11 @@ export function App({ token }) {
   if (!data)
     return (
       <main className="loading">
-        <LanguageSelector />
-        <ThemeSelector />
         {bar()}
-        <Waypoints />
-        {serverMessage(error) || t("Connecting to Workstation...")}
+        <div role="status">
+          <Waypoints />
+          {serverMessage(error) || t("Connecting to Workstation...")}
+        </div>
         {error && <button onClick={() => refresh(true)}>{t("Retry")}</button>}
       </main>
     );
@@ -85,7 +85,7 @@ export function App({ token }) {
           </b>
           Workstation
         </div>
-        <PageMenu view={route.view} visit={visit} />
+        <PageMenu view={route.view} resource={route.resource} visit={visit} />
         <div className="project">
           <span>/</span>
           {data.workspace || data.target}

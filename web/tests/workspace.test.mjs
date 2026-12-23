@@ -136,3 +136,9 @@ test("dotenv copy quotes special characters and keeps each assignment on one lin
     String.raw`TEXT="  # \"quoted\" \\ \$HOME\nNEXT=value  "`,
   );
 });
+test("search includes SSH and individual Compose service names", () => {
+  const remote = { ...row, ssh: true, compose_services: ["jobs", "scheduler"] };
+  assert.equal(matchesResource(remote, { query: "ssh" }), true);
+  assert.equal(matchesResource(remote, { query: "SCHEDULER" }), true);
+  assert.equal(matchesResource(row, { query: "ssh" }), false);
+});

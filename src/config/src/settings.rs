@@ -4,7 +4,7 @@ use std::{fs, path::Path, sync::LazyLock};
 use workspaces::merge;
 
 static VALIDATOR: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
-    let schema = serde_json::from_str(include_str!("../../../workspace.schema.json"))
+    let schema = serde_json::from_str(include_str!("../../../assets/workspace.schema.json"))
         .expect("workspace schema");
     jsonschema::draft7::new(&schema).expect("valid workspace schema")
 });
@@ -54,4 +54,31 @@ fn validate(path: &Path, data: Value) -> Result<Value> {
     }
     crate::Server::parse(&data)?;
     Ok(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_workspaces_resolve_all_profiles() -> Result<()> {
+        // Read only the checked-in YAML. A developer's local override must not affect CI.
+        let path = Path::new("config/config.yaml");
+        let sample = validate(
+            path,
+            parse(path, include_bytes!("../../../config/config.yaml"))?,
+        )?;
+        for doc in [sample, example()?] {
+            workspaces::validate(&doc)?;
+            workspaces::Workspace::resolve(
+                &doc,
+                workspaces::text(&doc["default_profile"]),
+                "development",
+            )?;
+            for (id, _) in workspaces::fields(&doc["profiles"]) {
+                workspaces::Workspace::resolve(&doc, id, "development")?;
+            }
+        }
+        Ok(())
+    }
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Layers, LayoutGrid, Network, ShieldCheck } from "lucide-react";
 
+import { Select } from "#ui/Select";
+
 import { t } from "#i18n";
 
 import "./PageMenu.css";
@@ -43,9 +45,28 @@ export function usePage(close) {
   return [route, visit];
 }
 
-export function PageMenu({ view, visit }) {
+export function PageMenu({ view, resource, visit }) {
+  const [, , CurrentIcon] = pages.find(([id]) => id === view);
   return (
     <div className="pageMenu" role="group" aria-label={t("Sections")}>
+      <Select
+        fieldClassName="sectionPicker"
+        icon={CurrentIcon}
+        aria-label={t("Sections")}
+        value={resource ? "" : view}
+        onChange={(event) => visit(event.target.value)}
+      >
+        {resource && (
+          <option value="" disabled>
+            {t("Sections")}
+          </option>
+        )}
+        {pages.map(([id, label]) => (
+          <option key={id} value={id}>
+            {t(label)}
+          </option>
+        ))}
+      </Select>
       {pages.map(([id, label, Icon]) => (
         <button
           key={id}

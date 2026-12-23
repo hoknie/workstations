@@ -57,6 +57,8 @@ export function matchesResource(row, { kind, tag, tags = [], scope, query }) {
     row.scope,
     row.control,
     row.connection,
+    row.ssh && "SSH",
+    ...(row.compose_services || []),
     ...row.tags,
     ...row.ports,
     ...Object.values(row.endpoints || {}),

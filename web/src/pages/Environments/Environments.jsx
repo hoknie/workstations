@@ -19,7 +19,7 @@ import { groups, methods } from "#model/workspace";
 import "./Environments.css";
 
 export function Environments({ workspace }) {
-  const { data, socket, online, scopeName } = workspace;
+  const { data, socket, online, scopeName, bindingRevision } = workspace;
   const [choice, setChoice] = useState(null);
   const [preview, setPreview] = useState(null);
   const profile = choice ?? data.profile;
@@ -48,7 +48,7 @@ export function Environments({ workspace }) {
     return () => {
       current = false;
     };
-  }, [profile, active, online, socket]);
+  }, [profile, active, online, socket, bindingRevision]);
 
   const result = preview?.profile === profile ? preview : null;
   const resources = active ? data.services : result?.resources;
@@ -110,6 +110,8 @@ export function Environments({ workspace }) {
           {resources &&
             data.scopes.map((scope) => {
               const local = scope.type === "local";
+              const title = scope.name || scope.id;
+              const type = local ? t("Local") : scope.type;
               const Icon = local ? Monitor : Cloud;
               const rows = resources.filter((row) => row.scope === scope.id);
               return (
@@ -119,10 +121,14 @@ export function Environments({ workspace }) {
                       <Icon />
                     </span>
                     <div>
-                      <h2>{scope.name || scope.id}</h2>
-                      <code>{scope.id}</code>
+                      <h2>{title}</h2>
+                      {title.toLowerCase() !== scope.id.toLowerCase() && (
+                        <code>{scope.id}</code>
+                      )}
                     </div>
-                    <small>{local ? t("Local") : scope.type}</small>
+                    {![title, scope.id].some(
+                      (text) => text.toLowerCase() === type.toLowerCase(),
+                    ) && <small>{type}</small>}
                     {(!local || scope.read_only || data.preview) && (
                       <small>
                         <LockKeyhole />

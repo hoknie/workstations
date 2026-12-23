@@ -7,29 +7,20 @@
 .environmentButton > span {
   min-width: 0;
 }
-.environmentButton > span > span {
+.environmentButton > span > span[title]:first-child {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.environmentButton > span,
-.environmentChoices > div {
+.environmentButton > span {
   display: flex;
   align-items: center;
   gap: var(--space-8);
   overflow-wrap: anywhere;
 }
-.environmentChoices > div {
-  padding: var(--space-12);
-  border-bottom: var(--border);
-  flex-wrap: wrap;
-}
-.environmentChoices [aria-current="true"] {
-  background: var(--pale);
-  color: var(--accent);
-  border-radius: var(--radius-badge);
-}
-.environmentChoices b {
-  margin-left: auto;
-  font-size: var(--text-small);
+.bindingProfile {
+  display: grid;
+  gap: var(--space-8);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
 }

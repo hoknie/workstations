@@ -24,6 +24,7 @@
   },
   "scripts": {
     "build": "esbuild src/main.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/app.js",
+    "test:browser": "playwright test tests/browser --max-failures=1 --workers=1 --reporter=list",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",
     "format": "prettier --write .",
@@ -45,6 +46,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-simple-import-sort": "14.0.0",
     "globals": "17.15.1",
+    "playwright": "1.65.1",
     "prettier": "3.10.3"
   }
 }

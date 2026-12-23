@@ -13,6 +13,7 @@ export const JOB = Symbol("job");
 export const OUTPUT = Symbol("output");
 
 export function useWorkspace(token, { restore, setChecked }) {
+  const [bindingRevision, setBindingRevision] = useState(0);
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
     [pending, setPending] = useState("");
@@ -160,6 +161,9 @@ export function useWorkspace(token, { restore, setChecked }) {
               : old,
           );
           break;
+        case "bindings_changed":
+          setBindingRevision((revision) => revision + 1);
+          break;
         case "status":
           if (event.error) setError(event.error);
           else if (profile.current === event.data?.profile)
@@ -224,7 +228,10 @@ export function useWorkspace(token, { restore, setChecked }) {
           : { loading: false, pageError: "Logs changed. Try again." };
       });
     } catch (e) {
-      update(() => ({ loading: false, pageError: e.cause ?? e.message }));
+      update(() => ({
+        loading: false,
+        pageError: e.reconnecting ? null : (e.cause ?? e.message),
+      }));
     }
   }
   const logName =
@@ -240,7 +247,10 @@ export function useWorkspace(token, { restore, setChecked }) {
         logID,
       )
       .then((data) => showLogs(logID, data))
-      .catch((e) => showLogs(logID, null, e.cause ?? e.message));
+      .catch((e) => {
+        // A new watch will resume this panel. Keep any loaded history.
+        if (!e.reconnecting) showLogs(logID, null, e.cause ?? e.message);
+      });
     return () => {
       watcher.current = null;
       client.request({ action: "unwatch", names: [] }).catch(() => {});
@@ -356,6 +366,7 @@ export function useWorkspace(token, { restore, setChecked }) {
   const scopeName = (id) => data.scopes?.find((s) => s.id === id)?.name || id;
   return {
     scopeName,
+    bindingRevision,
     data,
     error,
     pending: typeof pending === "string" ? t(pending) : formatTitle(pending),

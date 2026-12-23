@@ -370,6 +370,9 @@ impl<'a> Session<'a> {
         let mut detail = String::new();
         let mut diagnostic = None;
         let preview = self.station.preview;
+        let mut ssh = !r.remote
+            && (r.control["connection"].is_string()
+                || text(&r.control["workspace"]).starts_with("ssh://"));
         let (state, health) = if preview {
             ("preview", "")
         } else {
@@ -377,6 +380,7 @@ impl<'a> Session<'a> {
                 self.env.peers.status(r)
             } else {
                 self.runtime(r).and_then(|rt| {
+                    ssh = rt.env.ssh.is_some();
                     if !publishing {
                         variables = self.launch_variables(r, &rt);
                     }
@@ -449,12 +453,14 @@ impl<'a> Session<'a> {
             .collect::<BTreeMap<_, _>>();
         json!({
             "variables":variables, "compose_services":if !r.remote && r.method=="compose"{strings(&r.control["services"]).collect::<Vec<_>>()}else{vec![]},
+            "profile_scope":r.profile_scope, "profile_control":r.profile_method,
             "binding":r.binding, "controls":controls,"endpoints":endpoints,"icon":r.raw["icon"],
             "name":r.name, "title":r.raw["name"], "description":r.raw["description"],
             "tags":strings(&r.raw["tags"]).collect::<Vec<_>>(),
             "kind":if r.kind=="services"{"app"}else{"docker"},
             "state":state, "health":health, "detail":detail, "diagnostic":diagnostic, "ports":ports, "links":links,
             "dependencies":deps, "scope":r.scope, "control":if r.remote{"api"}else{&r.method},
+            "ssh":ssh && !publishing,
             "connection":if r.remote{Value::Null}else{r.control["connection"].clone()},
             "readonly":r.readonly||preview, "allowed":permissions, "actions":tasks
         })

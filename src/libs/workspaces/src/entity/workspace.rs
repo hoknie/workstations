@@ -210,22 +210,24 @@ impl Workspace {
                     .profiles
                     .get(profile)
                     .and_then(|map| map.get(&name));
+                let profile_scope = o["scope"].as_str().unwrap_or(default);
                 let scope = binding
                     .as_ref()
                     .and_then(|b| b.scope.as_deref())
-                    .or(o["scope"].as_str())
-                    .unwrap_or(default);
+                    .unwrap_or(profile_scope);
                 check_scope(doc, scope)?;
                 let location = &doc["scopes"]["registry"][scope];
                 let remote = location["type"] != "local";
                 let c = &r["control"];
                 let available: Vec<_> = METHODS.into_iter().filter(|m| !c[*m].is_null()).collect();
+                let profile_method = o["control"]
+                    .as_str()
+                    .or(c["default"].as_str())
+                    .or_else(|| (available.len() == 1).then(|| available[0]));
                 let method = binding
                     .as_ref()
                     .and_then(|b| b.control.as_deref())
-                    .or(o["control"].as_str())
-                    .or(c["default"].as_str())
-                    .or_else(|| (available.len() == 1).then(|| available[0]))
+                    .or(profile_method)
                     .with_context(|| Diagnostic::control_required().at(key))?;
                 ensure!(
                     available.contains(&method),
@@ -269,6 +271,8 @@ impl Workspace {
                         binding: binding.cloned(),
                         kind: kind.into(),
                         raw: r.clone(),
+                        profile_scope: profile_scope.into(),
+                        profile_method: profile_method.map(String::from),
                         scope: scope.into(),
                         method: method.into(),
                         control,

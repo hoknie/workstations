@@ -4,10 +4,6 @@
   justify-content: space-between;
   gap: var(--space-8);
 }
-.drawerTitle .languageField {
-  margin-left: auto;
-  flex: none;
-}
 dialog {
   margin: 0 0 0 auto;
   height: 100dvh;
@@ -46,18 +42,6 @@ dialog.wide {
   width: min(100%, 860px);
 }
 @media (max-width: 520px) {
-  .drawerTitle {
-    flex-wrap: wrap;
-  }
-  .drawerTitle h2 {
-    flex-basis: 100%;
-  }
-  .drawerTitle .languageField {
-    margin-left: 0;
-  }
-  .drawerTitle .icon {
-    margin-left: auto;
-  }
   aside {
     padding: var(--space-16);
   }

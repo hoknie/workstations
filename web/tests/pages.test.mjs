@@ -10,6 +10,9 @@ async function bundlePages() {
   const { outputFiles } = await build({
     stdin: {
       contents: `
+        export { PageMenu } from "#app/PageMenu";
+        export { Bindings } from "#features/resources/Bindings";
+        export { Drawer } from "#ui/Drawer";
         export { ThemeProvider } from "#ui/ThemeProvider";
         export { ThemeSelector } from "#ui/ThemeSelector";
         export { Select } from "#ui/Select";
@@ -449,4 +452,134 @@ test("the theme selector follows the system unless a valid override was saved", 
     ui.switchLanguage("ru");
     assert.match(render(), /aria-label="\u0422\u0435\u043c\u0430"/);
   }
+});
+
+test("resource list and detail pin only manually bound values", () => {
+  const { ResourceList, ResourceDetail, useFilters } = pages();
+  const selected = {
+    name: "worker",
+    kind: "app",
+    state: "running",
+    ports: [],
+    dependencies: [],
+    tags: [],
+    scope: "local",
+    control: "local",
+    profile_scope: "east",
+    profile_control: "compose",
+  };
+  const workspace = {
+    data: {
+      services: [selected],
+      profiles: [],
+      scopes: [{ id: "local", name: "Local", type: "local" }],
+      target: "local",
+    },
+    scopeName: (id) => (id === "east" ? "East cluster" : "Local"),
+  };
+  function List() {
+    return createElement(ResourceList, {
+      workspace,
+      selection: useFilters(),
+      historyItems: [],
+    });
+  }
+  for (const binding of [
+    null,
+    { scope: "local" },
+    { control: "local" },
+    { scope: "local", control: "local" },
+  ]) {
+    selected.binding = binding;
+    for (const page of [
+      createElement(List),
+      createElement(ResourceDetail, {
+        workspace,
+        selected,
+        route: { view: "list" },
+      }),
+    ]) {
+      const html = renderToStaticMarkup(page);
+      assert.equal(
+        html.includes(
+          'title="Environment - Manual binding\nFrom profile - East cluster"',
+        ),
+        Boolean(binding?.scope),
+      );
+      assert.equal(
+        html.includes(
+          'title="Control - Manual binding\nFrom profile - Compose"',
+        ),
+        Boolean(binding?.control),
+      );
+      assert.equal(
+        html.includes('aria-label="Environment - Manual binding"'),
+        Boolean(binding?.scope),
+      );
+      assert.equal(
+        html.includes('aria-label="Control - Manual binding"'),
+        Boolean(binding?.control),
+      );
+    }
+  }
+});
+
+test("the environment form separates the saved scope, current scope and profile default", () => {
+  const { Bindings, Drawer } = pages();
+  const data = {
+    scopes: [
+      { id: "local", name: "Local", type: "local" },
+      { id: "shared", name: "Shared", type: "workstation", read_only: true },
+    ],
+  };
+  const render = (row) =>
+    renderToStaticMarkup(
+      createElement(
+        Drawer,
+        { title: "Service" },
+        createElement(Bindings, {
+          data,
+          row: { profile_scope: "local", profile_control: "local", ...row },
+        }),
+      ),
+    );
+  const html = render({ scope: "local", controls: ["local"] });
+  assert.doesNotMatch(html, /aria-label="(Language|Theme)"/);
+  assert.match(html, /aria-label="Environment"/);
+  assert.doesNotMatch(html, /type="radio"/);
+  assert.match(
+    html,
+    /<option value="" selected="">Use profile - Local<\/option>/,
+  );
+  assert.match(
+    html,
+    /<option value="" selected="">Use profile - Process<\/option>/,
+  );
+  const manual = render({
+    scope: "shared",
+    binding: { scope: "shared", control: "compose" },
+    controls: ["compose"],
+  });
+  assert.match(manual, />Use profile - Local<\/option>/);
+  assert.match(manual, />Use profile - API<\/option>/);
+  assert.match(
+    html,
+    />Local - Current<\/option>.*>Shared - Read only<\/option>/,
+  );
+  assert.match(html, /aria-label="Control"/);
+  assert.match(
+    render({ scope: "shared", binding: { scope: "shared" } }),
+    /value="shared" selected="">Shared - Read only - Current/,
+  );
+});
+
+test("the compact section picker allows returning to the current section from a detail", () => {
+  const { PageMenu } = pages();
+  const html = renderToStaticMarkup(
+    createElement(PageMenu, { view: "map", resource: "api" }),
+  );
+  assert.match(html, /aria-label="Sections"/);
+  assert.match(html, /selected="">Sections<\/option>/);
+  for (const id of ["list", "map", "environments", "admin"])
+    assert.ok(html.includes('value="' + id + '"'));
 });

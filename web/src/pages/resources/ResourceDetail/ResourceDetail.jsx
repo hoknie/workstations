@@ -11,6 +11,7 @@ import {
 
 import { Actions } from "#features/resources/Actions";
 import { Addresses } from "#features/resources/Addresses";
+import { BindingPin } from "#features/resources/BindingPin";
 import { EnvironmentSelector } from "#features/resources/EnvironmentSelector";
 import { iconFor } from "#features/resources/icons";
 import { LaunchVariables } from "#features/resources/LaunchVariables";
@@ -107,7 +108,9 @@ export function ResourceDetail({
             <dt>{t("Control")}</dt>
             <dd>
               {t(methods[selected.control]) || selected.control}
+              {selected.ssh && " - SSH"}
               {selected.connection && " - " + selected.connection}
+              <BindingPin row={selected} field="control" />
             </dd>
           </div>
           <div>

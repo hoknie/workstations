@@ -1,0 +1,9 @@
+.bindingPin {
+  display: inline-flex;
+  flex: none;
+}
+.bindingPin svg {
+  color: var(--accent);
+  width: var(--icon-tag);
+  height: var(--icon-tag);
+}

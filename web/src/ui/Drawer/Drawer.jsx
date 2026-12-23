@@ -1,15 +1,24 @@
 import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
-import { LanguageSelector } from "#ui/LanguageSelector";
-import { ThemeSelector } from "#ui/ThemeSelector";
-
 import { t } from "#i18n";
 
 import "./Drawer.css";
 
 export function Drawer({ title, close, children, wide }) {
   const dialog = useRef(null);
+  const backdrop = useRef(false);
+  function outside(event) {
+    if (event.target !== event.currentTarget) return false;
+    const { left, right, top, bottom } =
+      event.currentTarget.getBoundingClientRect();
+    return (
+      event.clientX < left ||
+      event.clientX >= right ||
+      event.clientY < top ||
+      event.clientY >= bottom
+    );
+  }
   useEffect(() => {
     const el = dialog.current;
     el.showModal();
@@ -20,16 +29,20 @@ export function Drawer({ title, close, children, wide }) {
       ref={dialog}
       className={wide ? "wide" : undefined}
       aria-label={title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === dialog.current) close();
+      onCancel={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+      onPointerDown={(event) => {
+        backdrop.current = outside(event);
+      }}
+      onClick={(event) => {
+        if (backdrop.current && outside(event)) close();
+        backdrop.current = false;
       }}
     >
       <aside>
         <div className="drawerTitle">
           <h2>{title}</h2>
-          <LanguageSelector />
-          <ThemeSelector />
           <button
             autoFocus
             className="icon"

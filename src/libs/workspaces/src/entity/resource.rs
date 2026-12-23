@@ -11,6 +11,8 @@ pub struct Resource {
     pub name: String,
     pub kind: String,
     pub raw: Value,
+    pub profile_scope: String,
+    pub profile_method: Option<String>,
     pub scope: String,
     pub method: String,
     pub control: Value,

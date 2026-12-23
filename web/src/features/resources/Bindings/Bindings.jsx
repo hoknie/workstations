@@ -15,6 +15,16 @@ export function Bindings({ data, row, bind, disabled }) {
   // Only edited fields belong to the form. Other fields follow live snapshots.
   const [draft, setDraft] = useState({});
   const { scope = savedScope, control = savedControl } = draft;
+  const profileScope = data.scopes.find((s) => s.id === row.profile_scope);
+  const environment = scope
+    ? data.scopes.find((s) => s.id === scope)
+    : profileScope;
+  const profileControl =
+    environment?.type && environment.type !== "local"
+      ? "api"
+      : row.profile_control;
+  const profileLabel = (value) =>
+    value ? t("Use profile") + " - " + value : t("Use profile");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(null);
   const changed = scope !== savedScope || control !== savedControl;
@@ -55,45 +65,46 @@ export function Bindings({ data, row, bind, disabled }) {
           "This choice overrides the profile. Running processes will continue.",
         )}
       </p>
-      <div className="pair">
-        <label>
-          {t("Environment")}
-          <Select
-            icon={Globe}
-            aria-label={t("Environment")}
-            disabled={disabled}
-            value={scope}
-            onChange={(e) => edit("scope", e.target.value, savedScope)}
-          >
-            <option value="">{t("Use profile")}</option>
-            {data.scopes.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name || s.id}
-                {s.read_only || s.type !== "local"
-                  ? " - " + t("Read only")
-                  : ""}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          {t("Control")}
-          <Select
-            icon={SlidersHorizontal}
-            aria-label={t("Control")}
-            disabled={disabled}
-            value={control}
-            onChange={(e) => edit("control", e.target.value, savedControl)}
-          >
-            <option value="">{t("Use profile")}</option>
-            {row.controls?.map((m) => (
-              <option key={m} value={m}>
-                {t(methods[m]) || m}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
+      <label className="environmentChoices">
+        {t("Environment")}
+        <Select
+          icon={Globe}
+          aria-label={t("Environment")}
+          disabled={disabled}
+          value={scope}
+          onChange={(e) => edit("scope", e.target.value, savedScope)}
+        >
+          <option value="">
+            {profileLabel(profileScope?.name || row.profile_scope)}
+          </option>
+          {data.scopes.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name || s.id}
+              {s.read_only || s.type !== "local" ? " - " + t("Read only") : ""}
+              {row.scope === s.id ? " - " + t("Current") : ""}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="bindingControl">
+        {t("Control")}
+        <Select
+          icon={SlidersHorizontal}
+          aria-label={t("Control")}
+          disabled={disabled}
+          value={control}
+          onChange={(e) => edit("control", e.target.value, savedControl)}
+        >
+          <option value="">
+            {profileLabel(profileControl && t(methods[profileControl]))}
+          </option>
+          {row.controls?.map((m) => (
+            <option key={m} value={m}>
+              {t(methods[m]) || m}
+            </option>
+          ))}
+        </Select>
+      </label>
       <div className="controls">
         <button
           className="primary"

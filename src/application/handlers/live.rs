@@ -63,6 +63,8 @@ impl Hub {
 
     pub fn bindings_changed(&self) {
         self.bindings.send_replace(());
+        // A different profile's placement can change without affecting the watched status.
+        let _ = self.events.send(json!({"type":"bindings_changed"}));
     }
 
     pub fn is_busy(&self) -> bool {

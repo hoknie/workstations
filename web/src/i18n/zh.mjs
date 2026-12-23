@@ -114,6 +114,8 @@ export default {
   "Filters": "\u7b5b\u9009",
   "Find resource": "\u67e5\u627e\u8d44\u6e90",
   "Fit map": "\u663e\u793a\u5b8c\u6574\u5730\u56fe",
+  "From profile - {value}":
+    "\u914d\u7f6e\u65b9\u6848\u4e2d\u7684\u503c - {value}",
   "Go back": "\u8fd4\u56de",
   "Health check failed": "\u5065\u5eb7\u68c0\u67e5\u5931\u8d25",
   "Healthy": "\u5065\u5eb7",
@@ -316,6 +318,7 @@ export default {
   "Waiting for readiness": "\u7b49\u5f85\u5c31\u7eea",
   "Web links": "\u94fe\u63a5",
   "Without restart": "\u4e0d\u91cd\u542f",
+  "Workspace profile": "\u5de5\u4f5c\u533a\u914d\u7f6e\u6587\u4ef6",
   "Workspace": "\u5de5\u4f5c\u533a",
   "Workstation is busy": "\u5de5\u4f5c\u7ad9\u5fd9",
   "Zoom in": "\u653e\u5927",

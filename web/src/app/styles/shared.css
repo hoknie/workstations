@@ -9,11 +9,16 @@
 .controls,
 .search,
 .tip,
+.loading > [role="status"],
 .loading,
 .empty {
   display: flex;
   align-items: center;
   gap: var(--space-8);
+}
+.loading {
+  flex-direction: column;
+  overflow-wrap: anywhere;
 }
 [aria-pressed="true"] small {
   color: inherit;
@@ -37,6 +42,8 @@
   gap: var(--space-10);
 }
 [role="alert"] {
+  display: flex;
+  align-items: center;
   color: var(--alert);
   background: var(--alert-bg);
   overflow-wrap: anywhere;

@@ -97,6 +97,9 @@ fn sample_profiles_and_exact_tags() {
         serde_json::json!(["i:db", "i:kafka", "i:rabbitmq"])
     );
     assert_eq!(catalog["state"], "preview");
+    let table = String::from_utf8(run(&["status", "-p", "backend"]).stdout).unwrap();
+    assert!(table.contains("compose via SSH (kafka-server) [kafka, kafka-ui] - read only"));
+    assert!(table.contains("local / compose [pgsql] - read only"));
     assert!(!run(&["up", "catalog"]).status.success());
 }
 #[test]
@@ -291,8 +294,13 @@ services:
 fn explicit_selection_survives_restart_and_is_scoped_to_profile() {
     let f = Fixture::new(
         r#"
+    other: {type: local, read_only: false}
 profiles:
-  back: {scope: local}
+  back:
+    scope: local
+    overrides:
+      services:
+        web: {scope: other, control: command}
 services:
   web:
     control:
@@ -302,10 +310,15 @@ services:
 "#,
     );
     f.ok(&["profile", "back"]);
-    f.ok(&["bind", "web", "--control", "local"]);
+    f.ok(&["bind", "web", "--control", "local", "--scope", "local"]);
     let snapshot = || serde_json::from_str::<Value>(&f.ok(&["status", "--json"])).unwrap();
     assert_eq!(snapshot()["profile"], "back");
-    assert_eq!(snapshot()["services"][0]["control"], "local");
+    let status = snapshot();
+    let web = &status["services"][0];
+    assert_eq!(web["control"], "local");
+    assert_eq!(web["scope"], "local");
+    assert_eq!(web["profile_control"], "command");
+    assert_eq!(web["profile_scope"], "other");
     for (key, id) in [("--scope", "missing"), ("--control", "compose")] {
         assert!(!f.run(&["bind", "web", key, id]).status.success());
     }

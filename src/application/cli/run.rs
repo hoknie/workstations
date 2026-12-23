@@ -164,16 +164,23 @@ fn render(data: &Value) {
                 .collect::<Vec<_>>()
                 .join(", ");
             let detail = if r["scope"].is_string() {
-                format!(
-                    "{} / {}{}",
-                    text(&r["scope"]),
-                    text(&r["control"]),
-                    if r["readonly"] == true {
-                        " - read only"
-                    } else {
-                        ""
+                let mut label = format!("{} / {}", text(&r["scope"]), text(&r["control"]));
+                if r["ssh"] == true {
+                    label.push_str(" via SSH");
+                    if let Some(id) = r["connection"].as_str() {
+                        label.push_str(&format!(" ({id})"));
                     }
-                )
+                }
+                let services = workspaces::strings(&r["compose_services"])
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if !services.is_empty() {
+                    label.push_str(&format!(" [{services}]"));
+                }
+                if r["readonly"] == true {
+                    label.push_str(" - read only");
+                }
+                label
             } else {
                 text(&r["detail"]).into()
             };
