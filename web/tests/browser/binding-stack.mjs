@@ -128,4 +128,22 @@ async function selectProfile(page, id) {
   await expect(profile(page)).toHaveValue(id);
 }
 
-export {test,defaults,names,methods,manual,profile,target,form,environment,control,button,close,verify,verifyForm,save,change,selectProfile};
+export {
+  test,
+  defaults,
+  names,
+  methods,
+  manual,
+  profile,
+  target,
+  form,
+  environment,
+  control,
+  button,
+  close,
+  verify,
+  verifyForm,
+  save,
+  change,
+  selectProfile,
+};

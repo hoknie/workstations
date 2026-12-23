@@ -65,14 +65,19 @@ export function ResourceDetail({
         className="link backLink"
         onClick={() => {
           if (route.view === "map" || route.view === "environments") {
-            if (history.state?.detailDepth) history.go(-history.state.detailDepth);
+            if (history.state?.detailDepth)
+              history.go(-history.state.detailDepth);
             else visit(route.view);
           } else if (history.state?.internal) history.back();
           else visit(route.view);
         }}
       >
         <ChevronLeft />
-        {route.view === "map" ? t("Back to map") : route.view === "environments" ? t("Back to environments") : t("Back to resources")}
+        {route.view === "map"
+          ? t("Back to map")
+          : route.view === "environments"
+            ? t("Back to environments")
+            : t("Back to resources")}
       </button>
       <section className="identity">
         <div className="identityTop">

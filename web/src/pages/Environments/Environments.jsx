@@ -21,7 +21,9 @@ import "./Environments.css";
 
 export function Environments({ workspace, inspect }) {
   const { data, socket, online, scopeName, bindingRevision } = workspace;
-  const [choice, setChoice] = useState(() => globalThis.history?.state?.previewProfile);
+  const [choice, setChoice] = useState(
+    () => globalThis.history?.state?.previewProfile,
+  );
   const [preview, setPreview] = useState(null);
   const profiles = data.default_profile
     ? data.profiles
@@ -102,9 +104,17 @@ export function Environments({ workspace, inspect }) {
               {scopeName(active ? data.target : selected?.scope)}
             </small>
           </div>
-          {!active && <p>{t("Resource details open in the active profile.")}</p>}
-          {!online ? <p role="status">{t("Disconnected")}</p> : !resources && (
-            <p role="status">{result?.error ? serverMessage(result.error) : t("Loading...")}</p>
+          {!active && (
+            <p>{t("Resource details open in the active profile.")}</p>
+          )}
+          {!online ? (
+            <p role="status">{t("Disconnected")}</p>
+          ) : (
+            !resources && (
+              <p role="status">
+                {result?.error ? serverMessage(result.error) : t("Loading...")}
+              </p>
+            )
           )}
           {resources &&
             data.scopes.map((scope) => {
@@ -156,14 +166,17 @@ export function Environments({ workspace, inspect }) {
                             );
                             return (
                               <li key={row.name} title={row.name}>
-                                <button onClick={() => inspect(row.name)} aria-label={t("Details") + " - " + row.name}>
-                                <ResourceIcon />
-                                <span>{detail.title || row.name}</span>
-                                {row.binding && (
-                                  <Pin aria-label={t("Manual binding")} />
-                                )}
-                                <small>{t(methods[row.control])}</small>
-                                <ChevronRight />
+                                <button
+                                  onClick={() => inspect(row.name)}
+                                  aria-label={t("Details") + " - " + row.name}
+                                >
+                                  <ResourceIcon />
+                                  <span>{detail.title || row.name}</span>
+                                  {row.binding && (
+                                    <Pin aria-label={t("Manual binding")} />
+                                  )}
+                                  <small>{t(methods[row.control])}</small>
+                                  <ChevronRight />
                                 </button>
                               </li>
                             );

@@ -1,6 +1,7 @@
 export default {
   "Back to environments": "Volver a los entornos",
-  "Resource details open in the active profile.": "Los detalles de los recursos se abren en el perfil activo.",
+  "Resource details open in the active profile.":
+    "Los detalles de los recursos se abren en el perfil activo.",
   "Dark": "Oscuro",
   "Environments and profiles": "Entornos y perfiles",
   "Light": "Claro",

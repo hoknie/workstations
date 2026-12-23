@@ -1,5 +1,20 @@
-import {expect} from "playwright/test";
-import {test,defaults,names,methods,manual,profile,target,form,environment,control,button,close,verify,verifyForm,save,change,selectProfile} from "./binding-stack.mjs";
+import { expect } from "playwright/test";
+
+import {
+  button,
+  change,
+  close,
+  control,
+  environment,
+  manual,
+  names,
+  save,
+  selectProfile,
+  target,
+  test,
+  verify,
+  verifyForm,
+} from "./binding-stack.mjs";
 
 const transitions = [
   ["apply", null, manual],

@@ -1,6 +1,7 @@
 export default {
   "Back to environments": "\u8fd4\u56de\u73af\u5883",
-  "Resource details open in the active profile.": "\u8d44\u6e90\u8be6\u60c5\u5c06\u5728\u5f53\u524d\u6d3b\u52a8\u914d\u7f6e\u4e2d\u6253\u5f00\u3002",
+  "Resource details open in the active profile.":
+    "\u8d44\u6e90\u8be6\u60c5\u5c06\u5728\u5f53\u524d\u6d3b\u52a8\u914d\u7f6e\u4e2d\u6253\u5f00\u3002",
   "Dark": "\u6df1\u8272",
   "Environments and profiles": "环境与配置方案",
   "Light": "\u6d45\u8272",
