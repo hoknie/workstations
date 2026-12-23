@@ -26,6 +26,13 @@ export function useWorkspace(token, { restore, setChecked }) {
   const [job, setJob] = useState(null);
   const [online, setOnline] = useState(false);
   const activeJob = job && !job.complete;
+  const selectionRequest = useRef(null);
+  useEffect(() => {
+    if (!job?.complete || !selectionRequest.current) return;
+    if (selectionRequest.current !== job.requestId) return;
+    selectionRequest.current = null;
+    if (!job.error && !job.cancelled) setChecked([]);
+  }, [job, setChecked]);
   // Keep only the drawer identity in this tab. Progress and logs come from the server.
   useEffect(() => {
     if (!job) return;
@@ -104,6 +111,7 @@ export function useWorkspace(token, { restore, setChecked }) {
               old?.id === result.id
                 ? {
                     ...operation(event.completed),
+                    requestId: old.requestId,
                     title: old.title,
                     complete: true,
                     error: result.error,
@@ -148,6 +156,7 @@ export function useWorkspace(token, { restore, setChecked }) {
         case "finished":
           flush();
           if (event.action === "switch") refresh(true, null);
+          else if (!busy.current) refresh();
           setJob((old) =>
             old?.id === event.id
               ? {
@@ -298,6 +307,7 @@ export function useWorkspace(token, { restore, setChecked }) {
     busy.current = true;
     setPending(title);
     const id = crypto.randomUUID();
+    selectionRequest.current = batch || action === "down" ? id : null;
     setJob({
       ...operation({ id, action, names, profile: profile.current }),
       title,
@@ -326,7 +336,6 @@ export function useWorkspace(token, { restore, setChecked }) {
             }
           : old,
       );
-      if (batch || action === "down") setChecked([]);
     } catch (e) {
       // The server owns accepted operations. Resolve them from the next handshake.
       if (e.reconnecting) return;

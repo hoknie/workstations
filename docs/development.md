@@ -149,6 +149,7 @@ so a tab can reload during an outage.
 | [Filters](../web/tests/browser/filters.spec.mjs) | Two tabs independently keep, edit or reset filters. The tests reload either, both or neither tab and verify the visible rows after reconnecting, including empty results. |
 | [Logs](../web/tests/browser/logs.spec.mjs) | Two local processes emit numbered batches on stdout and stderr. Check pagination, filtering, scroll position, delayed replies and independent live streams across disconnects and reloads. |
 | [Profiles](../web/tests/browser/profiles.spec.mjs) | A hook pauses startup between dependent processes. Tests reload, disconnect or close tabs during a switch, then verify progress, log order and actual process state after completion or cancellation. |
+| [Resource controls](../web/tests/browser/resources.spec.mjs) | Start, stop and restart individual processes and selections. Compare two tabs with CLI state, process IDs and hook order. Exercise reconnects before and after completion, cancellation, failed hooks and retries. |
 
 To reproduce a single failure, copy a distinctive part of its test name
 into `--grep`. The fixture changes directories, so pass an absolute path
