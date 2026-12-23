@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../workspace.schema.json
+# yaml-language-server: $schema=../assets/workspace.schema.json
 # Example workspace and sandbox configuration.
 # Workstation reads this file. Docker Compose reads the referenced Compose files.
 # Check ports, paths, process names and health checks against your projects.

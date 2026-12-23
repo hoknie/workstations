@@ -11,4 +11,9 @@
 *.local.yaml
 /config/.env
 /config/var/
+**/var/ws/
+
+/web/test-results/
 ws
+AGENTS.md
+.vscode

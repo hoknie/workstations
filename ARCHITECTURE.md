@@ -2,7 +2,7 @@
 
 Workstation resolves a versioned YAML description into a set of resources for one developer. The Rust binary serves both terminal users and a local React dashboard. Every project uses the same YAML loader, resource graph, runtime and snapshot contract.
 
-[Getting started](README.md) | [Configuration example](config/config.example.yaml) | [Workspace schema](workspace.schema.json) | [Contributor rules](AGENTS.md)
+[Getting started](README.md) | [Configuration example](config/config.example.yaml) | [Workspace schema](assets/workspace.schema.json) | [Contributor rules](AGENTS.md)
 
 ## 0. Reading guide
 
@@ -103,7 +103,7 @@ Define shared values once on `:root` in [tokens.css](web/src/app/styles/tokens.c
 
 #### Dashboard theme
 
-The theme selector next to the language selector offers System, Light and Dark. [ThemeProvider](web/src/ui/ThemeProvider/ThemeProvider.jsx) shares the preference across the header and dialogs, writes `ws.theme` to local storage and reflects it on the document root. Missing, invalid or inaccessible preferences use System. The browser follows the OS through `color-scheme: light dark` and updates colors without restarting React or the socket.
+The theme selector next to the language selector offers System, Light and Dark. [ThemeProvider](web/src/ui/ThemeProvider/ThemeProvider.jsx) applies the header preference to the entire page and dialogs, writes `ws.theme` to local storage and reflects it on the document root. Missing, invalid or inaccessible preferences use System. The browser follows the OS through `color-scheme: light dark` and updates colors without restarting React or the socket.
 
 Pair light and dark colors with `light-dark()` in [tokens.css](web/src/app/styles/tokens.css). Keep solid button backgrounds separate from text accents and use `--on-solid` for their content. Native controls, dialogs and the map inherit the root scheme. The log viewer keeps its terminal palette in both modes.
 
@@ -156,7 +156,7 @@ One operation per server owns a server-generated ID and a cancellation flag. Con
 
 The CLI resolves the loopback port from `--port`, then `ui.port`, then 7310. Zero requests an ephemeral port. An explicitly configured fixed port keeps a stable URL across restarts. Its bearer token lives in a mode-0600 file under the private control directory keyed by canonical workspace path and port. Other launches use a fresh token.
 
-Cargo builds the web assets into OUT_DIR and embeds them alongside the HTML and preview YAML. The launcher waits for a private Unix control socket before returning the capability URL. The same socket handles link recovery, cancellation and shutdown. Foreground mode uses the identical server. Closing a dashboard leaves managed services running.
+The root manifest selects [assets/build.rs](assets/build.rs) as the Cargo build script. It bundles the dashboard and copies the JavaScript and CSS into `OUT_DIR`. The server embeds them alongside the HTML and preview YAML. The launcher waits for a private Unix control socket before returning the capability URL. The same socket handles link recovery, cancellation and shutdown. Foreground mode uses the identical server. Closing a dashboard leaves managed services running.
 
 Release builds use a same-origin content security policy. Builds with debug assertions additionally allow inline styles for browser annotations. Both profiles keep scripts restricted to the same origin. The dev and release recipes select the launcher binary via a symlink in the Cargo target directory.
 
@@ -216,7 +216,7 @@ Version 1 is the accepted wire format. Change the example and schema together. F
 
 ## 9. Quality and delivery
 
-Run `just check` with Node.js and npm available for compilation. It covers Rust formatting, Clippy with warnings denied, Rust tests, the web bundle, ESLint, Prettier, UI tests and validation of the sample. CLI fixtures isolate files, mock Docker and use a short-lived process. Axum tests exercise authentication and the preview boundary. Live SSH, Docker and project integrations require their own environments.
+Run `just check` with Node.js and npm available for compilation. It covers Rust formatting, Clippy with warnings denied, Rust tests, the web bundle, ESLint, Prettier, UI tests, [local documentation links and YAML schema paths](docs/development.md#check-documentation-after-moving-files) and validation of both sample configurations. CLI fixtures isolate files, mock Docker and use a short-lived process. Axum tests exercise authentication and the preview boundary. Live SSH, Docker and project integrations require their own environments.
 
 ## 10. Compatibility and limits
 
@@ -238,11 +238,11 @@ Check the selected scope and control, workspace path, environment files and perm
 
 ## 12. Contract changes
 
-Keep [the schema](workspace.schema.json), [example](config/config.example.yaml), [CLI scenarios](tests/workstation.rs) and dashboard request shape in sync. Record changes to process ownership, authentication or remote execution here with their upgrade consequences.
+Keep [the schema](assets/workspace.schema.json), [example](config/config.example.yaml), [CLI scenarios](tests/workstation.rs) and dashboard request shape in sync. Record changes to process ownership, authentication or remote execution here with their upgrade consequences.
 
 ### Environment selection and resource details
 
-The profile picker in the list, map and resource details changes the entire workspace. A resource's environment button lists all scopes and edits only that resource's profile-specific binding. The map environment filter narrows the graph to matching nodes and their internal edges. Filters never change bindings. Tag options keep the complete visible tag set and count matches under the current group, environment, search and status filters. A selected tag can always be removed.
+The profile picker in the list, map, resource details and environment drawer changes the entire workspace. Inside the drawer the separate manual binding form uses a select for each of the environment and control overrides. Apply saves the scope and control for one resource in the selected profile. Current marks the effective scope until the draft is saved. The map environment filter narrows the graph to matching nodes and their internal edges. Filters never change bindings. Tag options keep the complete visible tag set and count matches under the current group, environment, search and status filters. A selected tag can always be removed.
 
 Status includes launch variable names and sources from the resolved child environment. Only explicit `env.public` entries outside `env.private` that pass runtime filtering carry values in CLI and periodic status. Compose receives interpolation inputs and determines container variables itself. Peer snapshots exclude launch metadata.
 
