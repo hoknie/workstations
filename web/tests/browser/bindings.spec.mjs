@@ -1,8 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base } from "playwright/test";
 
-import { openTab, withStack } from "./stack.mjs";
+import { openTab, readPids, waitForStart, withStack } from "./stack.mjs";
 
 const workspace = `
 version: 1
@@ -37,15 +36,15 @@ infrastructure:
 const test = base.extend({
   stack: async ({ context }, use) =>
     withStack(workspace, ["worker"], async ({ address, cwd, ws }) => {
-      const starts = () => readFileSync(join(cwd, "starts"), "utf8").trim();
-      await expect.poll(() => existsSync(join(cwd, "starts"))).toBe(true);
-      const pid = starts();
+      const starts = join(cwd, "starts");
+      await waitForStart(starts);
+      const [pid] = readPids(starts);
       try {
         await use({
           open: () => openTab(context, address, "blue"),
           status: () => JSON.parse(ws("status", "--json")),
         });
-        expect(starts()).toBe(pid);
+        expect(readPids(starts)).toEqual([pid]);
         process.kill(Number(pid), 0);
       } finally {
         // Restore the original process control before the harness runs down.

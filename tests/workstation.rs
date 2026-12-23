@@ -1,3 +1,5 @@
+mod support;
+
 use serde_json::Value;
 use std::{
     fs,
@@ -18,6 +20,7 @@ impl Fixture {
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_ws"))
             .current_dir(&self.0)
+            .env("HOME", &self.0)
             .args(args)
             .output()
             .unwrap()
@@ -234,7 +237,7 @@ services:
   worker:
     control:
       local:
-        run: 'echo alive && exec sleep 30'
+        run: 'echo alive && touch log-ready && exec sleep 30'
         read_only: false
         hooks:
           before_start: [{command: 'echo preparing >> events'}]
@@ -246,6 +249,7 @@ services:
     );
     assert!(f.ok(&["logs", "worker"]).trim().is_empty());
     f.ok(&["up", "worker"]);
+    support::wait_for_log_marker(&f.0);
     let status = f.run(&["status", "--json"]);
     let logs = f.run(&["logs", "worker"]);
     let action = f.run(&["action", "worker", "hello"]);
@@ -375,6 +379,7 @@ echo '{"instance":"demo","services":[{"name":"api","kind":"app","state":"running
     let invoke = |name: &str| {
         Command::new(env!("CARGO_BIN_EXE_ws"))
             .current_dir(&f.0)
+            .env("HOME", &f.0)
             .env("PATH", format!("{}:/usr/bin:/bin", f.0.display()))
             .args(["-p", "hybrid", "up", name])
             .output()
@@ -451,6 +456,7 @@ services:
     let snapshot = |args: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_ws"))
             .current_dir(&f.0)
+            .env("HOME", &f.0)
             .env("PATH", format!("{}:/usr/bin:/bin", f.0.display()))
             .args(["status", "--json"])
             .args(args)

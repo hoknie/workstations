@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "#i18n";
 
@@ -11,6 +11,35 @@ import { connect } from "#api/socket";
 export const ACTIVITY = Symbol("activity");
 export const JOB = Symbol("job");
 export const OUTPUT = Symbol("output");
+
+function useNamedJob(job, data) {
+  // A resumed operation can arrive before the first workspace snapshot.
+  const taskName =
+    job?.action === "action" && job.task && data?.profile === job.profile
+      ? data.services
+          .find((s) => s.name === job.names[0])
+          ?.actions?.find((task) => task.id === job.task)?.name
+      : null;
+  return useMemo(
+    () =>
+      taskName && !job.title.name
+        ? { ...job, title: { ...job.title, name: taskName } }
+        : job,
+    [job, taskName],
+  );
+}
+
+function completedJob(snapshot) {
+  const { result } = snapshot;
+  return {
+    ...operation(snapshot),
+    complete: true,
+    error: result.error,
+    cancelled: result.cancelled,
+    summary: result.data?.summary,
+    output: cleanOutput(result.data?.output),
+  };
+}
 
 export function useWorkspace(token, { restore, setChecked }) {
   const [bindingRevision, setBindingRevision] = useState(0);
@@ -26,6 +55,7 @@ export function useWorkspace(token, { restore, setChecked }) {
   const [job, setJob] = useState(null);
   const [online, setOnline] = useState(false);
   const activeJob = job && !job.complete;
+  const [recovered, setRecovered] = useState(null);
   const selectionRequest = useRef(null);
   useEffect(() => {
     if (!job?.complete || !selectionRequest.current) return;
@@ -87,14 +117,16 @@ export function useWorkspace(token, { restore, setChecked }) {
           flush();
           setOnline(true);
           setError("");
+          const resumed = event.active ?? event.completed;
+          const openJob = sessionStorage.getItem("ws.openJob");
+          if (
+            openJob &&
+            (openJob === resumed?.id || openJob === resumed?.requestId)
+          )
+            setPanel(JOB);
           if (event.active) {
-            const openJob = sessionStorage.getItem("ws.openJob");
-            if (
-              openJob &&
-              (openJob === event.active.id ||
-                openJob === event.active.requestId)
-            )
-              setPanel(JOB);
+            // A new job can already be running when the previous result arrives.
+            if (event.completed) setRecovered(completedJob(event.completed));
             setJob((old) => {
               const resumed = operation(event.active);
               if (old?.id !== resumed.id) return resumed;
@@ -106,20 +138,9 @@ export function useWorkspace(token, { restore, setChecked }) {
               };
             });
           } else if (event.completed) {
-            const result = event.completed.result;
+            const done = completedJob(event.completed);
             setJob((old) =>
-              old?.id === result.id
-                ? {
-                    ...operation(event.completed),
-                    requestId: old.requestId,
-                    title: old.title,
-                    complete: true,
-                    error: result.error,
-                    cancelled: result.cancelled,
-                    summary: result.data?.summary,
-                    output: cleanOutput(result.data?.output),
-                  }
-                : old,
+              old?.id === done.id ? { ...done, title: old.title } : done,
             );
           } else
             setJob((old) =>
@@ -155,6 +176,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           break;
         case "finished":
           flush();
+          setRecovered(null);
           if (event.action === "switch") refresh(true, null);
           else if (!busy.current) refresh();
           setJob((old) =>
@@ -384,7 +406,8 @@ export function useWorkspace(token, { restore, setChecked }) {
     result,
     loadEarlier,
     socket,
-    job,
+    job: useNamedJob(job, data),
+    recovered: useNamedJob(recovered, data),
     online,
     activeJob,
     refresh,

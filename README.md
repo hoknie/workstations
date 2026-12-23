@@ -7,12 +7,9 @@ the terminal or a browser.
 
 ## Install
 
-Download a [release package](docs/getting-started/install.md#install-a-release-package)
-for macOS or Linux. See the [changelog](CHANGELOG.md) for recent changes.
-
-To build from source, install Git, stable Rust with Cargo, Node.js 24+ and npm.
-The installer builds the latest stable Git tag and puts the single `ws`
-executable in `~/.local/bin`. The dashboard is built in.
+The installer downloads the latest tar.gz archive for macOS or Linux, checks its
+SHA-256 checksum and installs `ws` in `~/.local/bin`. The dashboard is built
+in. No compiler, Node.js or administrator access is required.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hoknie/workstations/main/scripts/install.sh | sh
@@ -20,7 +17,9 @@ export PATH="$HOME/.local/bin:$PATH"
 ws --version
 ```
 
-Before the first tag, use the [checkout instructions](docs/getting-started/install.md#build-a-checkout).
+You can also [install a release package](docs/getting-started/install.md#install-a-release-package)
+or [build from source](docs/getting-started/install.md#build-a-checkout).
+See the [changelog](CHANGELOG.md) for recent changes.
 See [installation and updates](docs/getting-started/install.md) to select a version or change the destination.
 
 ## Try it without starting services

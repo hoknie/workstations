@@ -8,8 +8,10 @@ if (!/^v\d+\.\d+\.\d+$/.test(TAG) || !/^\d+$/.test(RELEASE_ID))
 
 const version = TAG.slice(1);
 const assets = [
-  ...["amd64", "arm64"].map(
-    (arch) => "workstation-" + version + "-macos-" + arch + ".tar.gz",
+  ...["macos", "linux"].flatMap((platform) =>
+    ["amd64", "arm64"].map(
+      (arch) => `workstation-${version}-${platform}-${arch}.tar.gz`,
+    ),
   ),
   ...["amd64", "arm64"].map(
     (arch) => "workstation_" + version + "_" + arch + ".deb",

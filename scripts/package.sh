@@ -16,13 +16,17 @@ case "$(uname -m)" in
   *) exit 1 ;;
 esac
 case "$(uname -s)" in
-  Darwin)
-    install -m 755 "$binary" "$tmp/ws"
-    COPYFILE_DISABLE=1 tar -czf "$out/workstation-$version-macos-$arch.tar.gz" -C "$tmp" ws
-    exit 0 ;;
-  Linux) ;;
+  Darwin) platform=macos ;;
+  Linux) platform=linux ;;
   *) exit 1 ;;
 esac
+
+# The per-user installer expects a single executable at the archive root.
+archive="$out/workstation-$version-$platform-$arch.tar.gz"
+install -m 755 "$binary" "$tmp/ws"
+COPYFILE_DISABLE=1 tar -czf "$archive" -C "$tmp" ws
+tar -xzOf "$archive" ws | cmp "$binary" -
+[[ $platform == linux ]] || exit 0
 
 # Linux uses the static musl build. Both packages install exactly /usr/bin/ws.
 if readelf -l "$binary" | grep -q INTERP; then

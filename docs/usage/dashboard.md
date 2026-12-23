@@ -109,6 +109,12 @@ tab. Summaries, timestamps, stages and structured errors survive a reload.
 Copy any command output you need before reloading. Logs, command output
 and free-form error text stay out of browser storage.
 
+If you reload during a connection outage, the tab keeps the ID of the
+operation it was following. On reconnect it can recover that operation's
+result and recent events while it is still the server's most recent
+completed operation. Actions completed entirely outside this tab's
+connection are not imported into its history.
+
 ## Choose where resources run
 
 | Goal | Control | Effect |

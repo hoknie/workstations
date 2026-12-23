@@ -9,6 +9,11 @@ export function connect(token, receive) {
     closed = false,
     ready = false,
     delay = 500;
+  try {
+    resume = globalThis.sessionStorage?.getItem("ws.resumeJob");
+  } catch {
+    // The socket can still resume within the current page.
+  }
   function open() {
     if (resume) url.searchParams.set("resume", resume);
     else url.searchParams.delete("resume");
@@ -16,6 +21,7 @@ export function connect(token, receive) {
     socket.onopen = () => socket.send(token || "");
     socket.onmessage = ({ data }) => {
       const event = JSON.parse(data);
+      const previous = resume;
       if (event.type === "ready") {
         resume = event.active?.id;
         ready = true;
@@ -23,6 +29,16 @@ export function connect(token, receive) {
       }
       if (event.type === "started") resume = event.id;
       if (event.type === "finished") resume = undefined;
+      // Reloads during an outage need the same cursor as a socket reconnect.
+      if (resume !== previous) {
+        try {
+          if (resume)
+            globalThis.sessionStorage?.setItem("ws.resumeJob", resume);
+          else globalThis.sessionStorage?.removeItem("ws.resumeJob");
+        } catch {
+          // A full storage quota must not suppress the operation event.
+        }
+      }
       if (event.type !== "result") return receive(event);
       const request = requests.get(event.id);
       if (!request) return;

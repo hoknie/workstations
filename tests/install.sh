@@ -1,57 +1,81 @@
 #!/bin/sh
-# Real local Git tags and a fake compiler. No network or user installation.
+# Offline release mirror and a minimal PATH without Git, compilers or Node.
 set -eu
 root=$(mktemp -d "${TMPDIR:-/tmp}/ws-test.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
-export WS_REPO="$root/source" WS_INSTALL_DIR="$root/bin with spaces"
-export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export WS_REPO="$root/mirror" WS_INSTALL_DIR="$root/bin with spaces"
 unset WS_VERSION
-git init -q "$WS_REPO"
-fixture_git() {
-    git -C "$WS_REPO" -c user.email=test@example.invalid -c user.name=fixture "$@"
-}
-mkdir "$root/tools"
-export PATH="$root/tools:$PATH"
-cat > "$root/tools/cargo" <<'FAKE'
+tools="$root/tools"
+releases="$WS_REPO/releases"
+mkdir -p "$tools" "$releases/latest/download" "$root/src"
+for cmd in sh awk cp grep gzip mkdir mktemp mv rm install tar; do
+    ln -s "$(command -v "$cmd")" "$tools/$cmd"
+done
+if command -v sha256sum >/dev/null; then
+    ln -s "$(command -v sha256sum)" "$tools/sha256sum"
+    digest() { sha256sum < "$1"; }
+else
+    ln -s "$(command -v shasum)" "$tools/shasum"
+    digest() { shasum -a 256 < "$1"; }
+fi
+cat > "$tools/uname" <<'FAKE'
 #!/bin/sh
-set -eu
-[ "$*" = "build --locked --release --bin ws --target-dir $7" ]
-[ "${FAIL_BUILD:-0}" = 0 ] || exit 1
-mkdir -p "$7/release"
-cp binary "$7/release/ws"
+case "$1" in -m) echo "$ARCH" ;; -s) echo "$OS" ;; esac
 FAKE
-chmod +x "$root/tools/cargo"
+chmod +x "$tools/uname"
 release() {
-    printf '#!/bin/sh\necho "%s"\n' "$1" > "$WS_REPO/binary"
-    fixture_git add binary
-    fixture_git commit -qm "$1"
+    dir="$releases/download/v$1"
+    mkdir -p "$dir"
+    for target in macos-arm64 macos-amd64 linux-amd64 linux-arm64; do
+        asset="workstation-$1-$target.tar.gz"
+        printf 'fixture %s %s\n' "$1" "$target" > "$root/src/ws"
+        COPYFILE_DISABLE=1 tar -czf "$dir/$asset" -C "$root/src" ws
+        checksum=$(digest "$dir/$asset")
+        printf '%s  %s\n' "${checksum%% *}" "$asset" >> "$dir/SHA256SUMS"
+    done
 }
+run() { PATH="$tools" sh scripts/install.sh "$@"; }
 reject() {
-    if sh scripts/install.sh "$@" > "$root/log" 2>&1; then
+    if run "$@" > "$root/log" 2>&1; then
         echo "Unexpected success installing $*" >&2
         exit 1
     fi
 }
-release preview
-fixture_git tag v3.0.0-rc.1
-fixture_git tag v4x0x1
+verify() {
+    [ -x "$WS_INSTALL_DIR/ws" ]
+    [ "$(cat "$WS_INSTALL_DIR/ws")" = "fixture $1 $2" ]
+}
+export OS=Darwin ARCH=arm64
 reject
 [ ! -e "$WS_INSTALL_DIR/ws" ]
-release new
-fixture_git tag -a v1.10.0 -m stable
-release old
-fixture_git tag 1.9.9
-release untagged
-sh scripts/install.sh
-[ "$("$WS_INSTALL_DIR/ws")" = new ]
-WS_VERSION=v1.9.9 sh scripts/install.sh
-[ "$("$WS_INSTALL_DIR/ws")" = old ]
+release 1.10.0
+release 1.9.9
+cp "$releases/download/v1.10.0/SHA256SUMS" "$releases/latest/download/"
+run
+verify 1.10.0 macos-arm64
+(WS_VERSION=v1.9.9 run)
+verify 1.9.9 macos-arm64
 reject v9.9.9
 reject --help-me
 reject v3.0.0-rc.1
-export FAIL_BUILD=1
+(ARCH=unknown reject)
+printf 'corrupt' >> "$releases/download/v1.10.0/workstation-1.10.0-macos-arm64.tar.gz"
 reject latest
-[ "$("$WS_INSTALL_DIR/ws")" = old ]
-unset FAIL_BUILD
-sh scripts/install.sh 1.10.0
-[ "$("$WS_INSTALL_DIR/ws")" = new ]
+grep -q 'SHA-256 mismatch' "$root/log"
+verify 1.9.9 macos-arm64
+
+export ARCH=x86_64
+run v1.9.9
+verify 1.9.9 macos-amd64
+export OS=Linux
+(WS_VERSION=v1.9.9 run 1.10.0)
+verify 1.10.0 linux-amd64
+export ARCH=aarch64
+run latest
+verify 1.10.0 linux-arm64
+
+# An older release with system packages only must leave the current ws intact.
+printf '%064d  workstation_1.9.9_arm64.deb\n' 0 > "$releases/download/v1.9.9/SHA256SUMS"
+reject v1.9.9
+grep -q 'linux-arm64 archive' "$root/log"
+verify 1.10.0 linux-arm64

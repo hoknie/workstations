@@ -69,7 +69,7 @@ test("changelog separates pending changes and reachable stable tags", (t) => {
   assert.throws(() => notes("v9.0.0"));
 });
 
-test("release reruns preserve title and manual notes and require all six assets", (t) => {
+test("release reruns preserve title and manual notes and require all eight assets", (t) => {
   const { cwd, run, write, read, env } = fixture(t);
   Object.assign(env, {
     TAG: "v0.1.0",
@@ -80,6 +80,8 @@ test("release reruns preserve title and manual notes and require all six assets"
   const files = [
     "workstation-0.1.0-macos-amd64.tar.gz",
     "workstation-0.1.0-macos-arm64.tar.gz",
+    "workstation-0.1.0-linux-amd64.tar.gz",
+    "workstation-0.1.0-linux-arm64.tar.gz",
     "workstation_0.1.0_amd64.deb",
     "workstation_0.1.0_arm64.deb",
     "workstation-0.1.0-1.x86_64.rpm",
@@ -102,7 +104,7 @@ if [ "$1" = release ]; then
   test "$2" = upload
   test "$3" = v0.1.0
   shift 6
-  test "$#" = 7
+  test "$#" = 9
   for asset do test -f "$asset"; done
   exit 0
 fi
@@ -115,13 +117,21 @@ fi
 `,
   );
   const publish = () => run(process.execPath, resolve("scripts/publish.mjs"));
-  assert.throws(publish);
-  for (const file of files) write("dist/" + file, "package");
+  const missing = "workstation-0.1.0-linux-arm64.tar.gz";
+  for (const file of files) {
+    if (file !== missing) write("dist/" + file, "package");
+  }
+  assert.throws(publish, /linux-arm64/);
+  write("dist/" + missing, "package");
   publish();
   const patch = JSON.parse(read("patch.json"));
   assert.deepEqual(Object.keys(patch), ["body"]);
   assert.match(patch.body, /Manual intro[\s\S]*First notes/);
-  assert.equal(read("dist/SHA256SUMS").trim().split("\n").length, 6);
+  const sums = read("dist/SHA256SUMS").trim().split("\n");
+  assert.deepEqual(
+    sums.map((line) => line.split("  ")[1]),
+    files,
+  );
   write(
     "release.json",
     JSON.stringify({

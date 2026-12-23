@@ -1,11 +1,22 @@
+mod support;
+
 use std::{
     fs,
     io::{Read, Write},
-    net::{TcpListener, TcpStream},
+    net::TcpStream,
     path::PathBuf,
     process::Command,
     time::Duration,
 };
+use tokio::net::TcpSocket;
+
+// A concurrent process launch can briefly keep a listener alive after drop.
+// Reserve the port without ever accepting connections.
+fn reserve_port() -> TcpSocket {
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.bind(([127, 0, 0, 1], 0).into()).unwrap();
+    socket
+}
 
 struct Project(PathBuf);
 
@@ -42,7 +53,7 @@ fn dashboard_detaches_reuses_and_stops_without_node_or_cargo() {
     fs::create_dir(&project.0).unwrap();
     let config = project.0.join("workspace.yaml");
     fs::write(&config, "version: 1\nscopes:\n  default: local\n  registry:\n    local: {type: local}\nservices:\n  api: {control: {command: demo}}\n").unwrap();
-    let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let occupied = reserve_port();
     let port = occupied.local_addr().unwrap().port().to_string();
     let conflict = project.ws().args(["--port", &port]).output().unwrap();
     assert!(!conflict.status.success());
@@ -130,7 +141,7 @@ env: {vars: {API_SECRET: private-marker}}
 services:
   existing:
     control:
-      local: {read_only: false, run: 'echo existing-log && exec sleep 25'}
+      local: {read_only: false, run: 'echo existing-log && touch log-ready && exec sleep 25'}
   fresh:
     control:
       local: {read_only: false, run: 'echo first && exec sleep 25'}
@@ -167,6 +178,7 @@ services:
     let mut denied = connect(host, "invalid");
     assert!(matches!(denied.read().unwrap(), Message::Close(_)));
     assert!(cli(&["up", "existing"]).status.success());
+    support::wait_for_log_marker(&p.0);
     let mut first = connect(host, key);
     receive(&mut first, |v| v["type"] == "ready");
     first
@@ -252,14 +264,14 @@ fn configured_dashboard_url_survives_restart_and_cli_can_override_port() {
                 .success()
         );
     }
-    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = listener.local_addr().unwrap().port();
+    let reserve = reserve_port();
+    let port = reserve.local_addr().unwrap().port();
     write(&port.to_string());
     assert!(!p.ws().output().unwrap().status.success());
     let temporary = p.run(&["--port", "0"]);
     assert!(!temporary.contains(&format!(":{port}/")));
     p.run(&["stop"]);
-    drop(listener);
+    drop(reserve);
     let url = p.run(&[]);
     assert!(url.contains(&format!("127.0.0.1:{port}/#")));
     p.run(&["stop"]);
@@ -364,7 +376,7 @@ fn snapshot_server_controls_share_private_state_with_cli() {
 fn separate_snapshot_port_exposes_only_authenticated_public_addresses() {
     let p = Project(PathBuf::from("/tmp").join(format!("ws-{}", uuid::Uuid::new_v4())));
     fs::create_dir(&p.0).unwrap();
-    let reserve = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let reserve = reserve_port();
     let addr = reserve.local_addr().unwrap();
     let port = addr.port();
     fs::write(

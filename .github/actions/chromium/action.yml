@@ -1,0 +1,16 @@
+name: Prepare Chromium
+description: Cache the Chromium headless shell for the installed Playwright version.
+runs:
+  using: composite
+  steps:
+    - id: playwright
+      shell: bash
+      working-directory: web
+      run: node -p "'version=' + require('playwright/package.json').version" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+    - name: Ensure the matching headless shell is installed
+      shell: bash
+      run: npm --prefix web exec -- playwright install --only-shell chromium

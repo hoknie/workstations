@@ -3,7 +3,8 @@ import { test } from "node:test";
 
 import { connect } from "#api/socket";
 
-test("socket correlates concurrent requests, accepts pushes and never replays mutations", async () => {
+test("socket correlates concurrent requests, accepts pushes and never replays mutations", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const clients = [];
   class Socket {
     static OPEN = 1;
@@ -56,7 +57,10 @@ test("socket correlates concurrent requests, accepts pushes and never replays mu
     ws.close();
     await assert.rejects(startup, { reconnecting: true });
     assert.equal(events.at(-1).type, "disconnected");
-    await new Promise((resolve) => setTimeout(resolve, 550));
+    t.mock.timers.tick(499);
+    assert.equal(clients.length, 1);
+    t.mock.timers.tick(1);
+    assert.equal(clients.length, 2);
     const next = clients[1];
     next.onopen();
     next.push({ type: "ready", active: { id: "running" } });

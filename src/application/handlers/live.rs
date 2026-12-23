@@ -98,11 +98,14 @@ impl Hub {
         ensure!(state.current.is_none(), Diagnostic::workstation_busy());
         let id = Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
-        let start = json!({
+        let mut start = json!({
             "type": "started", "id": id, "requestId": request_id,
             "action": input.action, "names": input.names,
             "profile": profile, "nextProfile": input.next_profile,
         });
+        if input.action == "action" {
+            start["task"] = json!(input.task);
+        }
         let _ = self.events.send(start.clone());
         state.current = Some(Operation {
             id,

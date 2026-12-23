@@ -46,11 +46,16 @@ browser-check:
     @cargo build --locked --bin ws
     @WS_TEST_BIN="$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)/ws" npm --prefix web run test:browser
 
-# Exercise the built CLI, dashboard and installer in isolated workspaces
-integration-check:
+# Test the CLI and dashboard API in isolated workspaces
+api-check:
     @cargo test --locked --test workstation --test dashboard
-    @just browser-check
+
+# Test the installer with local release fixtures
+installer-check:
     @sh tests/install.sh
+
+# Run the same integration checks as the release workflow
+integration-check: api-check installer-check browser-check
 
 # Verify sources, fixtures and libraries without invoking ws
 check:

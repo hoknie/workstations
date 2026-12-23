@@ -24,7 +24,7 @@
   },
   "scripts": {
     "build": "esbuild src/main.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/app.js",
-    "test:browser": "playwright test tests/browser --max-failures=1 --workers=1 --reporter=list",
+    "test:browser": "playwright test tests/browser --max-failures=1 --fully-parallel --workers=\"${PLAYWRIGHT_WORKERS:-1}\" --reporter=list",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",
     "format": "prettier --write .",

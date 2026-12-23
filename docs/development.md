@@ -43,6 +43,8 @@ Run **`just integration-check`** separately to exercise the built program.
 | --- | --- | --- |
 | Rust libraries | `cargo test --workspace --locked --lib` | Unit tests, request handling and bundled configurations |
 | CLI and dashboard | `just integration-check` | CLI fixtures, WebSockets, browser tests and the offline installer |
+| CLI and API | `just api-check` | Isolated CLI and dashboard API fixtures |
+| Installer | `just installer-check` | Offline installation and upgrades |
 | Dashboard source | `just web-check` | Imports, hardcoded UI text, static translation keys and formatting |
 | UI logic and catalogs | `node --test web/tests/*.test.mjs` | Rendering, state, translations, placeholders and server error codes |
 | Browser behavior | `just browser-check` | Embedded dashboard, reconnects and profile changes in Chromium |
@@ -143,13 +145,28 @@ uses a temporary home directory, disposable local processes and a free
 loopback port. It can disconnect the WebSocket while keeping HTTP available
 so a tab can reload during an outage.
 
+Browser tests use one worker locally by default. Run
+`PLAYWRIGHT_WORKERS=4 just browser-check` to match the release workflow.
+Playwright distributes individual tests across workers, including tests in
+the same file. Use one worker when debugging a timing issue.
+
+The [CI workflow](../.github/workflows/ci.yml) and
+[release workflow](../.github/workflows/release.yml) share npm and Rust
+dependency caches for checks. Main branch pushes also warm the Chromium
+cache for release tags. The cache follows the Playwright version, OS and
+architecture. Linux system dependencies are installed on each browser runner.
+Native packages use separate Rust caches per runner.
+
 | Suite | What it exercises |
 | --- | --- |
+| [Custom actions](../web/tests/browser/actions.spec.mjs) | Confirm or decline named actions. Follow stdout and stderr across tabs, reloads and WebSocket outages. Verify cancellation, failures, permissions, command history and the lifetime of child processes. |
+| [Activity history](../web/tests/browser/history.spec.mjs) | Cross the 15-entry limit, inspect results and logs, then reload to verify that only summaries remain. Disconnect tabs before completion and recover the matching result without duplicate entries. |
 | [Manual bindings](../web/tests/browser/bindings.spec.mjs) | Apply, replace and reset overrides across two tabs, reloads and WebSocket outages. Check draft edits, field inheritance, profile and resource isolation, live previews and continued execution of the original process. |
 | [Filters](../web/tests/browser/filters.spec.mjs) | Two tabs independently keep, edit or reset filters. The tests reload either, both or neither tab and verify the visible rows after reconnecting, including empty results. |
 | [Logs](../web/tests/browser/logs.spec.mjs) | Two local processes emit numbered batches on stdout and stderr. Check pagination, filtering, scroll position, delayed replies and independent live streams across disconnects and reloads. |
 | [Profiles](../web/tests/browser/profiles.spec.mjs) | A hook pauses startup between dependent processes. Tests reload, disconnect or close tabs during a switch, then verify progress, log order and actual process state after completion or cancellation. |
 | [Resource controls](../web/tests/browser/resources.spec.mjs) | Start, stop and restart individual processes and selections. Compare two tabs with CLI state, process IDs and hook order. Exercise reconnects before and after completion, cancellation, failed hooks and retries. |
+| [Stack controls](../web/tests/browser/lifecycle.spec.mjs) | Start and stop a dependency chain from the dashboard. Interrupt either tab between hooks, recover progress and logs, cancel startup and verify reverse cleanup. Check manual starts, partial failures and retries against the CLI. |
 
 To reproduce a single failure, copy a distinctive part of its test name
 into `--grep`. The fixture changes directories, so pass an absolute path
@@ -184,8 +201,9 @@ YAML files must point to `../assets/workspace.schema.json` through their
    Set the release title and add any manual notes. Choose **Publish release**.
 
 GitHub creates the tag during publication. The workflow uses that commit,
-checks the version and runs both check suites. It attaches two macOS archives,
-two Debian packages, two RPMs and `SHA256SUMS` after all builds succeed.
+checks the version and runs both check suites. After all builds succeed, it attaches
+four tar.gz archives (macOS and Linux for AMD64 and ARM64), two Debian
+packages, two RPMs and `SHA256SUMS`.
 See [package installation](getting-started/install.md#install-a-release-package)
 for architectures and filenames. Allow the workflow to finish before sharing
 the download links. The release must allow asset uploads after publication.
@@ -204,18 +222,19 @@ only the generated Changelog block in the description. Rerunning the workflow
 replaces that block and same-named assets, preserving the title and manual
 text outside the markers. Neither command creates tags or commits.
 
-### Verify the source installer locally
+### Verify the release installer locally
 
-For a tag already fetched into your checkout, test installation into a
-temporary directory. Replace `v0.1.0` with the tag to test.
+Run `just installer-check` to test the [installer](../scripts/install.sh)
+against an offline release mirror. To try a published package without
+replacing your installed copy, use a temporary directory.
 
 ```sh
 test_bin=$(mktemp -d)
-WS_REPO="$PWD" WS_INSTALL_DIR="$test_bin" sh scripts/install.sh v0.1.0
+WS_INSTALL_DIR="$test_bin" sh scripts/install.sh v0.1.1
 "$test_bin/ws" --version
 "$test_bin/ws" --example check
 ```
 
-The [one-line installer](getting-started/install.md#install-the-latest-stable-tag)
-downloads the script from `main` and builds the tagged source independently
-of the prebuilt packages.
+The [one-line installer](getting-started/install.md#install-the-latest-release)
+downloads the script from `main`. It uses the published packages and
+`SHA256SUMS`, so a Git tag alone is insufficient.

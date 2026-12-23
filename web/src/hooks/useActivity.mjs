@@ -6,16 +6,16 @@ import {
   serializeActivity,
 } from "#model/activity";
 
-export function useActivity(job) {
+export function useActivity(job, recovered) {
   const [items, setItems] = useState(() =>
     restoreActivity(sessionStorage.getItem("ws.activity")),
   );
+  const completed = job?.complete ? job : recovered;
   useEffect(() => {
-    if (job?.complete) {
-      const now = Date.now();
-      setItems((old) => recordActivity(old, job, now));
-    }
-  }, [job]);
+    if (!completed) return;
+    const now = Date.now();
+    setItems((old) => recordActivity(old, completed, now));
+  }, [completed]);
   useEffect(() => {
     try {
       sessionStorage.setItem("ws.activity", serializeActivity(items));
