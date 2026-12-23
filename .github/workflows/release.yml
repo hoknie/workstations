@@ -74,7 +74,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - runner: ubuntu-24.04-arm
+            target: aarch64-apple-darwin
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    name: package (${{ matrix.target }})
+    env:
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.check.outputs.version }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -90,24 +100,26 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: ${{ matrix.runner }}
-      - name: Build and smoke-test native packages
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
+          key: ${{ matrix.target }}
+      - run: rustup target add "$TARGET"
+      - name: Build Linux binary
+        if: endsWith(matrix.target, '-linux-musl')
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            sudo apt-get update
-            sudo apt-get install -y musl-tools rpm
-            target="$(uname -m)-unknown-linux-musl"
-            rustup target add "$target"
-          else
-            target=aarch64-apple-darwin
-          fi
-          cargo build --locked --release --bin ws --target "$target"
-          bash scripts/package.sh "target/$target/release/ws" "$VERSION" dist
+          sudo apt-get update
+          sudo apt-get install -y musl-tools rpm
+          cargo build --locked --release --bin ws --target "$TARGET"
+      - name: Cross-compile for Apple Silicon
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          source "$RUNNER_TEMP/zigbuild/bin/activate"
+          pip install cargo-zigbuild==0.25.1 ziglang==0.15.2
+          cargo zigbuild --locked --release --bin ws --target "$TARGET"
+      - name: Verify and package binary
+        run: bash scripts/package.sh "target/$TARGET/release/ws" "$VERSION" dist "$TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-${{ matrix.runner }}
+          name: package-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
           retention-days: 7
