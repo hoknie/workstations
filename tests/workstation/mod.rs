@@ -1,3 +1,4 @@
+mod auto_complete;
 mod discovery;
 mod fixture;
 mod includes;

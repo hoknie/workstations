@@ -3,6 +3,7 @@ mod arguments;
 mod auto_complete;
 mod command;
 mod dashboard;
+mod jetbrains;
 mod output;
 mod run;
 mod serve;
