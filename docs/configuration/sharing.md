@@ -1,6 +1,6 @@
 # Share resources
 
-Use the Admin tab or `ws admin` to manage access to `GET /api/v1/snapshot`. Run `ws ui` on the server. The dashboard stays on 127.0.0.1. All valid tokens can read local status, health and endpoints. Only named tokens can grant additional operations. Requests require the `Authorization: Bearer <token>` header. Publication is disabled in the example.
+Use the Admin tab or `ws server` to manage access to `GET /api/v1/snapshot`. Run `ws ui` on the server. The dashboard stays on 127.0.0.1. All valid tokens can read local status, health and endpoints. Only named tokens can grant additional operations. Requests require the `Authorization: Bearer <token>` header. Publication is disabled in the example.
 
 For a development server at 10.20.0.5, adapt the interface and certificate settings below.
 
@@ -20,12 +20,12 @@ Clients must resolve `public_host` and trust a certificate matching that name. I
 With only a port configured, the host defaults to 127.0.0.1. With only a host, the port defaults to 7311. Legacy configurations without network fields serve the API on the dashboard port. Restart the dashboard after changing the address or certificate. Local enable and disable commands take effect within a second.
 
 ```sh
-ws admin status     # Show settings and token availability
-ws admin generate   # Rotate the legacy status-only key
-ws admin enable     # Enable authenticated access
-ws admin disable    # Block access and keep the token
-ws admin revoke     # Revoke the legacy key
-ws admin reset      # Restore the YAML mode and keep the token
+ws server status     # Show settings and token availability
+ws server token generate   # Rotate the legacy status-only key
+ws server enable     # Enable authenticated access
+ws server disable    # Block access and keep the token
+ws server token revoke     # Revoke the legacy key
+ws server reset      # Restore the YAML mode and keep the token
 ```
 
 Save the new token immediately. It is shown only once. `~/.ws-ui/` stores token hashes, grants and the local mode override. Changes made in Admin or the CLI persist across restarts until `reset`. Access remains closed when the server is enabled without a token.
@@ -39,15 +39,15 @@ Admin defaults to 30 days. Choose a lifetime at issuance or rotation (up to 365 
 The CLI equivalent uses full IDs and replaces the entire grant list on update.
 
 ```sh
-ws admin generate --name developer --ttl-seconds 604800 --grant i:db=logs,restart --grant api=logs
-ws admin update --name developer --grant i:db=logs
-ws admin update --name developer --status-only
-ws admin status
-ws admin revoke --name developer
+ws server token generate developer --ttl-seconds 604800 --grant i:db=logs,restart --grant api=logs
+ws server token update developer --grant i:db=logs
+ws server token update developer --status-only
+ws server token list
+ws server token revoke developer
 ```
 
 Alternatively define a policy under `server` and issue it with
-`ws admin generate --name operator`. Keep secrets out of YAML.
+`ws server token generate operator`. Keep secrets out of YAML.
 
 ```yaml
 server:
@@ -104,8 +104,8 @@ Check the result with `ws -p shared-data status --json`. The API returns `public
 
 ## Check a connection
 
-1. Run `ws admin status` on the publishing machine. Check the URL, mode and token status.
+1. Run `ws server status` on the publishing machine. Check the URL, mode and token status.
 2. Run `ws -p shared-data status --json` on the client. Look for the shared scope and the advertised database address.
 3. If the address is correct but an application cannot connect, check that the service itself accepts connections from the client. The snapshot server does not proxy traffic.
 
-To stop sharing immediately, run `ws admin disable`. Rotate a lost key in Admin and update each client. Keep the dashboard URL private even when sharing a snapshot.
+To stop sharing immediately, run `ws server disable`. Rotate a lost key in Admin and update each client. Keep the dashboard URL private even when sharing a snapshot.

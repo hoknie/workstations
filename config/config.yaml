@@ -5,7 +5,7 @@ name: Workstation
 server:
   host: 127.0.0.1
   port: 7311
-  enabled: false # Snapshot API. Generate a token with ws admin generate.
+  enabled: false # Snapshot API. Generate a token with ws server token generate.
 ui:
   port: 7310 # Fixed dashboard port. Use 0 for an available port.
 env:

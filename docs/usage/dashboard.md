@@ -16,6 +16,41 @@ In the [sample workspace](../getting-started/first-service.md), choose
 **Resources > Hello API > Start**. Wait for **Healthy** and open the endpoint.
 Expect `hello`. Use **Stop** to shut down the API.
 
+**Start** and **Restart** proceed immediately when all required dependencies
+are ready. Otherwise the dialog lists the dependencies that are not ready.
+Choose **with dependencies** to start them in order. Restart stops only the
+selected service. Both actions reuse running dependencies without repeating
+their startup hooks or Compose startup. A new consumer can still need initial
+database setup. Choose **without dependencies** to diagnose the service in isolation.
+This skips dependency startup and readiness checks, including Compose dependency
+startup. The service still runs its own hooks and health checks. Open **Logs**
+to see any connection errors.
+
+## Control the stack, a group or checked rows
+
+**Start stack**, **Restart stack** and **Stop stack** cover the active profile
+regardless of search or status filters. Start respects the resolved autostart
+settings. Restart and stop include manually started resources. Command-only
+resources are excluded from stack controls.
+
+Select one entry under **Groups**. The header switches from stack controls to
+**Start group**, **Restart group** and **Stop group**. Review the target list
+before confirming. Search, environment and status filters only change the list
+below. Use the row checkboxes to act on a subset.
+
+All three sets of controls use the same rules. **Start** acts only on
+stopped resources, including containers that have not been created yet.
+**Stop** and **Restart** act only on running resources. Restart leaves stopped
+dependencies untouched. Each button counts eligible resources and is disabled
+when its count is zero.
+
+Each count respects the permissions of the active profile. Remote API resources
+require individual commands. Clear the group filter to return to stack controls.
+
+If required dependencies outside the selection are not ready, **Start** lists
+them once in the confirmation dialog. **Start without dependencies** keeps the
+selected resources in dependency order and skips the rest.
+
 ## Diagnose a failed start
 
 Open **Activity history** in the header and expand the failed operation. Check the first

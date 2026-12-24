@@ -50,13 +50,13 @@ The launch command starts the actual server.
 ## 2. Validate and start
 
 ```sh
-ws check
+ws config check
 ws up api
 ws status
 curl -fsS http://127.0.0.1:8090
 ```
 
-Check that `ws check` reports your file and one resource. After startup,
+Check that `ws config check` reports your file and one resource. After startup,
 `ws status` should show a running, healthy API and curl should print `hello`.
 
 ## 3. Inspect it

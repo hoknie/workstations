@@ -21,8 +21,8 @@ name: ${COMPOSE_PROJECT_NAME} # Workspace name, formerly scopes.name.
 server:
   host: 127.0.0.1
   port: 7311
-  enabled: false # Generate a status token with ws admin generate.
-  # tokens: # Issue with ws admin generate --name developer
+  enabled: false # Generate a status token with ws server token generate.
+  # tokens: # Issue with ws server token generate developer
   #   developer:
   #     "i:kafka": [logs]
   # For network access set the interface IP and configure a certificate for public_host.

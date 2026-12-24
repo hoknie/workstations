@@ -8,7 +8,7 @@ Clippy and `just`. From the repository root, run
 ```sh
 npm --prefix web ci
 just dev
-./ws --example check
+./ws --example config check
 ./ws --example ui restart --port 0
 ```
 
@@ -23,12 +23,19 @@ Cargo embeds the dashboard. Rebuild after edits and restart the panel.
 
 Run `just check` before submission. It covers formatting, Clippy, Rust
 libraries, dashboard checks, tests, release scripts and documentation.
-Run `just integration-check` separately to exercise the executable.
+CI and releases run the Chromium golden set. Run `just nightly-check` locally
+for the [full suite](../.github/workflows/nightly.yml) scheduled at 02:17 UTC.
+
+Local Just checks and `npm --prefix web run test:browser` use a temporary
+copy of the working tree, including uncommitted changes and new non-ignored
+files. Each run builds its own binary. Failed browser runs keep reports in
+`web/test-results/run-*/`. GitHub Actions uses its own checkout.
 
 | Integration subset | Coverage |
 | --- | --- |
 | `just api-check` | CLI, HTTP and WebSocket fixtures |
 | `just installer-check` | Offline installation and upgrades |
+| `just golden-check` | Fast Chromium tests marked `@golden` |
 | `just browser-check` | [Chromium scenarios](../web/tests/browser/) on temporary stacks |
 
 Install Chromium once with `npm --prefix web exec -- playwright install --only-shell chromium`.
@@ -39,12 +46,18 @@ Live Docker, SSH and project services require separate environments.
 
 Run `just docs-check` for local links, heading fragments and schema paths.
 Both repository samples reference `../assets/workspace.schema.json` relative
-to their YAML file. External URLs and code blocks are skipped.
+to their YAML file. The link checker skips external URLs and code blocks.
+
+Run `cargo test --locked --lib cli::documentation` to check command syntax
+alone. This runs in `just check`. Write inline commands in backticks or start
+a shell example line with `ws` or `./ws`. In YAML comments and schema
+descriptions, use backticks or end the sentence with the command.
+Clap parses the examples without running them or resolving resource IDs.
 
 ## Publish a release
 
 1. Update the workspace version in `Cargo.toml` and refresh `Cargo.lock`.
-2. Run both check suites and push the reviewed release commit.
+2. Run `just check` and `just golden-check`, then push the reviewed release commit.
 3. Publish a GitHub release with the matching `vX.Y.Z` tag on that commit.
    Allow asset uploads and wait for the [workflow](../.github/workflows/release.yml)
    to attach the archives, Debian and RPM packages and `SHA256SUMS`.
