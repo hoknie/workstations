@@ -1,0 +1,24 @@
+.confirmation {
+  justify-content: flex-end;
+}
+.confirmationTargets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 45dvh;
+  overflow: auto;
+  border-block: var(--border);
+}
+.confirmationTargets li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--space-8) 0;
+  gap: var(--space-8);
+}
+.confirmationTargets li + li {
+  border-top: var(--border);
+}
+.confirmationTargets code {
+  color: var(--sub);
+}
