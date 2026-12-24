@@ -4,6 +4,20 @@
 
 ### Features
 
+- Filters update (7c5759a)
+- Added logs tail and links in schema (941bf2f)
+- Added sync cmd (59f3e0b)
+- Test fix (aaa7a6f)
+- Added extended schema support (f6e7200)
+
+### Other changes
+
+- Update workspace.schema.json (45ee619)
+
+## v0.1.3
+
+### Features
+
 - Updated server api and small refactoring (48b673a)
 - Updated server api (84f7f47)
 - Extended configs and updated map (77e6cb6)
