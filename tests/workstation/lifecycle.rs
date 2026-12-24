@@ -65,6 +65,45 @@ services:
 }
 
 #[test]
+fn standalone_start_keeps_endpoint_variables_and_checks_permissions() {
+    let f = Fixture::new(
+        r#"
+services:
+  dep:
+    endpoints: {http: {url: 'http://localhost:1234'}}
+    control: {command: 'echo dep >> trace', read_only: false}
+  api:
+    dependencies: [dep]
+    control: {command: 'echo ${services.dep.endpoints.http.url} >> trace', read_only: false}
+  denied:
+    control: {command: 'echo denied >> trace', read_only: true}
+"#,
+    );
+    for targets in [vec![], vec!["api", "denied"], vec!["denied"]] {
+        let mut args = vec!["up", "--no-deps"];
+        args.extend(targets);
+        assert!(!f.run(&args).status.success());
+    }
+    f.ok(&["up", "--no-deps", "api"]);
+    let trace = f.0.join("trace");
+    assert_eq!(
+        fs::read_to_string(&trace).unwrap(),
+        "http://localhost:1234\n"
+    );
+    f.ok(&["up", "--no-deps", "api", "dep", "api"]);
+    assert_eq!(
+        fs::read_to_string(&trace).unwrap(),
+        "http://localhost:1234\ndep\nhttp://localhost:1234\n"
+    );
+    fs::write(&trace, "").unwrap();
+    f.ok(&["up", "api"]);
+    assert_eq!(
+        fs::read_to_string(trace).unwrap(),
+        "dep\nhttp://localhost:1234\n"
+    );
+}
+
+#[test]
 fn compose_template_uses_exact_service_and_project() {
     use std::os::unix::fs::PermissionsExt;
     let f = Fixture::new(
@@ -92,6 +131,30 @@ services:
             .unwrap()
             .contains("compose -f compose.yml -p project-x up -d --no-deps -- jobs")
     );
+    let config = f.0.join("workspace.yaml");
+    let source = fs::read_to_string(&config).unwrap();
+    fs::write(
+        config,
+        source.replace(
+            "services: [jobs]",
+            "services: [jobs]\n        include_dependencies: true",
+        ),
+    )
+    .unwrap();
+    let calls = f.0.join("calls");
+    fs::write(&calls, "").unwrap();
+    f.ok(&["--set", &path, "up", "--no-deps", "worker"]);
+    assert!(
+        fs::read_to_string(&calls)
+            .unwrap()
+            .contains("up -d --no-deps -- jobs")
+    );
+    fs::write(&calls, "").unwrap();
+    f.ok(&["--set", &path, "restart", "--no-deps", "worker"]);
+    let restarted = fs::read_to_string(&calls).unwrap();
+    assert!(restarted.contains("stop") && restarted.contains("up -d --no-deps -- jobs"));
+    f.ok(&["--set", &path, "up", "worker"]);
+    assert!(fs::read_to_string(calls).unwrap().contains("up -d -- jobs"));
 }
 
 #[test]
@@ -143,6 +206,7 @@ services:
         r#"#!/bin/sh
 case " $* " in
   *" exec "*)
+    test ! -f forbid-setup || exit 1
     test "$WS_DB_NAME" = worker || exit 1
     cat >/dev/null
     if [ -n "$WS_DB_PASSWORD" ]; then
@@ -169,6 +233,15 @@ esac
         .unwrap();
     let snapshot = f.ok(&["--set", &path, "status", "--json"]);
     f.ok(&["--set", &path, "up", "i:postgres"]);
+    fs::write(f.0.join("forbid-setup"), "").unwrap();
+    fs::remove_file(f.0.join("prepared")).unwrap();
+    f.ok(&["--set", &path, "restart", "worker"]);
+    assert!(f.0.join("prepared").exists());
+    f.ok(&["--set", &path, "stop", "worker"]);
+    fs::remove_file(f.0.join("prepared")).unwrap();
+    f.ok(&["--set", &path, "up", "worker"]);
+    assert!(f.0.join("prepared").exists());
+    fs::remove_file(f.0.join("forbid-setup")).unwrap();
     f.ok(&["--set", &path, "stop", "worker", "other", "legacy"]);
     assert!(!snapshot.contains(password));
     assert!(f.0.join("prepared").exists());

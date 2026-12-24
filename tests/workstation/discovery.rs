@@ -16,18 +16,21 @@ fn workspace_discovery_prefers_explicit_then_local_then_home() {
     };
     write(home.join("workspace.yaml"), "home_app");
     write(f.0.join("config.yaml"), "explicit_app");
-    assert!(f.ok(&["-c", "config.yaml"]).contains("explicit_app"));
-    assert!(!f.run(&["-c", "missing.yaml"]).status.success());
-    assert!(f.ok(&[]).contains("local_app"));
+    assert!(
+        f.ok(&["-c", "config.yaml", "status"])
+            .contains("explicit_app")
+    );
+    assert!(!f.run(&["-c", "missing.yaml", "status"]).status.success());
+    assert!(f.ok(&["status"]).contains("local_app"));
     fs::write(&local, "invalid: [").unwrap();
-    assert!(!f.run(&["check"]).status.success());
+    assert!(!f.run(&["config", "check"]).status.success());
     fs::remove_file(&local).unwrap();
     std::os::unix::fs::symlink("missing.yaml", &local).unwrap();
-    assert!(!f.run(&["check"]).status.success());
+    assert!(!f.run(&["config", "check"]).status.success());
     fs::remove_file(&local).unwrap();
-    assert!(f.ok(&[]).contains("home_app"));
+    assert!(f.ok(&["status"]).contains("home_app"));
     assert!(
-        f.ok(&["--example", "check"])
+        f.ok(&["--example", "config", "check"])
             .contains("config.example.yaml")
     );
 }
@@ -42,7 +45,10 @@ fn missing_workspace_reports_both_paths_without_using_samples() {
         f.0.join("config/workspace.yaml"),
     )
     .unwrap();
-    let out = f.run(&[]);
+    let help = f.ok(&[]);
+    assert_eq!(help, f.ok(&["--help"]));
+    assert!(help.contains("config") && help.contains("status"));
+    let out = f.run(&["status"]);
     assert!(!out.status.success());
     let error = String::from_utf8(out.stderr).unwrap();
     for hint in [
@@ -73,25 +79,25 @@ fn check_warns_about_stale_schema_without_changing_the_workspace() {
             assert!(warning.contains(part), "{warning}");
         }
     };
-    assert!(f.run(&["check"]).stderr.is_empty());
+    assert!(f.run(&["config", "check"]).stderr.is_empty());
     fs::write(&local, &stale).unwrap();
-    check(&["check"], "ws init --schema");
+    check(&["config", "check"], "ws init --schema");
     assert_eq!(fs::read_to_string(&local).unwrap(), stale);
-    assert!(f.run(&["--example", "check"]).stderr.is_empty());
+    assert!(f.run(&["--example", "config", "check"]).stderr.is_empty());
     f.ok(&["init", "--schema"]);
-    assert!(f.run(&["check"]).stderr.is_empty());
+    assert!(f.run(&["config", "check"]).stderr.is_empty());
 
     fs::write(f.0.join("my config.yaml"), &stale).unwrap();
     check(
-        &["check", "-c", "my config.yaml"],
+        &["config", "check", "-c", "my config.yaml"],
         "ws -c 'my config.yaml' init --schema",
     );
     fs::remove_file(&local).unwrap();
     f.ok(&["init", "--global"]);
     fs::write(f.0.join(".config/workstation/workspace.yaml"), &stale).unwrap();
-    check(&["check"], "ws init --global --schema");
+    check(&["config", "check"], "ws init --global --schema");
     f.ok(&["init", "--global", "--schema"]);
-    assert!(f.run(&["check"]).stderr.is_empty());
+    assert!(f.run(&["config", "check"]).stderr.is_empty());
 }
 
 #[test]
@@ -121,11 +127,11 @@ fn init_adds_and_refreshes_only_the_editor_schema_when_requested() {
     assert_eq!(fs::read_to_string(&home).unwrap(), stale);
     f.ok(&["init", "--global", "--schema"]);
     assert_eq!(fs::read_to_string(&home).unwrap(), expected);
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     f.ok(&["init", "--schema"]);
     f.ok(&["init", "--schema"]);
     assert_eq!(fs::read_to_string(&local).unwrap(), expected);
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
 
     let body =
         format!("# team config\n{HEAD}name: 'My project'  # keep\nenv: {{template: .env.example}}");
@@ -166,13 +172,13 @@ fn init_targets_one_workspace_and_preserves_existing_files() {
     f.ok(&["init", "--global"]);
     assert!(home.is_file() && !local.exists());
     assert!(
-        f.ok(&["check"])
+        f.ok(&["config", "check"])
             .contains(".config/workstation/workspace.yaml")
     );
     fs::write(&home, format!("{HEAD}name: Personal\n")).unwrap();
 
     f.ok(&["init"]);
-    assert!(f.ok(&["check"]).contains("0 resources"));
+    assert!(f.ok(&["config", "check"]).contains("0 resources"));
     assert!(!f.0.join(".env").exists());
     fs::write(&local, format!("{HEAD}name: Project\n")).unwrap();
     f.ok(&["init"]);
@@ -190,7 +196,46 @@ fn init_targets_one_workspace_and_preserves_existing_files() {
     assert!(!f.run(&["init"]).status.success());
     assert_eq!(fs::read_to_string(&local).unwrap(), "invalid: [");
     fs::remove_file(&local).unwrap();
-    assert!(f.ok(&[]).contains("Personal"));
+    assert!(f.ok(&["status"]).contains("Personal"));
     f.ok(&["init"]);
-    assert!(f.ok(&[]).contains("My workspace"));
+    assert!(f.ok(&["status"]).contains("My workspace"));
+}
+
+#[test]
+fn config_render_expands_includes_and_applies_overrides() {
+    let f = Fixture::new("name: base\nservices: !include services.yaml\n");
+    fs::write(
+        f.0.join("services.yaml"),
+        "api: {control: {command: demo}}\n",
+    )
+    .unwrap();
+    fs::write(f.0.join("workspace.local.yaml"), "name: patched\n").unwrap();
+    let yaml = f.ok(&["config", "render"]);
+    assert_eq!(yaml, f.ok(&["config", "render", "--format=yaml"]));
+    let doc: serde_json::Value = yaml_serde::from_str(&yaml).unwrap();
+    let json = f.ok(&["config", "render", "--format=json"]);
+    assert_eq!(
+        doc,
+        serde_json::from_str::<serde_json::Value>(&json).unwrap()
+    );
+    assert_eq!(doc["name"], "patched");
+    assert_eq!(doc["services"]["api"]["control"]["command"], "demo");
+    assert!(
+        !f.run(&["config", "render", "--format=std"])
+            .status
+            .success()
+    );
+    fs::write(f.0.join("services.yaml"), "[").unwrap();
+    let invalid = f.run(&["config", "render"]);
+    assert!(!invalid.status.success() && invalid.stdout.is_empty());
+}
+
+#[test]
+fn removed_top_level_commands_are_rejected_by_the_parser() {
+    let f = Fixture::new("services: {}\n");
+    for name in ["check", "sync", "bind", "admin"] {
+        let output = f.run(&[name, "--help"]);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("unrecognized subcommand"));
+    }
 }

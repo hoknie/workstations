@@ -37,7 +37,8 @@ fn init_auto_complete_is_optional_local_and_repeatable() {
         schema["definitions"]["resource"]["properties"]["control"]["anyOf"][0]["$ref"],
         "#/definitions/includePath"
     );
-    let item = &schema["definitions"]["resource"]["properties"]["dependencies"]["items"];
+    let item =
+        &schema["definitions"]["resource"]["properties"]["dependencies"]["anyOf"][1]["items"];
     let path = regex::Regex::new(item["if"]["pattern"].as_str().unwrap()).unwrap();
     for id in [
         "i:kafka",
@@ -57,7 +58,7 @@ fn init_auto_complete_is_optional_local_and_repeatable() {
     assert!(f.0.join(".idea/watcherTasks.xml").is_file());
     f.ok(&args);
     assert_eq!(original, fs::read_to_string(&workspace).unwrap());
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     assert!(
         !f.run(&["init", "--example", "--auto-complete=jetbrains"])
             .status
@@ -96,7 +97,7 @@ fn init_auto_complete_respects_target_and_existing_watchers() {
     assert!(
         fs::read_to_string(&tasks)
             .unwrap()
-            .contains("sync -c &quot;$ProjectFileDir$/my config.yaml&quot;")
+            .contains("config sync -c &quot;$ProjectFileDir$/my config.yaml&quot;")
     );
     assert!(fs::read_to_string(&custom).unwrap().ends_with(HEAD));
 }
@@ -106,7 +107,7 @@ fn jetbrains_watcher_follows_nested_includes_and_cleans_up() {
     let f = Fixture::new("services: {}\n");
     f.ok(&["init", "--auto-complete=jetbrains"]);
     let sync = || {
-        f.ok(&["sync"]);
+        f.ok(&["config", "sync"]);
     };
     let path = f.0.join("workspace.yaml");
     let original = fs::read_to_string(&path).unwrap();
@@ -116,7 +117,7 @@ fn jetbrains_watcher_follows_nested_includes_and_cleans_up() {
     let empty = fs::read_to_string(&tags).unwrap();
     assert!(empty.contains("./.schemas/tags.schema.json"));
     assert!(empty.ends_with("\n{}\n"));
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     // Legacy filenames use the hash of the schema before the Compose guard.
     use sha2::{Digest, Sha256};
     let mut schema: serde_json::Value =
@@ -143,7 +144,7 @@ fn jetbrains_watcher_follows_nested_includes_and_cleans_up() {
             .unwrap()
             .ends_with("\n{}\n")
     );
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     fs::write(
         &path,
         original.replace("services: {}", "services: !include ./nested/list.yml"),
@@ -183,7 +184,7 @@ fn jetbrains_watcher_follows_nested_includes_and_cleans_up() {
     let edited = template.replace("command: ''", "command: echo ok");
     fs::write(&child, &edited).unwrap();
     sync();
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     assert_eq!(fs::read_to_string(&child).unwrap(), edited);
     fs::write(&path, original).unwrap();
     sync();
@@ -224,7 +225,7 @@ fn vscode_init_installs_local_extension_and_coexists_with_jetbrains() {
     f.ok(&["init", "--auto-complete=jetbrains"]);
     f.ok(&args);
     assert!(f.0.join(".idea/watcherTasks.xml").is_file());
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
 }
 
 #[test]
@@ -259,7 +260,7 @@ fn jetbrains_disambiguates_only_compose_like_includes() {
     fs::write(&groups, services).unwrap();
     f.ok(&["init", "--auto-complete=vscode"]);
     let sync = || {
-        f.ok(&["sync"]);
+        f.ok(&["config", "sync"]);
         fs::read_to_string(&groups).unwrap()
     };
     assert!(!sync().contains("<<:"));
@@ -286,10 +287,10 @@ fn jetbrains_disambiguates_only_compose_like_includes() {
         fs::read_to_string(&compose).unwrap(),
         "services: {api: {image: example}}\n"
     );
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     fs::write(&groups, "# note\r\n---\r\n{services: {}}\r\n").unwrap();
     assert!(sync().ends_with("# note\r\n---\r\n{<<: {}, services: {}}\r\n"));
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     fs::write(&groups, "services: {}\ninfrastructure: {}\n").unwrap();
     assert!(!sync().contains("<<:"));
     fs::write(&groups, "services: !include ./more.yaml\n").unwrap();

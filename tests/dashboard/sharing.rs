@@ -53,7 +53,7 @@ fn snapshot_server_controls_share_private_state_with_cli() {
         assert!(!response.contains(key));
         response.split_whitespace().nth(1).unwrap().to_owned()
     };
-    assert!(!cli(&["--example", "admin", "enable"]).status.success());
+    assert!(!cli(&["--example", "server", "enable"]).status.success());
     let (host, key) = launch();
     let mut socket = connect(&host, &key);
     receive(&mut socket, |v| v["type"] == "ready");
@@ -76,12 +76,12 @@ fn snapshot_server_controls_share_private_state_with_cli() {
     assert_eq!(get(&host, &key, ""), "403");
     assert_eq!(get(&host, &first, "Origin: http://example.test\r\n"), "403");
     assert_eq!(get(&host, &first, ""), "200");
-    let status = cli(&["admin", "--json"]);
+    let status = cli(&["server", "status", "--json"]);
     assert!(status.status.success());
     let data: Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(data["has_token"], true);
     assert!(data.get("token").is_none());
-    let next = cli(&["admin", "generate"]);
+    let next = cli(&["server", "token", "generate"]);
     assert!(next.status.success());
     let next = String::from_utf8(next.stdout).unwrap();
     let next = next.trim();
@@ -96,10 +96,10 @@ fn snapshot_server_controls_share_private_state_with_cli() {
     fs::write(&yaml, fixture.replace("enabled: false", "enabled: true")).unwrap();
     let (host, _) = launch();
     assert_eq!(get(&host, next, ""), "200");
-    assert!(cli(&["admin", "revoke"]).status.success());
+    assert!(cli(&["server", "token", "revoke"]).status.success());
     assert_eq!(get(&host, next, ""), "403");
     fs::write(&yaml, fixture.replace("enabled: false", "enabled: 'false'")).unwrap();
-    assert!(!cli(&["check"]).status.success());
+    assert!(!cli(&["config", "check"]).status.success());
 }
 
 #[test]

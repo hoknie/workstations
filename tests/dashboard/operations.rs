@@ -230,5 +230,8 @@ services:
         serde_json::from_str::<Value>(&cli(&["status", "--json"])).unwrap()["profile"],
         "second"
     );
+    cli(&["profile", "switch", "first"]);
+    assert_eq!(cli(&["profile", "current"]).trim(), "first");
+    assert!(trace().ends_with("stop-second\nstart-first\n"));
     cli(&["down"]);
 }

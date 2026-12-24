@@ -21,8 +21,16 @@ services:
       local: {run: 'sleep 1'}
 "#,
     );
-    f.ok(&["profile", "back"]);
-    f.ok(&["bind", "web", "--control", "local", "--scope", "local"]);
+    f.ok(&["profile", "use", "back"]);
+    f.ok(&[
+        "binding",
+        "set",
+        "web",
+        "--control",
+        "local",
+        "--scope",
+        "local",
+    ]);
     let snapshot = || serde_json::from_str::<Value>(&f.ok(&["status", "--json"])).unwrap();
     assert_eq!(snapshot()["profile"], "back");
     let status = snapshot();
@@ -32,13 +40,13 @@ services:
     assert_eq!(web["profile_control"], "command");
     assert_eq!(web["profile_scope"], "other");
     for (key, id) in [("--scope", "missing"), ("--control", "compose")] {
-        assert!(!f.run(&["bind", "web", key, id]).status.success());
+        assert!(!f.run(&["binding", "set", "web", key, id]).status.success());
     }
     assert_eq!(snapshot()["services"][0]["binding"]["control"], "local");
-    f.ok(&["profile"]);
+    f.ok(&["profile", "reset"]);
     assert_eq!(snapshot()["services"][0]["control"], "command");
-    f.ok(&["profile", "back"]);
-    f.ok(&["bind", "web"]);
+    f.ok(&["profile", "use", "back"]);
+    f.ok(&["binding", "reset", "web"]);
     assert!(snapshot()["services"][0]["binding"].is_null());
 }
 
@@ -106,4 +114,72 @@ echo '{"instance":"demo","services":[{"name":"api","kind":"app","state":"running
     fs::write(curl, "#!/bin/sh\necho '{}'\n").unwrap();
     assert!(!invoke("client").status.success());
     assert!(!f.0.join("forbidden").exists());
+}
+
+#[test]
+fn groups_show_help_and_only_explicit_resets_clear_overrides() {
+    let f = Fixture::new(
+        "profiles: {back: {scope: local}}\nservices: {web: {control: {command: demo}}}\n",
+    );
+    f.ok(&["profile", "use", "back"]);
+    for group in ["profile", "config", "binding", "server", "server token"] {
+        assert!(
+            f.ok(&group.split_whitespace().collect::<Vec<_>>())
+                .contains("Usage:")
+        );
+    }
+    assert_eq!(f.ok(&["profile", "current"]).trim(), "back");
+    assert!(f.ok(&["profile", "list"]).contains("* back"));
+    assert!(!f.run(&["profile", "switch", "missing"]).status.success());
+    assert!(!f.run(&["profile", "use", ""]).status.success());
+    assert!(!f.run(&["--port", "0", "status"]).status.success());
+    f.ok(&["binding", "set", "web", "--scope", "local"]);
+    assert!(!f.run(&["binding", "set", "web"]).status.success());
+    let list = || serde_json::from_str::<Value>(&f.ok(&["binding", "list", "--json"])).unwrap();
+    assert_eq!(list()["resources"][0]["binding"]["scope"], "local");
+    assert!(!f.run(&["binding", "show", "missing"]).status.success());
+    f.ok(&["binding", "reset", "web"]);
+    assert_eq!(list()["resources"], serde_json::json!([]));
+    assert!(
+        f.ok(&["binding", "show", "web"])
+            .contains("control=command")
+    );
+}
+
+#[test]
+fn server_commands_manage_grants_without_listing_secrets() {
+    let f = Fixture::new(
+        "server: {enabled: false}\nservices: {api: {control: {local: {run: 'sleep 1', read_only: false}}}}\n",
+    );
+    let server =
+        |action| serde_json::from_str::<Value>(&f.ok(&["server", action, "--json"])).unwrap();
+    assert_eq!(server("enable")["enabled"], true);
+    assert_eq!(server("disable")["enabled"], false);
+    assert_eq!(server("reset")["overridden"], false);
+    assert_eq!(server("status")["enabled"], false);
+    let token = f.ok(&[
+        "server",
+        "token",
+        "generate",
+        "dev",
+        "--grant",
+        "api=logs",
+        "--ttl-seconds",
+        "120",
+    ]);
+    let list = || {
+        let output = f.ok(&["server", "token", "list", "--json"]);
+        assert!(!output.contains(token.trim()));
+        serde_json::from_str::<Value>(&output).unwrap()
+    };
+    assert_eq!(list()["tokens"]["dev"]["grants"]["api"][0], "logs");
+    assert!(
+        !f.run(&["server", "token", "update", "dev"])
+            .status
+            .success()
+    );
+    f.ok(&["server", "token", "update", "dev", "--status-only"]);
+    assert_eq!(list()["tokens"]["dev"]["grants"], serde_json::json!({}));
+    f.ok(&["server", "token", "revoke", "dev"]);
+    assert!(list()["tokens"]["dev"].is_null());
 }

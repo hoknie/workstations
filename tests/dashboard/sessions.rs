@@ -71,7 +71,12 @@ fn dashboard_detaches_reuses_and_stops_without_node_or_cargo() {
     let conflict = project.ws().args(["--port", &port]).output().unwrap();
     assert!(!conflict.status.success());
     assert!(!String::from_utf8_lossy(&conflict.stdout).contains("http://"));
-    let url = project.run(&["--port", "0"]);
+    assert!(project.run(&["status"]).contains("stopped"));
+    let url = project.run(&["start", "--port", "0"]);
+    assert_eq!(
+        project.run(&["status", "--json"]).trim(),
+        r#"{"running":true}"#
+    );
     assert!(url == project.run(&["--port", "0"]));
     let (host, token) = url
         .trim()
@@ -134,7 +139,7 @@ fn configured_dashboard_url_survives_restart_and_cli_can_override_port() {
             !Command::new(env!("CARGO_BIN_EXE_ws"))
                 .current_dir(&p.0)
                 .env("HOME", &p.0)
-                .arg("check")
+                .args(["config", "check"])
                 .output()
                 .unwrap()
                 .status

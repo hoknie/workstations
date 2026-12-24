@@ -59,13 +59,13 @@ fn configured_profile_follows_yaml_until_overridden() {
     let status = |args: &[&str]| serde_json::from_str::<Value>(&f.ok(args)).unwrap();
     let current = || status(&["status", "--json"])["profile"].clone();
     assert_eq!(current(), "first");
-    f.ok(&["profile", "second"]);
+    f.ok(&["profile", "use", "second"]);
     assert_eq!(
         status(&["status", "--json", "-p", "first"])["profile"],
         "first"
     );
     assert_eq!(current(), "second");
-    f.ok(&["profile"]);
+    f.ok(&["profile", "reset"]);
     assert_eq!(current(), "first");
     let change = |id: &str| {
         fs::write(
@@ -78,7 +78,7 @@ fn configured_profile_follows_yaml_until_overridden() {
     assert_eq!(current(), "second");
     for id in ["missing", "''", "42"] {
         change(id);
-        assert!(!f.run(&["check", "-p", "first"]).status.success());
+        assert!(!f.run(&["config", "check", "-p", "first"]).status.success());
     }
 }
 
@@ -91,7 +91,7 @@ fn sample_profiles_and_exact_tags() {
             .output()
             .unwrap()
     };
-    let out = run(&["check"]);
+    let out = run(&["config", "check"]);
     assert!(
         out.status.success(),
         "{}",
@@ -115,4 +115,35 @@ fn sample_profiles_and_exact_tags() {
     assert!(table.contains("compose via SSH (kafka-server) [kafka, kafka-ui] - read only"));
     assert!(table.contains("local / compose [pgsql] - read only"));
     assert!(!run(&["up", "catalog"]).status.success());
+}
+
+#[test]
+fn pending_dependencies_follow_conditions_and_skip_optional_branches() {
+    use serde_json::json;
+    use std::collections::{BTreeMap, BTreeSet};
+    use workspaces::Workspace;
+    let control = json!({"local":{"run":"true","read_only":false}});
+    let doc = json!({
+        "scopes":{"default":"local","registry":{"local":{"type":"local","read_only":false}}},
+        "infrastructure":{"broker":{"control":control}},
+        "services":{
+            "ui":{"control":control,"dependencies":["i:broker",{"service":"cache","optional":true}]},
+            "client":{"control":control,"dependencies":["ui",{"infrastructure":"broker","condition":"healthy"}]},
+            "cache":{"control":control}
+        }
+    });
+    let ws = Workspace::resolve(&doc, "", "development").unwrap();
+    let mut states = BTreeMap::from([
+        ("ui", ("running", "")),
+        ("i:broker", ("running", "starting")),
+    ]);
+    let pending = |name: &str, states: &BTreeMap<_, _>| {
+        ws.pending_dependencies(ws.get(name).unwrap(), states)
+    };
+    assert!(pending("ui", &states).is_empty());
+    assert_eq!(pending("client", &states), BTreeSet::from(["i:broker"]));
+    states.insert("i:broker", ("running", "healthy"));
+    assert!(pending("client", &states).is_empty());
+    states.insert("i:broker", ("stopped", ""));
+    assert_eq!(pending("ui", &states), BTreeSet::from(["i:broker"]));
 }

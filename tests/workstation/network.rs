@@ -41,7 +41,7 @@ services:
         "API_SECRET=\nAPI_PORT=9000\nCACHE=off\n",
     )
     .unwrap();
-    f.ok(&["check"]);
+    f.ok(&["config", "check"]);
     f.ok(&["init", "--global"]);
     let path = home.join(".env");
     let content = fs::read_to_string(&path).unwrap();

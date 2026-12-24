@@ -18,7 +18,10 @@ fn invalid_documents_fail_before_execution() {
         "profiles: {p: {scope: local, overrides: {services: {x: {control: compose}}}}}",
     ] {
         assert!(
-            !Fixture::new(body).run(&["check"]).status.success(),
+            !Fixture::new(body)
+                .run(&["config", "check"])
+                .status
+                .success(),
             "{body}"
         );
     }
@@ -100,4 +103,46 @@ services:
     );
     f.ok(&["up", "api"]);
     assert_eq!(fs::read_to_string(f.0.join("order")).unwrap(), "db\napi\n");
+}
+
+#[test]
+fn check_identifies_nested_fields_without_printing_values() {
+    let f = Fixture::new(
+        r#"
+services:
+  routes:
+    links: {Metrics: 'https://example.invalid/private-token'}
+    control: {command: demo}
+    urls: [true]
+    dependencies: [{service: api, infrastructure: db}]
+  worker:
+    unknown_field: private-token
+server: {port: 65536}
+"#,
+    );
+    let output = f.run(&["config", "check"]);
+    assert!(!output.status.success());
+    let error = String::from_utf8(output.stderr).unwrap();
+    for expected in [
+        "/services/routes/links: expected array, got object",
+        "urls for web addresses",
+        "/services/routes/urls/0: expected string, got boolean",
+        "/services/routes/dependencies/0: choose only one of service, infrastructure",
+        "/services/worker/unknown_field: unknown field",
+        "/services/worker/control: missing required field",
+        "/server/port: must be at most 65535",
+    ] {
+        assert!(error.contains(expected), "{error}");
+    }
+    for unexpected in [
+        "private-token",
+        "oneOf",
+        "anyOf",
+        "/properties/",
+        "/services: expected string",
+    ] {
+        assert!(!error.contains(unexpected), "{error}");
+    }
+    Fixture::new("services: {routes: {urls: 'https://example.invalid', control: {command: demo}}}")
+        .ok(&["config", "check"]);
 }

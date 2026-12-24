@@ -11,9 +11,13 @@ function host(trusted) {
   const vscode = {
     workspace: {
       isTrusted: trusted,
+      workspaceFolders: [{ uri }],
+      createFileSystemWatcher: () => ({ onDidCreate() {}, onDidChange() {}, onDidDelete() {} }),
+      onDidRenameFiles() {},
       getWorkspaceFolder: file => file.path.startsWith(root + '/') ? { uri } : undefined,
       onDidSaveTextDocument: save => { state.save = save; },
       getConfiguration: () => ({
+        inspect: () => ({ workspaceValue: { '.schemas': true } }),
         get: () => ['!keep'],
         update: (key, tags, scope) => {
           assert.equal(key, 'customTags');
@@ -45,7 +49,10 @@ function host(trusted) {
     'node:child_process': { execFile: (...args) => state.jobs.push(args) }
   };
   const script = fs.readFileSync(path.join(__dirname, '../assets/vscode/extension.js'), 'utf8');
-  vm.runInNewContext(script, { exports: api, require: name => mocks[name] });
+  vm.runInNewContext(script, {
+    setTimeout(callback) { state.flush = callback; },
+    clearTimeout() { state.flush = undefined; },
+    exports: api, require: name => mocks[name] });
   state.extensionUri = { path: root + '/.vscode/extensions/workstations-includes' };
   state.activate = () => api.activate(state);
   return state;
@@ -86,13 +93,16 @@ test('relative YAML links, definitions, tag merging and serialized saves', async
   const [bin, args, options, finish] = h.jobs[0];
   assert.equal(bin, 'ws');
   assert.equal(options.cwd, root);
-  assert.deepEqual([...args], ['sync', '-c', 'workspace.yaml']);
+  assert.deepEqual([...args], ['config', 'sync', '-c', 'workspace.yaml']);
   finish(null, '', '');
   assert.equal(h.jobs.length, 1);
   h.save(doc);
   h.save(doc);
   h.save(doc);
+  h.flush();
   assert.equal(h.jobs.length, 2);
+  h.save(doc);
+  h.flush();
   h.jobs[1][3](null, '', '');
   assert.equal(h.jobs.length, 3);
 });
