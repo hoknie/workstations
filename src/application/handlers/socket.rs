@@ -57,12 +57,14 @@ async fn watch(app: App, input: Input, id: String, out: mpsc::Sender<Value>) {
     let mut last = None;
     let mut first = true;
     loop {
-        let result = if first {
+        // A reconnect can start while the peer key is invalid. Keep the log
+        // watch alive and revalidate each request until access returns.
+        let result = if first || logs {
             dispatch(app.clone(), input.clone(), None).await
         } else {
             read(&app, input.clone()).await
         };
-        if first && result.is_err() {
+        if first && !logs && result.is_err() {
             let _ = out.send(response("result", &id, result)).await;
             break;
         }

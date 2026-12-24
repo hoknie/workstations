@@ -176,3 +176,21 @@ pub(super) async fn launch(path: &Path, message: &str, mut cmd: Command) -> Resu
     let _ = child.wait();
     Err(failure)
 }
+
+pub async fn status(path: &Path, json: bool) -> Result<()> {
+    let running = match request(&socket(path)?, "status").await?.as_deref() {
+        // Older dashboards reply "mismatch" to unknown control messages.
+        Some("running" | "mismatch") => true,
+        None => false,
+        _ => bail!("unexpected dashboard response"),
+    };
+    if json {
+        println!("{}", serde_json::json!({"running":running}));
+    } else {
+        println!(
+            "Dashboard is {}",
+            if running { "running" } else { "stopped" }
+        );
+    }
+    Ok(())
+}

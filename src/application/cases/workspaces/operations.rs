@@ -60,8 +60,11 @@ impl<'a> Session<'a> {
         if op == "logs" {
             return self.runtime(ws.get(&roots[0])?)?.logs(log_offset);
         }
+        // Keep dependency metadata available for endpoint interpolation.
+        let standalone = matches!(action, "up_only" | "restart_only");
+        // Order selected dependencies before consumers, even for a partial group.
         let mut order = ws.order(&roots)?;
-        if op == "stop" {
+        if standalone || op == "stop" {
             order.retain(|n| roots.contains(n));
         }
         if op == "stop" && action != "force_stop" {
@@ -77,12 +80,28 @@ impl<'a> Session<'a> {
                 }
             }
         }
-        let required = ws.required(&roots)?;
+        let required = if standalone {
+            roots.iter().cloned().collect()
+        } else {
+            ws.required(&roots)?
+        };
         for name in &order {
-            progress::emit(name, "queued", Diagnostic::queued());
+            if roots.contains(name) {
+                progress::emit(name, "queued", Diagnostic::queued());
+            }
         }
         let mut lines = Report::default();
-        let mut runners = self.prepare_all(&order, &roots, &required, &mut lines)?;
+        let mut reused = BTreeSet::new();
+        let mut runners = self.prepare_all(&order, &roots, &required, &mut lines, &mut reused)?;
+        // Keep reused runtimes for readiness checks and endpoint expansion only.
+        order.retain(|name| !reused.contains(name));
+        let mut database_env = std::collections::BTreeMap::new();
+        for name in &reused {
+            let rt = &runners[name];
+            if rt.r.placement.control["provision_postgres"].is_object() {
+                database_env = rt.postgres_environment(self.env.root, ws, Some(&order))?;
+            }
+        }
         if matches!(op, "stop" | "restart") {
             for n in order.iter().rev().filter(|n| roots.contains(n)) {
                 progress::check()?;
@@ -97,8 +116,6 @@ impl<'a> Session<'a> {
         if op == "stop" {
             return Ok(lines.finish());
         }
-        let mut database_env =
-            std::collections::BTreeMap::<String, infrastructure::environment::Vars>::new();
         let mut launched = Vec::new();
         let mut unavailable = BTreeSet::new();
         let result = (|| -> Result<()> {
@@ -122,10 +139,15 @@ impl<'a> Session<'a> {
                     continue;
                 }
                 let mut start = || -> Result<StartOutcome> {
-                    if !rt.r.dependencies.is_empty() {
+                    let mut dependencies =
+                        rt.r.dependencies
+                            .iter()
+                            .filter(|d| !standalone || required.contains(&d.name))
+                            .peekable();
+                    if dependencies.peek().is_some() {
                         progress::emit(name, "waiting", Diagnostic::checking_dependencies());
                     }
-                    for d in &rt.r.dependencies {
+                    for d in dependencies {
                         if ws.get(&d.name)?.placement.remote {
                             if !d.optional && d.condition == "healthy" {
                                 ensure!(
@@ -144,17 +166,16 @@ impl<'a> Session<'a> {
                             }
                             bail!(Diagnostic::dependency_unavailable(&d.name))
                         };
-                        let condition = if d.condition.is_empty() && !dep.r.placement.readonly {
-                            "started"
-                        } else {
-                            &d.condition
-                        };
+                        let condition = d.wait_condition(dep.r.placement.readonly);
                         if let Err(e) = dep.wait(condition)
                             && !d.optional
                         {
                             return Err(e);
                         }
-                        if d.name == "i:postgres" && !dep.r.placement.readonly {
+                        if d.name == "i:postgres"
+                            && !dep.r.placement.readonly
+                            && !reused.contains(&d.name)
+                        {
                             dep.provision_from_env(rt)?;
                         }
                     }
@@ -164,9 +185,9 @@ impl<'a> Session<'a> {
                         launched.push(name);
                     }
                     progress::check()?;
-                    let outcome = rt.start()?;
+                    let outcome = rt.start(!roots.contains(name))?;
                     if rt.r.placement.control["provision_postgres"].is_object() {
-                        database_env = rt.provision_postgres(self.env.root, ws)?;
+                        database_env = rt.postgres_environment(self.env.root, ws, None)?;
                     }
                     Ok(outcome)
                 };

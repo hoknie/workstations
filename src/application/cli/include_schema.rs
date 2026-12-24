@@ -76,7 +76,7 @@ fn refs(base: &Value, v: &Value, names: &mut BTreeSet<String>) {
 pub(super) fn standalone(base: &Value, s: &Value) -> Value {
     let mut doc = s.clone();
     doc["$schema"] = base["$schema"].clone();
-    if resolve(base, child(s, "services"))["type"] == "object" {
+    if s["properties"]["<<"].is_null() && resolve(base, child(s, "services"))["type"] == "object" {
         doc["properties"]["<<"] =
             json!({"type":"object","maxProperties":0,"additionalProperties":false});
     }
@@ -165,8 +165,17 @@ pub(super) fn generated(base: &Value, name: &str, raw: &str) -> bool {
     expected == doc
 }
 
+// Starter files have no merge, so use the constraints for inline controls.
+fn inline_rules(s: &Value) -> &Value {
+    if s["if"]["not"]["required"][0] == "<<" {
+        &s["then"]
+    } else {
+        s
+    }
+}
+
 fn required(s: &Value) -> Vec<&str> {
-    s["required"]
+    inline_rules(s)["required"]
         .as_array()
         .into_iter()
         .flatten()
@@ -185,7 +194,10 @@ pub(super) fn template(base: &Value, s: &Value) -> Value {
     match s["type"].as_str() {
         Some("object") => {
             let mut keys = BTreeSet::new();
-            for rule in std::iter::once(s).chain(s["allOf"].as_array().into_iter().flatten()) {
+            let rules = inline_rules(s);
+            for rule in
+                std::iter::once(rules).chain(rules["allOf"].as_array().into_iter().flatten())
+            {
                 keys.extend(required(rule));
                 if let Some(options) = rule
                     .get("oneOf")

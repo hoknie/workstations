@@ -1,5 +1,5 @@
 use super::{access::Access, permissions::operation, report::Report, session::Session};
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use infrastructure::peer::PeerSnapshot;
 use infrastructure::{
     environment::{ContextEnv, Vars, expand},
@@ -33,7 +33,7 @@ pub(super) fn execute_locked(
             ensure!(names.len() == 1, Diagnostic::expected_resource())
         }
         "up" | "restart" | "stop" => {}
-        "force_stop" => ensure!(
+        "up_only" | "restart_only" | "force_stop" => ensure!(
             peer.is_none() && !names.is_empty(),
             Diagnostic::invalid_request()
         ),
@@ -55,6 +55,19 @@ pub(super) fn execute_locked(
         selection.bind(profile, name, binding);
     }
     let mut ws = Workspace::selected(doc, profile, &station.mode, &selection)?;
+    if matches!(action, "up_only" | "restart_only") {
+        for name in names {
+            let id = ws.get(name)?.name.clone();
+            let resource = ws
+                .resources
+                .get_mut(&id)
+                .context(Diagnostic::expected_resource())?;
+            ensure!(!resource.placement.remote, Diagnostic::access_denied());
+            if resource.placement.method == "compose" {
+                resource.placement.control["include_dependencies"] = json!(false);
+            }
+        }
+    }
     if peer.is_some() {
         let id = &names[0];
         ensure!(

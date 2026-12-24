@@ -28,6 +28,12 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
             &profile,
             if input.force && input.action == "stop" {
                 "force_stop"
+            } else if input.no_deps {
+                if input.action == "restart" {
+                    "restart_only"
+                } else {
+                    "up_only"
+                }
             } else {
                 &input.action
             },
@@ -75,7 +81,10 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
 // process health check while holding the application's state mutex.
 pub(in crate::handlers) async fn read(app: &App, mut input: Input) -> Result<Value> {
     let mut station = app.station.lock().await.clone();
-    ensure!(!input.force, Diagnostic::invalid_request());
+    ensure!(
+        !input.force && !input.no_deps,
+        Diagnostic::invalid_request()
+    );
     if input.action == "status" {
         input.action = "observe".into();
     }
@@ -100,6 +109,11 @@ pub(in crate::handlers) async fn dispatch(
     );
     ensure!(
         !input.force || (input.action == "stop" && !input.names.is_empty()),
+        Diagnostic::invalid_request()
+    );
+    ensure!(
+        !input.no_deps
+            || (matches!(input.action.as_str(), "up" | "restart") && !input.names.is_empty()),
         Diagnostic::invalid_request()
     );
     let switching = input.action == "switch";

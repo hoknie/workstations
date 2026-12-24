@@ -1,4 +1,4 @@
-use super::resource::Resource;
+use super::resource::{Dependency, Resource};
 use crate::Diagnostic;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -146,6 +146,33 @@ impl Workspace {
             .get(name)
             .or_else(|| self.resources.get(&format!("i:{name}")))
             .with_context(|| Diagnostic::unknown_resource(name))
+    }
+
+    pub fn pending_dependencies<'a>(
+        &'a self,
+        root: &'a Resource,
+        states: &BTreeMap<&str, (&str, &str)>,
+    ) -> BTreeSet<&'a str> {
+        let mut pending = BTreeSet::new();
+        let mut seen = BTreeSet::new();
+        let mut stack = vec![root];
+        while let Some(r) = stack.pop() {
+            if r.placement.remote || r.placement.readonly || !seen.insert(&r.name) {
+                continue;
+            }
+            for dep in r.dependencies.iter().filter(|d| !d.optional) {
+                let target = &self.resources[&dep.name];
+                let (state, health) = states.get(dep.name.as_str()).copied().unwrap_or_default();
+                let external = target.placement.remote || target.placement.readonly;
+                if (external && !Dependency::satisfied("available", state, health))
+                    || !Dependency::satisfied(dep.wait_condition(external), state, health)
+                {
+                    pending.insert(dep.name.as_str());
+                }
+                stack.push(target);
+            }
+        }
+        pending
     }
 
     pub fn required(&self, roots: &[String]) -> Result<BTreeSet<String>> {

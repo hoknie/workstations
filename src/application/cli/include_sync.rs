@@ -1,4 +1,4 @@
-use super::{include_files::*, include_schema::*};
+use super::{include_files::*, include_schema::*, include_watch::Inputs};
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use std::{
@@ -8,10 +8,15 @@ use std::{
 };
 use yaml_serde::Value as Yaml;
 
+pub(super) const SETUP_HINT: &str =
+    "Run `ws init --auto-complete=jetbrains` or `ws init --auto-complete=vscode` first";
+
 pub(super) struct Graph<'a> {
+    inputs: &'a mut Inputs,
     base: &'a Value,
     main: &'a Path,
     root: &'a Path,
+    matched: BTreeSet<PathBuf>,
     targets: BTreeMap<PathBuf, (&'a Value, String)>,
 }
 
@@ -63,24 +68,50 @@ impl<'a> Graph<'a> {
                 {
                     return Ok(());
                 }
-                if let Some((previous, _)) = self.targets.get(&path) {
-                    ensure!(
-                        *previous == schema,
-                        "Conflicting schemas for {}",
-                        path.display()
-                    );
-                    return Ok(());
+                if path.file_stem().is_some_and(|name| name == "*") {
+                    self.inputs.record(path.parent().unwrap());
                 }
-                self.targets.insert(path.clone(), (schema, parts.join(".")));
-                if let Some(text) = read(&path)?
-                    && text.contains("!include")
-                {
-                    let doc =
-                        yaml_serde::from_str(&text).with_context(|| path.display().to_string())?;
-                    self.visit(&doc, schema, &path, parts, depth + 1)?;
+                if let Some(files) = config::include_files(&path)? {
+                    for (key, entry) in files {
+                        let item = resolve(self.base, child(schema, &key));
+                        if item.is_object() && entry != self.main {
+                            parts.push(segment(&key));
+                            self.matched.insert(entry.clone());
+                            self.target(entry, item, parts, depth)?;
+                            parts.pop();
+                        }
+                    }
+                } else {
+                    self.target(path, schema, parts, depth)?;
                 }
             }
             _ => {}
+        }
+        Ok(())
+    }
+    fn target(
+        &mut self,
+        path: PathBuf,
+        schema: &'a Value,
+        parts: &mut Vec<String>,
+        depth: usize,
+    ) -> Result<()> {
+        if let Some((previous, _)) = self.targets.get(&path) {
+            ensure!(
+                *previous == schema,
+                "Conflicting schemas for {}",
+                path.display()
+            );
+            return Ok(());
+        }
+        ensure!(self.targets.len() < 1024, "YAML include limit exceeded");
+        self.targets.insert(path.clone(), (schema, parts.join(".")));
+        self.inputs.record(&path);
+        if let Some(text) = read(&path)?
+            && text.contains("!include")
+        {
+            let doc = yaml_serde::from_str(&text).with_context(|| path.display().to_string())?;
+            self.visit(&doc, schema, &path, parts, depth + 1)?;
         }
         Ok(())
     }
@@ -88,13 +119,15 @@ impl<'a> Graph<'a> {
 
 impl Graph<'_> {
     pub(super) fn sync(workspace: &Path) -> Result<()> {
+        Self::sync_inputs(workspace, &mut Inputs::default())
+    }
+
+    pub(super) fn sync_inputs(workspace: &Path, inputs: &mut Inputs) -> Result<()> {
+        inputs.record(workspace);
         let main = workspace.canonicalize()?;
         let root = main.parent().unwrap();
         let folder = root.join(".schemas");
-        ensure!(
-            !folder.is_symlink() && folder.is_dir(),
-            "Run ws init --auto-complete first"
-        );
+        ensure!(!folder.is_symlink() && folder.is_dir(), SETUP_HINT);
         let lock = fs::File::open(&folder)?;
         lock.lock()?;
         let path = folder.join("workspace.schema.json");
@@ -103,9 +136,11 @@ impl Graph<'_> {
         let base: Value = serde_json::from_str(&schema)?;
         let old = super::ide_assets::known_schema(previous.as_deref(), &base)?;
         let mut graph = Graph {
+            inputs,
             base: &base,
             main: &main,
             root,
+            matched: BTreeSet::new(),
             targets: BTreeMap::new(),
         };
         let doc = yaml_serde::from_str(&fs::read_to_string(&main)?)?;
@@ -115,6 +150,10 @@ impl Graph<'_> {
         let mut active = BTreeSet::new();
         for (file, (s, name)) in graph.targets {
             let current = read(&file)?;
+            // A rename can race the scan. Never recreate a vanished wildcard match.
+            if current.is_none() && graph.matched.contains(&file) {
+                continue;
+            }
             let text = current.as_deref().unwrap_or_default();
             let Some(body) = body(&base, text) else {
                 continue;

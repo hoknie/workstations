@@ -1,9 +1,13 @@
 mod editor_schema;
 mod host;
+mod include_files;
 mod loader;
 pub use editor_schema::{editor_schema_mismatch, update_editor_schema, use_local_editor_schema};
+pub use include_files::include_files;
 mod server;
 pub use server::Server;
 mod includes;
+mod schema_errors;
 mod settings;
+mod source;
 pub use settings::{discover, example, init_workspace, load};

@@ -51,7 +51,13 @@ fn add_includes(node: &mut Value, root: &Value, position: bool) {
             _ => {}
         }
     }
-    if position && node["oneOf"][0]["$ref"] != INCLUDE && accepts_type(node, root, "object") {
+    if node["type"] == "object" && node["additionalProperties"].is_object() {
+        add_merge(node);
+    }
+    if position
+        && node["oneOf"][0]["$ref"] != INCLUDE
+        && (accepts_type(node, root, "object") || accepts_type(node, root, "array"))
+    {
         // JetBrains applies HTML injection from anyOf even to ordinary strings
         // like "i:kafka". Select the link branch only for relative YAML paths.
         *node = if accepts_type(node, root, "string") {
@@ -66,11 +72,46 @@ fn add_includes(node: &mut Value, root: &Value, position: bool) {
     }
 }
 
+// A merge file supplies a partial mapping, not a single additional property.
+// Required fields can come from either side. ws config check validates the result.
+fn add_merge(node: &mut Value) {
+    let mut partial = json!({"type":"object"});
+    for key in ["properties", "additionalProperties", "propertyNames"] {
+        if let Some(value) = node.get(key) {
+            partial[key] = value.clone();
+        }
+    }
+    if let Some(names) = node.get_mut("propertyNames") {
+        *names = json!({"anyOf":[{"const":"<<"}, names.take()]});
+    }
+    node["properties"]["<<"] = json!({"anyOf":[{"$ref": INCLUDE}, partial]});
+}
+
 pub(super) fn editor_schema() -> Result<String> {
     let base: Value = serde_json::from_str(include_str!("../../../assets/workspace.schema.json"))?;
     let mut editor = base.clone();
     add_includes(&mut editor, &base, false);
+    for name in ["resource", "env"] {
+        add_merge(&mut editor["definitions"][name]);
+    }
+    for name in ["local", "compose"] {
+        let control = &mut editor["definitions"][name];
+        add_merge(control);
+        let fields = control.as_object_mut().unwrap();
+        let required = fields.remove("required").unwrap();
+        let rules = fields.remove("allOf").unwrap();
+        control["if"] = json!({"not":{"required":["<<"]}});
+        control["then"] = json!({"required":required,"allOf":rules});
+    }
     Ok(serde_json::to_string_pretty(&editor)? + "\n")
+}
+
+pub(super) fn watch_command(binary: &str, name: &str) -> String {
+    format!(
+        "{} config sync --watch -c {}",
+        infrastructure::ssh::quote(binary),
+        infrastructure::ssh::quote(name)
+    )
 }
 
 pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
@@ -90,6 +131,9 @@ pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
     let watcher = include_str!("../../../assets/jetbrains/watcherTasks.xml")
         .replace("@WS@", &xml(binary))
         .replace("@CONFIG@", &xml(name));
+    let command = watch_command(binary, name);
+    let startup = include_str!("../../../assets/jetbrains/schemaWatch.xml")
+        .replace("@COMMAND@", &xml(&command));
     let extension = include_str!("../../../assets/vscode/extension.js")
         .replace(
             "const cli = 'ws';",
@@ -110,10 +154,15 @@ pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
     let mut assets = Vec::new();
     let jb = ".idea/watcherTasks.xml";
     let js = ".vscode/extensions/workstations-includes/extension.js";
-    if matches!(ide, Ide::Jetbrains)
+    let jetbrains = matches!(ide, Ide::Jetbrains)
         || old_digest(&root.join(jb), WATCHER)
-        || old_digest(&root.join(jb), OLD_WATCHER)
-    {
+        || old_digest(&root.join(jb), OLD_WATCHER);
+    if jetbrains {
+        assets.push((
+            ".idea/runConfigurations/WorkstationsSchemaWatch.xml",
+            startup.as_str(),
+            "",
+        ));
         assets.push((jb, watcher.as_str(), WATCHER));
     }
     if matches!(ide, Ide::Vscode) || old_digest(&root.join(js), EXTENSION) {
@@ -121,12 +170,12 @@ pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
         assets.push((
             ".vscode/extensions/workstations-includes/package.json",
             include_str!("../../../assets/vscode/package.json"),
-            "",
+            "e2afca616477b2c785f871e590165b63e39b0d1d20fd858d1dbf04145c086429",
         ));
         for (file, defaults) in [
             (
                 ".vscode/settings.json",
-                "{\n  \"yaml.customTags\": [\"!include scalar\"]\n}\n",
+                "{\n  \"files.exclude\": {\".schemas\": true},\n  \"search.exclude\": {\".schemas\": true},\n  \"yaml.customTags\": [\"!include scalar\"]\n}\n",
             ),
             (
                 ".vscode/extensions.json",
@@ -154,7 +203,9 @@ pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
                 continue;
             }
             ensure!(
-                digest(s) == hash || (file == jb && digest(s) == OLD_WATCHER),
+                digest(s) == hash
+                    || (file == jb && digest(s) == OLD_WATCHER)
+                    || (file == js && previous_extension(s, &extension)),
                 "Existing file differs: {}",
                 path.display()
             );
@@ -166,6 +217,10 @@ pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
     fs::create_dir_all(&dir)?;
     for (path, old, new) in changes {
         write(&path, old.as_deref(), new)?;
+    }
+    super::ide_project::ignore(root)?;
+    if jetbrains {
+        super::ide_project::jetbrains(root)?;
     }
     let previous = root.join("schemas/sync_includes.rb");
     if !root.join("schemas").is_symlink()
@@ -180,6 +235,18 @@ pub(super) fn install_assets(ide: Ide, workspace: &Path) -> Result<()> {
         fs::remove_file(legacy)?;
     }
     Ok(())
+}
+
+// Only upgrade an exact bundled extension with the same binary and workspace.
+fn previous_extension(old: &str, current: &str) -> bool {
+    let Some((_, body)) = old.split_once("const { execFile }") else {
+        return false;
+    };
+    let Some((header, _)) = current.split_once("const { execFile }") else {
+        return false;
+    };
+    old.starts_with(header)
+        && digest(body) == "710bb00b2e86f3af893301d33f34f93dbaebc2386c78881793958607bdc320f0"
 }
 
 const OLD_WATCHER: &str = "c2db215b611d5ec62b6bd6bec084badc230a3802712195de14ed1ac9cf367fde";
@@ -201,7 +268,9 @@ pub(super) fn known_schema(raw: Option<&str>, base: &Value) -> Result<Option<Val
     ensure!(
         matches!(
             digest(raw).as_str(),
-            "35d50d96dbfe482ff6c89508c5987215ea1d03a33f8946e9ddf55b503859adeb"
+            "f67ebbbfa9010d46d09259240fae1ad2b3641b286dfa777882977f8b04bf4206"
+                | "29d11544b049051722a7a7b7da4e85ec286738796b7e8f3643a9e63d0524a17b"
+                | "35d50d96dbfe482ff6c89508c5987215ea1d03a33f8946e9ddf55b503859adeb"
                 | "87cec95c0a207344e1109654c48236306b433c368c8a9bc7dd3dadbc4ec3bbde"
                 | "4b89c310c5622f95f1d202c6cd5155ee59032abbd8a0f2216c2fff58c58cb27b"
         ),

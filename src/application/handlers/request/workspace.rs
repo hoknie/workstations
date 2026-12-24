@@ -7,6 +7,8 @@ pub struct Input {
     #[serde(default)]
     pub force: bool,
     #[serde(default)]
+    pub no_deps: bool,
+    #[serde(default)]
     pub names: Vec<String>,
     pub profile: Option<String>,
     pub next_profile: Option<String>,

@@ -8,7 +8,8 @@ pub(super) fn visible(env: &Value, key: &str) -> bool {
 
 pub(super) fn operation(action: &str) -> &str {
     match action {
-        "up" => "start",
+        "up" | "up_only" => "start",
+        "restart_only" => "restart",
         "down" | "force_stop" => "stop",
         other => other,
     }

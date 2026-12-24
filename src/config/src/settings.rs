@@ -8,11 +8,12 @@ use std::{
 };
 use workspaces::merge;
 
-static VALIDATOR: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
-    let schema = serde_json::from_str(include_str!("../../../assets/workspace.schema.json"))
-        .expect("workspace schema");
-    jsonschema::draft7::new(&schema).expect("valid workspace schema")
+pub(super) static SCHEMA: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../assets/workspace.schema.json"))
+        .expect("workspace schema")
 });
+static VALIDATOR: LazyLock<jsonschema::Validator> =
+    LazyLock::new(|| jsonschema::draft7::new(&SCHEMA).expect("valid workspace schema"));
 
 // A broken symlink is a configuration error, not permission to use another workspace.
 fn present(path: &Path) -> Result<bool> {
@@ -76,30 +77,28 @@ pub fn discover() -> Result<PathBuf> {
 }
 
 pub fn load(path: &Path) -> Result<Value> {
-    let mut data = crate::includes::read(path)?;
+    let (mut data, mut source) = crate::includes::read(path)?;
     let local = path.with_extension("local.yaml");
     if local.try_exists()? {
-        merge(&mut data, crate::includes::read(&local)?)
+        let (patch, locations) = crate::includes::read(&local)?;
+        merge(&mut data, patch);
+        source.overlay(locations);
     }
-    validate(path, data)
+    validate((data, source))
 }
 
 pub fn example() -> Result<Value> {
     let path = Path::new("config/config.example.yaml");
-    validate(
+    validate(crate::includes::parse(
         path,
-        crate::includes::parse(path, include_bytes!("../../../config/config.example.yaml"))?,
-    )
+        include_bytes!("../../../config/config.example.yaml"),
+    )?)
 }
 
-fn validate(path: &Path, data: Value) -> Result<Value> {
-    if let Err(e) = VALIDATOR.validate(&data) {
-        bail!(
-            "{} at {} violates {}",
-            path.display(),
-            e.instance_path(),
-            e.schema_path()
-        )
+fn validate((data, source): (Value, crate::source::Source)) -> Result<Value> {
+    let errors = crate::schema_errors::describe(VALIDATOR.iter_errors(&data), &source);
+    if !errors.is_empty() {
+        bail!("{}", errors.join("\n  "))
     }
     crate::Server::parse(&data)?;
     Ok(data)
@@ -113,12 +112,12 @@ mod tests {
     fn bundled_workspaces_resolve_all_profiles() -> Result<()> {
         // Read only the checked-in YAML. A developer's local override must not affect CI.
         let path = Path::new("config/config.yaml");
-        let sample = validate(
+        let sample = validate(crate::includes::parse(
             path,
-            crate::includes::parse(path, include_bytes!("../../../config/config.yaml"))?,
-        )?;
+            include_bytes!("../../../config/config.yaml"),
+        )?)?;
         let starter = Path::new(LOCAL);
-        let starter = validate(starter, crate::includes::parse(starter, STARTER)?)?;
+        let starter = validate(crate::includes::parse(starter, STARTER)?)?;
         for doc in [sample, example()?, starter] {
             workspaces::validate(&doc)?;
             workspaces::Workspace::resolve(

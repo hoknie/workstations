@@ -10,3 +10,4 @@ workspaces.workspace = true
 jsonschema.workspace = true
 serde_json.workspace = true
 yaml_serde.workspace = true
+saphyr-parser.workspace = true

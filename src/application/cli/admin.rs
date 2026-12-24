@@ -2,15 +2,21 @@ use super::output::paint;
 use anyhow::Result;
 use infrastructure::providers::application_state::ApplicationState;
 
-pub(super) fn administer(
+pub(super) async fn administer(
     station: &ApplicationState,
-    task: &str,
-    name: Option<&str>,
-    grants: Vec<String>,
-    ttl_seconds: Option<u64>,
-    status_only: bool,
+    path: &std::path::Path,
+    args: super::admin_args::AdminArgs,
     json: bool,
 ) -> Result<()> {
+    let super::admin_args::AdminArgs {
+        task,
+        name,
+        grants,
+        ttl_seconds,
+        status_only,
+    } = args;
+    let list = task == "list";
+    let task = if list { "status" } else { &task };
     let mut permissions = infrastructure::storage::server::Grants::new();
     for grant in grants {
         let (resource, actions) = grant
@@ -24,11 +30,19 @@ pub(super) fn administer(
     let status = crate::cases::servers::admin(
         station,
         task,
-        name,
+        name.as_deref(),
         (status_only || !permissions.is_empty()).then_some(permissions),
         ttl_seconds,
     )?;
-    if json {
+    super::serve::notify_admin(path, task).await;
+    if list && json {
+        let keys = ["has_token", "external", "expired", "expires_at", "tokens"];
+        let tokens = keys
+            .into_iter()
+            .map(|k| (k.to_owned(), status[k].clone()))
+            .collect::<serde_json::Map<_, _>>();
+        println!("{}", serde_json::Value::Object(tokens));
+    } else if json {
         println!("{status}");
     } else if let Some(key) = status["token"].as_str() {
         println!("{key}");
@@ -47,9 +61,13 @@ pub(super) fn administer(
         } else {
             "missing"
         };
-        println!("Server API - {mode}  /  Status-only key - {token}");
-        if let Some(url) = status["url"].as_str() {
-            println!("Endpoint     - {url}");
+        if list {
+            println!("Status-only key - {token}");
+        } else {
+            println!("Server API - {mode}  /  Status-only key - {token}");
+            if let Some(url) = status["url"].as_str() {
+                println!("Endpoint     - {url}");
+            }
         }
         for (name, entry) in workspaces::fields(&status["tokens"]) {
             let state = if entry["expired"] == true {

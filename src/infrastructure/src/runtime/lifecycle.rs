@@ -46,7 +46,7 @@ impl Runtime<'_> {
         Ok(())
     }
 
-    pub fn start(&self) -> Result<StartOutcome> {
+    pub fn start(&self, preserve_running: bool) -> Result<StartOutcome> {
         progress::check()?;
         let cmd = self.expand(text(&self.r.placement.control["run"]))?;
         match self.r.placement.method.as_str() {
@@ -58,6 +58,9 @@ impl Runtime<'_> {
             "compose" => {
                 self.hooks("before_start")?;
                 let mut args = vec!["up", "-d"];
+                if preserve_running {
+                    args.push("--no-recreate");
+                }
                 if self.r.placement.control["include_dependencies"] != true {
                     args.push("--no-deps")
                 }

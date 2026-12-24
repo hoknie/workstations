@@ -6,6 +6,7 @@ mod lifecycle;
 mod logs;
 mod pagination;
 mod postgres;
+mod postgres_client;
 mod process;
 mod start_outcome;
 mod time;

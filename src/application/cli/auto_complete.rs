@@ -15,10 +15,15 @@ impl Ide {
         config::use_local_editor_schema(&workspace)?;
         super::include_sync::Graph::sync(&workspace)?;
         println!("Configured auto-completion: {}", workspace.display());
-        if matches!(self, Self::Vscode) {
-            println!(
+        match self {
+            Self::Jetbrains => eprintln!(
+                "Reopen the trusted project with the Shell Script plugin enabled to start Workstations schema watch. Optional save hook: File Watchers plugin. \
+                 Install or enable it in Settings > Plugins.\n\
+                 In Settings > Tools > File Watchers, enable 'Workstations include schemas'."
+            ),
+            Self::Vscode => println!(
                 "VS Code: trust the folder and install Workstations YAML Includes and YAML by Red Hat from Workspace Recommendations."
-            );
+            ),
         }
         Ok(())
     }

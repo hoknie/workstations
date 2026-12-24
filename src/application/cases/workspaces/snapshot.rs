@@ -16,11 +16,29 @@ impl<'a> Session<'a> {
         let scopes = fields(&doc["scopes"]["registry"]).map(|(id,s)| json!({
             "id":id, "name":s["name"].as_str().unwrap_or(id),"type":s["type"],"read_only":s["read_only"]!=false
         })).collect::<Vec<_>>();
-        let services = ws
+        let mut services = ws
             .resources
             .values()
             .map(|r| self.row(r, false))
             .collect::<Vec<_>>();
+        // Reuse the same observations as the status badges, without extra probes.
+        let states = services
+            .iter()
+            .map(|row| {
+                (
+                    text(&row["name"]),
+                    (text(&row["state"]), text(&row["health"])),
+                )
+            })
+            .collect();
+        let pending = ws
+            .resources
+            .values()
+            .map(|r| ws.pending_dependencies(r, &states))
+            .collect::<Vec<_>>();
+        for (row, missing) in services.iter_mut().zip(pending) {
+            row["pending_dependencies"] = json!(missing);
+        }
         json!({
             "workspace":workspace,"scopes":scopes,"tags":doc["tags"],
             "target":ws.scope, "default_scope":doc["scopes"]["default"], "remote":false, "profiles":profiles, "profile":profile,
@@ -139,6 +157,7 @@ impl<'a> Session<'a> {
             "kind":if r.kind=="services"{"app"}else{"docker"},
             "state":state, "health":health, "detail":detail, "diagnostic":diagnostic, "ports":ports, "urls":urls,
             "dependencies":deps, "links":r.links.iter().filter(|id| !deps.contains(id)).collect::<Vec<_>>(), "scope":r.placement.scope, "control":if r.placement.remote{"api"}else{&r.placement.method},
+            "stack_start":!publishing && r.placement.method != "command" && r.raw["autostart"] != false,
             "ssh":ssh && !publishing,
             "connection":if r.placement.remote{Value::Null}else{r.placement.control["connection"].clone()},
             "readonly":preview || (r.placement.readonly && !permissions.iter().any(|a|*a!="logs")), "allowed":permissions, "actions":tasks

@@ -27,10 +27,12 @@ REVOKE CONNECT ON DATABASE :"id" FROM PUBLIC;
 "#;
 
 impl Runtime<'_> {
-    pub fn provision_postgres(
+    /// For a running dependency, reuse credentials for the requested consumers only.
+    pub fn postgres_environment(
         &self,
         root: &Path,
         ws: &Workspace,
+        restore: Option<&[String]>,
     ) -> Result<BTreeMap<String, Vars>> {
         let c = &self.r.placement.control;
         ensure!(
@@ -57,7 +59,8 @@ impl Runtime<'_> {
         for service in ws.resources.values() {
             let id = &service.name;
             let control = &service.placement.control;
-            if service.kind != "services"
+            if restore.is_some_and(|names| !names.contains(id))
+                || service.kind != "services"
                 || service.placement.remote
                 || service.placement.readonly
                 || control["connection"].is_string()
@@ -70,14 +73,21 @@ impl Runtime<'_> {
             }
             progress::check()?;
             let vars = self
-                .database(root, id, host, port)
+                .database(root, id, host, port, restore.is_some())
                 .with_context(|| format!("PostgreSQL for {id}"))?;
             result.insert(id.clone(), vars);
         }
         Ok(result)
     }
 
-    fn database(&self, root: &Path, id: &str, host: &str, port: &str) -> Result<Vars> {
+    fn database(
+        &self,
+        root: &Path,
+        id: &str,
+        host: &str,
+        port: &str,
+        restore: bool,
+    ) -> Result<Vars> {
         ensure!(
             (1..=63).contains(&id.len())
                 && id.as_bytes()[0].is_ascii_alphanumeric()
@@ -88,24 +98,31 @@ impl Runtime<'_> {
                 && !matches!(id, "postgres" | "template0" | "template1"),
             "Invalid or reserved database name: {id}"
         );
+        // A new consumer can need its first database even when the server is up.
         let dir = root.join("var/postgres");
+        let path = dir.join(format!("{id}.env"));
+        let restore = restore && path.try_exists()?;
         for path in [root.join("var"), dir.clone()] {
             ensure!(!path.is_symlink(), "Refusing symlink: {}", path.display());
-            if !path.try_exists()? {
+            if !restore && !path.try_exists()? {
                 fs::DirBuilder::new().mode(0o700).create(path)?;
             }
         }
-        let path = dir.join(format!("{id}.env"));
         ensure!(!path.is_symlink(), "Refusing symlink: {}", path.display());
-        let state = self.psql(id, id, None, STATE)?;
-        let (role, owner) = state
-            .trim()
-            .split_once('|')
-            .context("Cannot inspect database")?;
-        ensure!(
-            owner.is_empty() || owner == id,
-            "Database {id} has a different owner"
-        );
+        let (role_missing, needs_setup) = if restore {
+            (false, false)
+        } else {
+            let state = self.psql(id, id, None, STATE)?;
+            let (role, owner) = state
+                .trim()
+                .split_once('|')
+                .context("Cannot inspect database")?;
+            ensure!(
+                owner.is_empty() || owner == id,
+                "Database {id} has a different owner"
+            );
+            (role == "f", role == "f" || owner.is_empty())
+        };
         let previous = if path.try_exists()? {
             let meta = path.metadata()?;
             ensure!(
@@ -126,7 +143,7 @@ impl Runtime<'_> {
                 .to_owned()
         } else {
             ensure!(
-                role == "f",
+                role_missing,
                 "Role {id} already exists. Restore {}",
                 path.display()
             );
@@ -147,6 +164,9 @@ impl Runtime<'_> {
                 format!("postgresql://{id}:{password}@{host}:{port}/{id}"),
             ),
         ]);
+        if restore {
+            return Ok(vars);
+        }
         // Publish credentials before CREATE ROLE so an interrupted run can resume.
         let contents = vars
             .iter()
@@ -168,7 +188,7 @@ impl Runtime<'_> {
                 return Err(e.into());
             }
         }
-        if role == "f" || owner.is_empty() {
+        if needs_setup {
             self.psql(id, id, Some(&password), CREATE)?;
         }
         Ok(vars)
@@ -233,56 +253,5 @@ impl Runtime<'_> {
             self.psql(db, login, Some(password), CREATE)?;
         }
         self.verify_login(db, login, password)
-    }
-
-    fn verify_login(&self, db: &str, login: &str, password: &str) -> Result<()> {
-        // Loopback may use trust authentication in the official PostgreSQL image.
-        let service = text(&self.r.placement.control["services"][0]);
-        let mut cmd = self.local("docker");
-        cmd.args(&self.compose_command()?[1..])
-            .args([
-                "exec",
-                "-T",
-                "-e",
-                "PGPASSWORD",
-                "--",
-                service,
-                "psql",
-                "-X",
-                "-w",
-                "-h",
-                service,
-                "-U",
-                login,
-                "-d",
-                db,
-                "-c",
-                "SELECT 1",
-            ])
-            .env("PGPASSWORD", password);
-        ensure!(
-            progress::output(&mut cmd, None, |_| {})?.status.success(),
-            "Cannot connect to database {db} as {login}"
-        );
-        Ok(())
-    }
-
-    fn psql(&self, id: &str, login: &str, password: Option<&str>, sql: &str) -> Result<String> {
-        let mut cmd = self.local("docker");
-        cmd.args(&self.compose_command()?[1..])
-            .args(["exec", "-T", "-e", "WS_DB_NAME", "-e", "WS_DB_USER"])
-            .env("WS_DB_USER", login)
-            .env("WS_DB_NAME", id);
-        if let Some(secret) = password {
-            cmd.args(["-e", "WS_DB_PASSWORD"])
-                .env("WS_DB_PASSWORD", secret);
-        }
-        let service = text(&self.r.placement.control["services"][0]);
-        let script = r#"exec psql -X -w -qAt -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d postgres"#;
-        cmd.args(["--", service, "sh", "-c", script]);
-        // psql errors can include the expanded CREATE ROLE statement.
-        let out = progress::output(&mut cmd, Some(sql.to_owned()), |_| {})?;
-        ensure!(out.status.success(), "PostgreSQL setup failed for {id}");
-        Ok(String::from_utf8(out.stdout)?)
     }
 }

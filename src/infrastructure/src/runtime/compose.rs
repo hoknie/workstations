@@ -59,6 +59,22 @@ impl Runtime<'_> {
         }
     }
 
+    /// A partially running Compose resource still needs its missing services.
+    pub fn fully_running(&self) -> Result<bool> {
+        match self.r.placement.method.as_str() {
+            "compose" => Ok(self.all_services_running(&self.compose_rows()?)),
+            "local" => Ok(self.pid()?.is_some()),
+            _ => Ok(false),
+        }
+    }
+
+    fn all_services_running(&self, rows: &[Value]) -> bool {
+        strings(&self.r.placement.control["services"]).all(|s| {
+            rows.iter()
+                .any(|r| r["Service"] == s && r["State"] == "running")
+        })
+    }
+
     pub(super) fn compose_status(&self) -> Result<(&'static str, &'static str)> {
         let rows = self.compose_rows()?;
         if rows.is_empty() {
@@ -70,11 +86,7 @@ impl Runtime<'_> {
         {
             return Ok(("exited", ""));
         }
-        let all = strings(&self.r.placement.control["services"]).all(|s| {
-            rows.iter()
-                .any(|r| r["Service"] == s && r["State"] == "running")
-        });
-        if !all {
+        if !self.all_services_running(&rows) {
             return Ok(if rows.iter().any(|r| r["State"] == "running") {
                 ("running", "unhealthy")
             } else {

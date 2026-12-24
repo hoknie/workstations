@@ -1,26 +1,30 @@
+use super::{
+    binding_command::BindingCommand, profile_command::ProfileCommand, server_command::ServerCommand,
+};
 use clap::Subcommand;
 
-use super::{auto_complete::Ide, dashboard::Dashboard, status_format::StatusFormat};
+use super::{
+    auto_complete::Ide, config_command::ConfigCommand, dashboard::Dashboard,
+    status_format::StatusFormat,
+};
 
 #[derive(Subcommand)]
 pub(super) enum Command {
-    /// Manage server mode and tokens. Generate rotates a key, update replaces its grants.
-    Admin {
-        #[arg(default_value = "status", value_parser = ["status", "enable", "disable", "generate", "revoke", "reset","update"])]
-        task: String,
-        /// Named token. Omit for the legacy status-only key.
+    /// Create workspace.yaml if missing and initialize configured environment values
+    Init {
+        /// Target ~/.config/workstation/workspace.yaml instead of ./workspace.yaml
         #[arg(long)]
-        name: Option<String>,
-        /// Repeat for each resource, e.g. --grant i:db=logs,restart
-        #[arg(long = "grant", requires = "name", value_name = "ID=ACTION,...")]
-        grants: Vec<String>,
-        /// Expire a generated token after 1 to 31536000 seconds (default: never)
+        global: bool,
+        /// Add or update the editor schema link for this version without initializing .env
         #[arg(long)]
-        ttl_seconds: Option<u64>,
-        /// Explicitly remove all resource grants from a named token
-        #[arg(long, requires = "name", conflicts_with = "grants")]
-        status_only: bool,
+        schema: bool,
+        /// Install local schema and IDE support for !include without initializing .env
+        #[arg(long, value_enum, value_name = "IDE", conflicts_with = "example")]
+        auto_complete: Option<Ide>,
     },
+    /// Validate, synchronize or render workspace configuration
+    #[command(subcommand, arg_required_else_help = true)]
+    Config(ConfigCommand),
     /// Inspect resources, health and ports
     #[command(visible_alias = "ps")]
     Status {
@@ -28,12 +32,11 @@ pub(super) enum Command {
         #[arg(long, value_enum, conflicts_with = "json")]
         format: Option<StatusFormat>,
     },
-    /// Validate YAML, references and dependencies and check the editor schema version
-    Check,
-    /// Synchronize editor schemas and included YAML files.
-    Sync,
     /// Start the local dashboard in the background or print its URL
     Ui {
+        /// Override ui.port (default 7310, 0 selects a free port)
+        #[arg(long, global = true)]
+        port: Option<u16>,
         /// Keep the server attached to the current terminal
         #[arg(long, global = true)]
         foreground: bool,
@@ -44,11 +47,21 @@ pub(super) enum Command {
         action: Option<Dashboard>,
     },
     /// Start resources in dependency order
-    Up { resources: Vec<String> },
+    Up {
+        /// Start only the named resources, skipping dependencies outside the selection
+        #[arg(long, requires = "resources")]
+        no_deps: bool,
+        resources: Vec<String>,
+    },
     /// Stop selected resources
     Stop { resources: Vec<String> },
     /// Stop and start selected resources
-    Restart { resources: Vec<String> },
+    Restart {
+        /// Restart only the named resources, skipping dependencies outside the selection
+        #[arg(long, requires = "resources")]
+        no_deps: bool,
+        resources: Vec<String>,
+    },
     /// Stop the managed stack
     Down,
     /// Show recent logs from one resource or all readable resources
@@ -66,26 +79,13 @@ pub(super) enum Command {
     },
     /// Run a named YAML action
     Action { resource: String, task: String },
-    /// Select and remember a profile (omit the ID to restore the YAML default)
-    Profile { id: Option<String> },
-    /// Override scope or control for this profile (omit both to reset)
-    Bind {
-        resource: String,
-        #[arg(long)]
-        scope: Option<String>,
-        #[arg(long)]
-        control: Option<String>,
-    },
-    /// Create workspace.yaml if missing and initialize configured environment values
-    Init {
-        /// Target ~/.config/workstation/workspace.yaml instead of ./workspace.yaml
-        #[arg(long)]
-        global: bool,
-        /// Add or update the editor schema link for this version without initializing .env
-        #[arg(long)]
-        schema: bool,
-        /// Install local schema and IDE support for !include without initializing .env
-        #[arg(long, value_enum, value_name = "IDE", conflicts_with = "example")]
-        auto_complete: Option<Ide>,
-    },
+    /// Inspect, select or switch profiles
+    #[command(subcommand, arg_required_else_help = true)]
+    Profile(ProfileCommand),
+    /// Inspect and override resource placement
+    #[command(subcommand, arg_required_else_help = true)]
+    Binding(BindingCommand),
+    /// Manage remote access and tokens
+    #[command(subcommand, arg_required_else_help = true)]
+    Server(ServerCommand),
 }

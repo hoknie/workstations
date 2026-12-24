@@ -2,22 +2,37 @@ use super::serve;
 
 use crate::cases::workspaces::execute;
 use anyhow::{Result, ensure};
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
 use std::path::PathBuf;
 use workspaces::{Workspace, dto::selection::Binding, fields};
 
 use super::{
     arguments::Cli,
+    binding_command::BindingCommand,
     command::Command,
+    config_command::ConfigCommand,
     dashboard::Dashboard,
     output::{display, paint},
+    profile_command::ProfileCommand,
     status_format::StatusFormat,
 };
 
 pub async fn run() -> Result<()> {
-    let cli = Cli::parse();
-    let command = cli.command.unwrap_or(Command::Status { format: None });
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error)
+            if error.kind() == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand =>
+        {
+            print!("{error}");
+            return Ok(());
+        }
+        Err(error) => error.exit(),
+    };
+    let Some(command) = cli.command else {
+        Cli::command().print_help()?;
+        return Ok(());
+    };
     let format = match &command {
         Command::Status {
             format: Some(value),
@@ -29,9 +44,16 @@ pub async fn run() -> Result<()> {
         !cli.json
             || matches!(
                 command,
-                Command::Status { .. } | Command::Bind { .. } | Command::Admin { .. }
+                Command::Status { .. }
+                    | Command::Server(_)
+                    | Command::Profile(_)
+                    | Command::Binding(_)
+                    | Command::Ui {
+                        action: Some(Dashboard::Status),
+                        ..
+                    }
             ),
-        "--json requires status, bind or admin"
+        "--json requires status, profile, binding, server or ui status"
     );
     if let Command::Init { global: true, .. } = command {
         ensure!(
@@ -71,18 +93,22 @@ pub async fn run() -> Result<()> {
         ensure!(!cli.workspace.example, "preview is read-only");
         return ide.install(&path);
     }
-    if matches!(command, Command::Sync) {
+    if let Command::Config(ConfigCommand::Sync { watch }) = command {
         ensure!(!cli.workspace.example, "preview is read-only");
+        if watch {
+            return super::include_watch::Inputs::watch(&path);
+        }
         return super::include_sync::Graph::sync(&path);
     }
     if let Command::Ui { action, .. } = &command {
         match action {
             Some(Dashboard::Cancel) => return serve::cancel(&path).await,
             Some(Dashboard::Stop) => return serve::stop(&path).await,
-            Some(Dashboard::Restart) | None => {}
+            Some(Dashboard::Status) => return serve::status(&path, cli.json).await,
+            Some(Dashboard::Start | Dashboard::Restart) | None => {}
         }
     }
-    if matches!(command, Command::Check)
+    if matches!(command, Command::Config(ConfigCommand::Check))
         && !cli.workspace.example
         && let Some(version) = config::editor_schema_mismatch(&path)
     {
@@ -102,8 +128,18 @@ pub async fn run() -> Result<()> {
         );
     }
     let selected = match &command {
-        Command::Profile { id } => Some(id.clone().unwrap_or_default()),
-        Command::Check => Some(cli.workspace.profile.clone().unwrap_or_default()),
+        Command::Profile(ProfileCommand::Use { name }) => Some(name.clone()),
+        Command::Profile(ProfileCommand::Reset) => Some(String::new()),
+        Command::Profile(ProfileCommand::Switch { .. }) => {
+            ensure!(
+                cli.workspace.profile.is_none(),
+                "profile switch uses the saved profile, omit -p"
+            );
+            None
+        }
+        Command::Config(ConfigCommand::Check | ConfigCommand::Render { .. }) => {
+            Some(cli.workspace.profile.clone().unwrap_or_default())
+        }
         _ => cli.workspace.profile.clone(),
     };
     let mut station = ApplicationState::load(
@@ -116,26 +152,11 @@ pub async fn run() -> Result<()> {
     let mut binding = None;
     let mut task = None;
     let (op, names) = match command {
-        Command::Admin {
-            task,
-            name,
-            grants,
-            ttl_seconds,
-            status_only,
-        } => {
-            super::admin::administer(
-                &station,
-                &task,
-                name.as_deref(),
-                grants,
-                ttl_seconds,
-                status_only,
-                cli.json,
-            )?;
-            serve::notify_admin(&path, &task).await;
-            return Ok(());
+        Command::Server(action) => {
+            return super::admin::administer(&station, &path, action.into(), cli.json).await;
         }
-        Command::Check => {
+        Command::Config(ConfigCommand::Render { format }) => return format.print(&station.config),
+        Command::Config(ConfigCommand::Check) => {
             let doc = &station.config;
             let ws = Workspace::resolve(doc, &profile, &station.mode)?;
             for (id, _) in fields(&doc["profiles"]) {
@@ -156,13 +177,14 @@ pub async fn run() -> Result<()> {
         }
         Command::Ui {
             foreground,
+            port,
             action,
             no_key,
         } => {
             return serve::start(
                 &path,
                 station,
-                cli.port,
+                port,
                 foreground,
                 no_key,
                 matches!(action, Some(Dashboard::Restart)),
@@ -170,20 +192,34 @@ pub async fn run() -> Result<()> {
             )
             .await;
         }
-        Command::Sync => unreachable!(),
+        Command::Config(ConfigCommand::Sync { .. }) => unreachable!(),
         Command::Status { .. } => ("observe", vec![]),
-        Command::Profile { .. } => ("profile", vec![]),
-        Command::Bind {
+        Command::Profile(action) => {
+            return super::selections::profile(&mut station, action, cli.json);
+        }
+        Command::Binding(BindingCommand::List) => {
+            return super::selections::bindings(&station, None, cli.json);
+        }
+        Command::Binding(BindingCommand::Show { resource }) => {
+            return super::selections::bindings(&station, Some(&resource), cli.json);
+        }
+        Command::Binding(BindingCommand::Reset { resource }) => {
+            binding = Some(Binding::default());
+            ("bind", vec![resource])
+        }
+        Command::Binding(BindingCommand::Set {
             resource,
             scope,
             control,
-        } => {
+        }) => {
             binding = Some(Binding { scope, control });
             ("bind", vec![resource])
         }
-        Command::Up { resources } => ("up", resources),
+        Command::Up { resources, no_deps } => (if no_deps { "up_only" } else { "up" }, resources),
         Command::Stop { resources } => ("stop", resources),
-        Command::Restart { resources } => ("restart", resources),
+        Command::Restart { resources, no_deps } => {
+            (if no_deps { "restart_only" } else { "restart" }, resources)
+        }
         Command::Down => ("down", vec![]),
         Command::Logs {
             resource,
@@ -204,28 +240,7 @@ pub async fn run() -> Result<()> {
             ("action", vec![resource])
         }
         Command::Init { schema, .. } => {
-            ensure!(!station.preview, "preview is read-only");
-            if schema {
-                let _lock = station.lock()?;
-                let status = if config::update_editor_schema(&path)? {
-                    "Updated schema"
-                } else {
-                    "Schema already current"
-                };
-                println!("{status}: {}", path.display());
-                return Ok(());
-            }
-            if station.config["env"]["template"].is_null() {
-                println!("Workspace already exists: {}", path.display());
-                return Ok(());
-            }
-            let _lock = station.lock()?;
-            let path = infrastructure::environment::initialize(
-                &station.paths.root,
-                &station.config["env"],
-            )?;
-            println!("OK {}", path.display());
-            return Ok(());
+            return super::initialize::initialize(&station, &path, schema);
         }
     };
     let mut data = execute(

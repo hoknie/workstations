@@ -127,6 +127,7 @@ pub async fn start(
                         app.live.admin_changed(revision.as_deref());
                         "notified"
                     }
+                    "status" => "running",
                     "cancel" if app.live.cancel(None).is_ok() => "cancelled",
                     "cancel" => "inactive",
                     "stop" if app.live.is_busy() || app.station.try_lock().is_err() => "busy",

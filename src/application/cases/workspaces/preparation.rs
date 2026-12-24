@@ -30,12 +30,16 @@ impl<'a> Session<'a> {
         roots: &[String],
         required: &BTreeSet<String>,
         lines: &mut Report,
+        reused: &mut BTreeSet<String>,
     ) -> Result<BTreeMap<String, Runtime<'a>>> {
         let ws = self.env.ws;
         let mut runners = BTreeMap::new();
         for name in order {
             progress::check()?;
-            progress::emit(name, "preparing", Diagnostic::checking_settings());
+            let dependency = !roots.contains(name);
+            if !dependency {
+                progress::emit(name, "preparing", Diagnostic::checking_settings());
+            }
             let resource = ws.get(name)?;
             if resource.placement.remote {
                 if required.contains(name) {
@@ -54,7 +58,17 @@ impl<'a> Session<'a> {
                 progress::emit(name, "done", Diagnostic::remote_verified());
                 continue;
             }
-            match self.prepare(resource, !roots.contains(name)) {
+            let prepared = self.prepare(resource, dependency).and_then(|rt| {
+                if dependency && !resource.placement.readonly {
+                    if rt.fully_running()? {
+                        reused.insert(name.clone());
+                    } else {
+                        progress::emit(name, "queued", Diagnostic::queued());
+                    }
+                }
+                Ok(rt)
+            });
+            match prepared {
                 Ok(rt) => {
                     if rt.r.placement.readonly {
                         progress::emit(name, "done", Diagnostic::resource_available());

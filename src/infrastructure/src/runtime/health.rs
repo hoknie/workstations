@@ -1,7 +1,7 @@
 use crate::progress;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
-use workspaces::Diagnostic;
+use workspaces::{Dependency, Diagnostic};
 
 use std::{
     net::{TcpStream, ToSocketAddrs},
@@ -132,7 +132,8 @@ impl Runtime<'_> {
             let (state, health) = self.status()?;
             progress::check()?;
             tick()?;
-            if tries > 1 {
+            let satisfied = Dependency::satisfied(condition, state, health);
+            if tries > 1 && (i > 0 || !satisfied) {
                 progress::emit(
                     &self.r.name,
                     "waiting",
@@ -142,12 +143,7 @@ impl Runtime<'_> {
             if self.r.placement.method == "local" && state == "stopped" {
                 bail!(Diagnostic::process_stopped().at(&self.r.name));
             }
-            if match condition {
-                "completed" => state == "exited",
-                "healthy" => health == "healthy",
-                "started" => state == "running",
-                _ => state == "running" && matches!(health, "" | "healthy"),
-            } {
+            if satisfied {
                 return Ok(());
             }
         }

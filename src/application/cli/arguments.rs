@@ -12,16 +12,13 @@ const STYLE: Styles = Styles::styled()
     .placeholder(AnsiColor::Yellow.on_default());
 
 #[derive(Parser)]
-#[command(name="ws",version,styles=STYLE,about="Workstation  -  Services and infrastructure",after_help="Examples\n  ws init\n  ws init --global\n  ws --example ui\n  ws check -c config/config.yaml\n  ws up api\n  ws logs i:db")]
+#[command(name="ws",bin_name="ws",version,styles=STYLE,about="Workstation  -  Services and infrastructure",after_help="Examples\n  ws init\n  ws config check\n  ws --example ui\n  ws status\n  ws up api\n  ws logs i:db")]
 pub(super) struct Cli {
     #[command(flatten)]
     pub(super) workspace: super::workspace_options::WorkspaceOptions,
-    /// Print a JSON snapshot
+    /// Print JSON for status, profile, binding, server or ui status
     #[arg(long, global = true)]
     pub(super) json: bool,
-    /// Override ui.port (default 7310, 0 selects a free port)
-    #[arg(long, global = true)]
-    pub(super) port: Option<u16>,
     #[command(subcommand)]
     pub(super) command: Option<Command>,
 }
