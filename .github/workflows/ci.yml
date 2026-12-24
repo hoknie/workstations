@@ -33,7 +33,11 @@ jobs:
         with:
           shared-key: checks-ubuntu-24.04
       - run: just check
-      # Release tags can restore caches from the default branch.
-      - name: Warm the Chromium cache for releases
-        if: github.event_name == 'push'
+      - name: Prepare Chromium
         uses: ./.github/actions/chromium
+      - name: Install Chromium system dependencies
+        run: npm --prefix web exec -- playwright install-deps chromium
+      - name: Run the Chromium golden set
+        env:
+          PLAYWRIGHT_WORKERS: "4"
+        run: just golden-check

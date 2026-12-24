@@ -58,10 +58,10 @@ jobs:
         uses: ./.github/actions/chromium
       - name: Install Chromium system dependencies
         run: npm --prefix web exec -- playwright install-deps chromium
-      - name: Test dashboard in Chromium
+      - name: Run the Chromium golden set
         env:
           PLAYWRIGHT_WORKERS: "4"
-        run: just browser-check
+        run: just golden-check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notes
