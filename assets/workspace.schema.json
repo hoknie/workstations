@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "Based on https://raw.githubusercontent.com/hoknie/workstations/v0.1.3/assets/workspace.schema.json with editor support for !include.",
   "title": "Workstations and sandboxes",
   "type": "object",
   "description": "Workstation configuration, version 1. YAML !include paths resolve relative to the containing file before validation.",
@@ -81,100 +82,110 @@
       }
     },
     "env": {
-      "type": "object",
-      "description": "Global variables for substitution and launch.",
-      "properties": {
-        "file": {
-          "type": "string",
-          "description": "Environment file relative to the working directory. SSH hosts read it remotely.",
-          "pattern": "\\S",
-          "default": "./.env"
-        },
-        "vars": {
+      "oneOf": [
+        {"$ref": "#/definitions/includePath"},
+        {
           "type": "object",
-          "description": "Variable values. Quote numbers and booleans. Supports expressions like ${KEY:-value}.",
-          "propertyNames": {
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          "description": "Global variables for substitution and launch.",
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Environment file relative to the working directory. SSH hosts read it remotely.",
+              "pattern": "\\S",
+              "default": "./.env"
+            },
+            "vars": {
+              "type": "object",
+              "description": "Variable values. Quote numbers and booleans. Supports expressions like ${KEY:-value}.",
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "description": "String value or substitution expression."
+              }
+            },
+            "template": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "Template for ws init. Also supplies defaults."
+            },
+            "generate": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "uniqueItems": true,
+              "description": "Secret names for which ws init fills empty values."
+            },
+            "public": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "uniqueItems": true,
+              "description": "Local launch values to display. Omit to show all except private names. An empty list masks all values."
+            },
+            "private": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "uniqueItems": true,
+              "description": "Masked launch names. Takes precedence over public and endpoint_vars."
+            },
+            "endpoint_vars": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "uniqueItems": true,
+              "description": "Non-sensitive substitution keys for endpoints, links and workspace names. Defaults to public."
+            }
           },
-          "additionalProperties": {
-            "type": "string",
-            "description": "String value or substitution expression."
-          }
-        },
-        "template": {
-          "type": "string",
-          "pattern": "\\S",
-          "description": "Template for ws init. Also supplies defaults."
-        },
-        "generate": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          },
-          "uniqueItems": true,
-          "description": "Secret names for which ws init fills empty values."
-        },
-        "public": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          },
-          "uniqueItems": true,
-          "description": "Local launch values to display. Omit to show all except private names. An empty list masks all values."
-        },
-        "private": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          },
-          "uniqueItems": true,
-          "description": "Masked launch names. Takes precedence over public and endpoint_vars."
-        },
-        "endpoint_vars": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          },
-          "uniqueItems": true,
-          "description": "Non-sensitive substitution keys for endpoints, links and workspace names. Defaults to public."
+          "additionalProperties": false
         }
-      },
-      "additionalProperties": false
+      ]
     },
     "scopes": {
-      "type": "object",
-      "description": "Available scopes and default selection.",
-      "properties": {
-        "default": {
-          "type": "string",
-          "description": "Registry key used without an active profile.",
-          "pattern": "^[^\\s:]+$"
-        },
-        "registry": {
+      "oneOf": [
+        {"$ref": "#/definitions/includePath"},
+        {
           "type": "object",
-          "description": "Scopes by unique ID.",
-          "propertyNames": {
-            "pattern": "^[^\\s:]+$"
+          "description": "Available scopes and default selection.",
+          "properties": {
+            "default": {
+              "type": "string",
+              "description": "Registry key used without an active profile.",
+              "pattern": "^[^\\s:]+$"
+            },
+            "registry": {
+              "type": "object",
+              "description": "Scopes by unique ID.",
+              "propertyNames": {
+                "pattern": "^[^\\s:]+$"
+              },
+              "additionalProperties": {
+                "description": "Local environment, sandbox or workstation.",
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/scope"
+                  }
+                ]
+              },
+              "minProperties": 1
+            }
           },
-          "additionalProperties": {
-            "description": "Local environment, sandbox or workstation.",
-            "allOf": [
-              {
-                "$ref": "#/definitions/scope"
-              }
-            ]
-          },
-          "minProperties": 1
+          "additionalProperties": false,
+          "required": [
+            "default",
+            "registry"
+          ]
         }
-      },
-      "additionalProperties": false,
-      "required": [
-        "default",
-        "registry"
       ]
     },
     "default_profile": {
@@ -265,34 +276,44 @@
       }
     },
     "infrastructure": {
-      "type": "object",
-      "description": "Infrastructure resources by ID, such as db and kafka.",
-      "propertyNames": {
-        "pattern": "^[^\\s:]+$"
-      },
-      "additionalProperties": {
-        "description": "Managed resource with dependencies and client endpoints.",
-        "allOf": [
-          {
-            "$ref": "#/definitions/resource"
+      "oneOf": [
+        {"$ref": "#/definitions/includePath"},
+        {
+          "type": "object",
+          "description": "Infrastructure resources by ID, such as db and kafka.",
+          "propertyNames": {
+            "pattern": "^[^\\s:]+$"
+          },
+          "additionalProperties": {
+            "description": "Managed resource with dependencies and client endpoints.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/resource"
+              }
+            ]
           }
-        ]
-      }
+        }
+      ]
     },
     "services": {
-      "type": "object",
-      "description": "Application services by ID, such as catalog and front.",
-      "propertyNames": {
-        "pattern": "^[^\\s:]+$"
-      },
-      "additionalProperties": {
-        "description": "Managed resource with dependencies and client endpoints.",
-        "allOf": [
-          {
-            "$ref": "#/definitions/resource"
+      "oneOf": [
+        {"$ref": "#/definitions/includePath"},
+        {
+          "type": "object",
+          "description": "Application services by ID, such as catalog and front.",
+          "propertyNames": {
+            "pattern": "^[^\\s:]+$"
+          },
+          "additionalProperties": {
+            "description": "Managed resource with dependencies and client endpoints.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/resource"
+              }
+            ]
           }
-        ]
-      }
+        }
+      ]
     }
   },
   "additionalProperties": false,
@@ -301,6 +322,16 @@
     "scopes"
   ],
   "definitions": {
+    "includePath": {
+      "type": "string",
+      "description": "Use !include with a YAML path relative to this file.",
+      "pattern": "^[^/].*[.]ya?ml$",
+      "x-intellij-language-injection": {
+        "language": "HTML",
+        "prefix": "<a href=\"",
+        "suffix": "\"></a>"
+      }
+    },
     "env": {
       "type": "object",
       "description": "Variables for one launch method.",
