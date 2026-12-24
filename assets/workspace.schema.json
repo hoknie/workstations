@@ -21,7 +21,7 @@
       "additionalProperties": false,
       "properties": {
         "tokens": {
-          "description": "Named policies for tokens issued with ws admin generate --name NAME. No secrets.",
+          "description": "Named policies for tokens issued with ws server token generate NAME. No secrets.",
           "type": "object",
           "propertyNames": {"pattern": "^[A-Za-z0-9_-]{1,64}$"},
           "additionalProperties": {
@@ -117,7 +117,7 @@
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
               },
               "uniqueItems": true,
-              "description": "Secret names for which ws init fills empty values."
+              "description": "Secret names with empty values to fill during ws init."
             },
             "public": {
               "type": "array",
