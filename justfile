@@ -35,34 +35,67 @@ web-fix:
 
 # Check dashboard imports, visible text, translation keys and formatting
 web-check:
+    @node scripts/test-run.mjs web-check
+
+_web-check:
     @npm --prefix web run check
 
 # Validate local documentation links and YAML schema paths offline
 docs-check:
+    @node scripts/test-run.mjs docs-check
+
+_docs-check:
     @node web/tooling/docs.mjs
 
-# Exercise two dashboard tabs against an isolated stack
-browser-check:
+# Run the small Chromium suite used by CI and releases
+golden-check:
+    @just browser-check --grep @golden
+
+# Run every Chromium scenario or forward Playwright options
+browser-check *args:
+    @node scripts/test-run.mjs browser-check "$@"
+
+_browser-check *args:
     @cargo build --locked --bin ws
-    @WS_TEST_BIN="$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)/ws" npm --prefix web run test:browser
+    @export WS_TEST_BIN="$(cd "${CARGO_TARGET_DIR:-target}/debug" && pwd)/ws" && \
+        cd web && ./node_modules/.bin/playwright test tests/browser \
+        --fully-parallel --workers="${PLAYWRIGHT_WORKERS:-1}" --reporter=list "$@"
 
 # Test the CLI and dashboard API in isolated workspaces
 api-check:
+    @node scripts/test-run.mjs api-check
+
+_api-check:
     @cargo test --locked --test workstation --test dashboard
 
 # Test the installer with local release fixtures
 installer-check:
+    @node scripts/test-run.mjs installer-check
+
+_installer-check:
     @sh tests/install.sh
 
-# Run the same integration checks as the release workflow
-integration-check: api-check installer-check browser-check
+# Run all integration checks, including the full browser matrix
+integration-check:
+    @node scripts/test-run.mjs integration-check
 
-# Verify sources, fixtures and libraries without invoking ws
+_integration-check: _api-check _installer-check _browser-check
+
+# Run the complete nightly suite on one snapshot
+nightly-check:
+    @PLAYWRIGHT_WORKERS="${PLAYWRIGHT_WORKERS:-4}" node scripts/test-run.mjs nightly-check
+
+_nightly-check: _check _integration-check
+
+# Verify sources, fixtures, libraries and documented CLI examples without invoking ws
 check:
+    @node scripts/test-run.mjs check
+
+_check:
     @cargo fmt --all --check
     @cargo clippy --workspace --locked --all-targets -- -D warnings
     @cargo test --workspace --locked --lib
-    @just docs-check
-    @just web-check
+    @just _docs-check
+    @just _web-check
     @node --test web/tests/*.test.mjs web/tooling/*.test.mjs
-    @node --test tests/release.test.mjs
+    @node --test tests/release.test.mjs tests/vscode.test.mjs tests/test-run.test.mjs

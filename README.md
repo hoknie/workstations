@@ -22,7 +22,7 @@ Explore **Map** in read-only mode. Close the panel with `ws --example ui stop`.
 
 ## Run a project
 
-In a directory with a trusted `workspace.yaml`, run `ws check`, then `ws ui`.
+In a directory with a trusted `workspace.yaml`, run `ws config check`, then `ws ui`.
 Choose **Start** for one service or **Start stack** for the selected profile.
 For a new project, [run your first service](docs/getting-started/first-service.md).
 

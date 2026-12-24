@@ -88,6 +88,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -285,10 +291,11 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "config"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "jsonschema",
+ "saphyr-parser",
  "serde_json",
  "workspaces",
  "yaml_serde",
@@ -721,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "infrastructure"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "config",
@@ -1223,6 +1230,16 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror",
+]
 
 [[package]]
 name = "scopeguard"
@@ -1806,7 +1823,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "workspaces"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "serde",
@@ -1815,7 +1832,7 @@ dependencies = [
 
 [[package]]
 name = "workstation"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "axum",
@@ -1824,11 +1841,13 @@ dependencies = [
  "hyper",
  "hyper-util",
  "infrastructure",
+ "jsonschema",
  "nix",
  "regex",
  "serde",
  "serde_json",
  "sha2",
+ "shlex",
  "subtle",
  "tokio",
  "tokio-rustls",
