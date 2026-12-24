@@ -606,7 +606,10 @@ test("start and stop a dependency chain from a map detail and observe the nodes"
   await card(a.page, "web").click();
   await button(a.page, "Open resource details").click();
   await detail(a.page, "web");
-  await changeState(a.page, "Start", "web");
+  await button(a.page, "Start Website").click();
+  await expect(dialog(a.page)).toContainText("Backend");
+  await button(dialog(a.page), "Start with dependencies").click();
+  await finish(a.page);
   for (const id of ["web", "api", "db"]) await status(b.page, id, "Running");
   await status(b.page, "solo", "Stopped");
   await changeState(a.page, "Stop", "web");
@@ -618,7 +621,7 @@ test("start and stop a dependency chain from a map detail and observe the nodes"
   expect(stack.pids("db")).toHaveLength(1);
 });
 
-test("inspect both directions and manage a resource without leaving the map", async ({
+test("@golden inspect both directions and manage a resource without leaving the map", async ({
   stack,
 }) => {
   const { page } = await stack.open();

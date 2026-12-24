@@ -1,4 +1,9 @@
 export default {
+  "Restart stack": "\u91cd\u542f\u670d\u52a1\u6808",
+  "Stop stack": "\u505c\u6b62\u670d\u52a1\u6808",
+  "Start group": "\u542f\u52a8\u5206\u7ec4",
+  "Restart group": "\u91cd\u542f\u5206\u7ec4",
+  "Stop group": "\u505c\u6b62\u5206\u7ec4",
   "Groups": "\u5206\u7ec4",
   "Force stop": "\u5f3a\u5236\u505c\u6b62",
   "Dependent resources will keep running and may stop working.":
@@ -307,6 +312,18 @@ export default {
   "Skipped": "\u5df2\u8df3\u8fc7",
   "Source": "\u6765\u6e90",
   "Start": "\u542f\u52a8",
+  "Restart {name}?": "\u91cd\u542f {name}\uff1f",
+  "Restart with dependencies":
+    "\u542f\u52a8\u4f9d\u8d56\u9879\u5e76\u91cd\u542f\u670d\u52a1",
+  "Restart without dependencies": "\u4ec5\u91cd\u542f\u670d\u52a1",
+  "Dependencies not ready": "\u5c1a\u672a\u5c31\u7eea\u7684\u4f9d\u8d56\u9879",
+  "Start {name}?": "\u542f\u52a8 {name}\uff1f",
+  "Start with dependencies": "\u540c\u65f6\u542f\u52a8\u4f9d\u8d56\u9879",
+  "Start without dependencies": "\u4e0d\u542f\u52a8\u4f9d\u8d56\u9879",
+  "Without dependencies, some selected services may fail to start. Check their logs for details.":
+    "\u5982\u679c\u4e0d\u542f\u52a8\u4f9d\u8d56\u9879\uff0c\u90e8\u5206\u6240\u9009\u670d\u52a1\u53ef\u80fd\u65e0\u6cd5\u542f\u52a8\u3002\u8bf7\u67e5\u770b\u65e5\u5fd7\u4e86\u89e3\u8be6\u60c5\u3002",
+  "Without dependencies, the service may fail to start. Check its logs for details.":
+    "\u7f3a\u5c11\u4f9d\u8d56\u9879\u65f6\uff0c\u670d\u52a1\u53ef\u80fd\u65e0\u6cd5\u542f\u52a8\u3002\u8bf7\u67e5\u770b\u65e5\u5fd7\u4e86\u89e3\u8be6\u60c5\u3002",
   "Start stack": "\u542f\u52a8\u670d\u52a1\u6808",
   "Started": "\u5df2\u542f\u52a8",
   "Starting": "\u6b63\u5728\u542f\u52a8",

@@ -40,7 +40,11 @@ export function restoreFilters(key, data, storage) {
         );
     }
     if (Array.isArray(saved.picks)) {
-      const valid = new Set(filterChoices(data).map((o) => o.key));
+      const valid = new Set(
+        filterChoices(data)
+          .filter((o) => o.count > 0)
+          .map((o) => o.key),
+      );
       result.picks = saved.picks.filter((k) => valid.has(k));
     }
     return result;

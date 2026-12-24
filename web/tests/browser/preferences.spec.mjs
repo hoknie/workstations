@@ -423,7 +423,7 @@ for (const [view, key] of [
   );
 }
 
-test("compact header supports all four languages and three modes", async ({
+test("@golden compact header supports all four languages and three modes", async ({
   context,
   dashboard,
 }) => {

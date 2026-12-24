@@ -241,7 +241,7 @@ test("dismiss or select without restarting running processes", async ({
   ]);
 });
 
-test("switch back and remember the source profile after reload", async ({
+test("@golden switch back and remember the source profile after reload", async ({
   stack,
 }) => {
   const { page } = await stack.open();

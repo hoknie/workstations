@@ -1,4 +1,9 @@
 export default {
+  "Restart stack": "Reiniciar conjunto",
+  "Stop stack": "Detener conjunto",
+  "Start group": "Iniciar grupo",
+  "Restart group": "Reiniciar grupo",
+  "Stop group": "Detener grupo",
   "Groups": "Grupos",
   "Force stop": "Forzar detenci\u00f3n",
   "Dependent resources will keep running and may stop working.":
@@ -285,6 +290,17 @@ export default {
   "Skipped": "Omitido",
   "Source": "Origen",
   "Start": "Iniciar",
+  "Restart {name}?": "\u00bfReiniciar {name}?",
+  "Restart with dependencies": "Reiniciar con dependencias",
+  "Restart without dependencies": "Reiniciar sin dependencias",
+  "Dependencies not ready": "Dependencias no disponibles",
+  "Start {name}?": "\u00bfIniciar {name}?",
+  "Start with dependencies": "Iniciar con dependencias",
+  "Start without dependencies": "Iniciar sin dependencias",
+  "Without dependencies, some selected services may fail to start. Check their logs for details.":
+    "Sin las dependencias, es posible que algunos servicios seleccionados no se inicien. Consulta sus registros para ver los detalles.",
+  "Without dependencies, the service may fail to start. Check its logs for details.":
+    "Sin las dependencias, el servicio podr\u00eda no iniciarse. Consulta los registros para ver los detalles.",
   "Start stack": "Iniciar conjunto",
   "Started": "Iniciado",
   "Starting": "Iniciando",

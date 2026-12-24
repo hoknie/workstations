@@ -9,6 +9,7 @@ import "./Address.css";
 
 export function Address({ name, value, compact = false }) {
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(null);
   const href = webUrl(value);
   const label = compact ? value.replace(/^\w+:\/\//, "") : value;
   if (href)
@@ -21,16 +22,30 @@ export function Address({ name, value, compact = false }) {
   if (compact) return <code title={value}>{label}</code>;
   return (
     <div className="address">
-      <code>{label}</code>
+      {manual === value ? (
+        <label>
+          {t("Copy the address")}
+          <input
+            readOnly
+            autoFocus
+            value={value}
+            onFocus={(event) => event.target.select()}
+          />
+        </label>
+      ) : (
+        <code>{label}</code>
+      )}
       <button
         title={t("Copy") + " " + name}
         aria-label={t("Copy") + " " + name}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value);
+            setManual(null);
             setCopied(true);
           } catch {
-            window.prompt(t("Copy the address"), value);
+            setCopied(false);
+            setManual(value);
           }
         }}
       >

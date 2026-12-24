@@ -36,7 +36,7 @@ const test = base.extend({
     withStack(config(), [], async ({ address, ws }) => {
       await use({
         open: (onFrame) => open(context, address, onFrame),
-        status: () => JSON.parse(ws("admin", "--json")),
+        status: () => JSON.parse(ws("server", "status", "--json")),
         url: new URL("/api/v1/snapshot", address),
       });
     }),
@@ -71,14 +71,11 @@ async function access(url, key, allowed) {
 }
 
 async function confirmAction(page, name, accept = true) {
-  const dialog = page.waitForEvent("dialog");
-  const click = button(page, name).click();
-  const prompt = await dialog;
-  expect(prompt.type()).toBe("confirm");
-  expect(prompt.message()).toContain("stop working for all clients");
-  if (accept) await prompt.accept();
-  else await prompt.dismiss();
-  await click;
+  await button(page, name).click();
+  const modal = page.getByRole("dialog", {
+    name: /stop working for all clients/,
+  });
+  await button(modal, accept ? name : "Cancel").click();
 }
 
 async function issue(page, replace = false) {
@@ -559,7 +556,7 @@ async function resource(
   });
 }
 
-test("named tokens sync permissions without broadcasting secrets", async ({
+test("@golden named tokens sync permissions without broadcasting secrets", async ({
   admin,
 }) => {
   const { page } = await admin.open();
@@ -630,12 +627,12 @@ base(
 `;
     await withStack(fixture, null, async ({ address, ws }) => {
       const url = new URL("/api/v1/snapshot", address);
-      const operator = ws("admin", "generate", "--name", "operator").trim();
-      const legacy = ws("admin", "generate").trim();
+      const operator = ws("server", "token", "generate", "operator").trim();
+      const legacy = ws("server", "token", "generate").trim();
       const generated = ws(
-        "admin",
+        "server",
+        "token",
         "generate",
-        "--name",
         "two",
         "--grant",
         "child=start",
@@ -686,17 +683,17 @@ base(
       ws("stop", "child");
       expect(await call(operator, "stop")).toBe(200);
       expect(await call(generated, "logs", "other")).toBe(200);
-      ws("admin", "update", "--name", "two", "--grant", "child=logs");
+      ws("server", "token", "update", "two", "--grant", "child=logs");
       expect(await call(generated, "logs", "other")).toBe(403);
       expect(await call(generated, "logs", "child")).toBe(200);
-      expect(ws("admin", "status", "--json").includes(generated)).toBe(false);
-      ws("admin", "update", "--name", "two", "--status-only");
+      expect(ws("server", "status", "--json").includes(generated)).toBe(false);
+      ws("server", "token", "update", "two", "--status-only");
       expect(await call(generated, "logs", "child")).toBe(403);
       await access(url, generated, true);
-      ws("admin", "revoke", "--name", "operator");
+      ws("server", "token", "revoke", "operator");
       await access(url, operator, false);
       await access(url, generated, true);
-      ws("admin", "disable");
+      ws("server", "disable");
       expect(await call(generated, "logs", "child")).toBe(403);
     });
   },
@@ -709,16 +706,22 @@ base(
       const url = new URL("/api/v1/snapshot", address);
       const { page } = await open(context, address);
       const token = ws(
-        "admin",
+        "server",
+        "token",
         "generate",
-        "--name",
         "temporary",
         "--grant",
         "sample=logs",
         "--ttl-seconds",
         "4",
       ).trim();
-      const legacy = ws("admin", "generate", "--ttl-seconds", "2").trim();
+      const legacy = ws(
+        "server",
+        "token",
+        "generate",
+        "--ttl-seconds",
+        "2",
+      ).trim();
       await access(url, token, true);
       await access(url, legacy, true);
       const row = page.locator(".tokenEdit").filter({ hasText: "temporary" });
@@ -730,9 +733,11 @@ base(
       await access(url, token, false);
       await access(url, legacy, false);
       expect((await resource(url, token, "logs")).status).toBe(403);
-      ws("admin", "revoke", "--name", "temporary");
+      ws("server", "token", "revoke", "temporary");
       await expect(row).toHaveCount(0);
-      expect(() => ws("admin", "generate", "--ttl-seconds", "0")).toThrow();
+      expect(() =>
+        ws("server", "token", "generate", "--ttl-seconds", "0"),
+      ).toThrow();
     });
   },
 );

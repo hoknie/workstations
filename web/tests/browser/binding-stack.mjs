@@ -48,7 +48,7 @@ const test = base.extend({
         process.kill(Number(pid), 0);
       } finally {
         // Restore the original process control before the harness runs down.
-        ws("-p", "blue", "bind", "worker");
+        ws("-p", "blue", "binding", "reset", "worker");
       }
     }),
 });

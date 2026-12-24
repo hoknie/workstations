@@ -141,7 +141,7 @@ test("silent and fast actions do not reuse each other's output", async ({
   await verify(stack, ["quick", "silent", "quick"]);
 });
 
-test("cancel from the live bar kills the child process and leaves the service running", async ({
+test("@golden cancel from the live bar kills the child process and leaves the service running", async ({
   stack,
 }) => {
   const { page } = await stack.open();

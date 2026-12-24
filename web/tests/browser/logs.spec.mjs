@@ -238,7 +238,7 @@ for (const id of services) {
   }
 }
 
-test("search and level survive repeated reconnects and apply to earlier pages", async ({
+test("@golden search and level survive repeated reconnects and apply to earlier pages", async ({
   stack,
 }) => {
   await stack.write(["WARN match old", ...lines(1, 100), "WARN another"]);

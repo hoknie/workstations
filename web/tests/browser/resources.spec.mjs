@@ -20,13 +20,12 @@ const actionButton = (page, action, target) =>
 const batch = (page, action, count) =>
   actionButton(page, action, "(" + count + ")");
 async function confirmBatch(page, action, targets, accept = true) {
-  const prompt = page.waitForEvent("dialog").then(async (d) => {
-    const message = d.message();
-    if (accept) await d.accept();
-    else await d.dismiss();
-    expect(message.split("\n").at(-1)).toBe(targets.join(", "));
-  });
-  await Promise.all([prompt, batch(page, action, targets.length).click()]);
+  await batch(page, action, targets.length).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.locator(".confirmationTargets li")).toHaveText(targets);
+  await modal
+    .getByRole("button", { name: accept ? action : "Cancel", exact: true })
+    .click();
 }
 async function begin(page, action, targets) {
   if (targets.length === 1)
@@ -225,7 +224,51 @@ for (const targets of [["alpha"], ["alpha", "beta"]]) {
   }
 }
 
-test("detail page starts dependencies and only restarts and stops the requested process", async ({
+test("standalone start can be dismissed and starts only the chosen service", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  const start = actionButton(page, "Start", "beta");
+  await start.click();
+  await expect(dialog(page)).toContainText("alpha");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  expect(stack.trace()).toEqual([]);
+  await start.click();
+  await dialog(page)
+    .getByRole("button", { name: "Start without dependencies", exact: true })
+    .click();
+  await finish(page);
+  await verify(stack, [page], ["beta"], ["start-beta"]);
+});
+
+for (const withDeps of [false, true]) {
+  const label = withDeps
+    ? "Restart with dependencies"
+    : "Restart without dependencies";
+  test(label + " when a required process is stopped", async ({ stack }) => {
+    const { page } = await stack.open();
+    await actionButton(page, "Start", "beta").click();
+    await dialog(page)
+      .getByRole("button", { name: "Start without dependencies" })
+      .click();
+    await finish(page);
+    await actionButton(page, "Restart", "beta").click();
+    await expect(dialog(page)).toContainText("alpha");
+    await dialog(page)
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    await finish(page);
+    await verify(stack, [page], withDeps ? ["alpha", "beta"] : ["beta"], [
+      "start-beta",
+      "stop-beta",
+      ...(withDeps ? ["start-alpha"] : []),
+      "start-beta",
+    ]);
+  });
+}
+
+test("@golden detail page starts dependencies and only restarts and stops the requested process", async ({
   stack,
 }) => {
   const [a, b] = await Promise.all([stack.open(), stack.open()]);
@@ -233,6 +276,10 @@ test("detail page starts dependencies and only restarts and stops the requested 
   const trace = [];
   for (const action of ["Start", "Restart", "Stop"]) {
     await actionButton(a.page, action, "beta").click();
+    if (action === "Start")
+      await dialog(a.page)
+        .getByRole("button", { name: "Start with dependencies", exact: true })
+        .click();
     await finish(a.page);
     await expect(a.page.locator(".detailPage")).toBeVisible();
     if (action === "Start") trace.push("start-alpha");
@@ -251,6 +298,23 @@ test("detail page starts dependencies and only restarts and stops the requested 
 
 test.describe("mixed states", () => {
   test.use({ initial: [["alpha"], { scope: "test" }] });
+  test("ready dependency needs no prompt for start or restart", async ({
+    stack,
+  }) => {
+    const { page } = await stack.open();
+    for (const action of ["Start", "Restart"]) {
+      await actionButton(page, action, "beta").click();
+      await finish(page);
+    }
+    await verify(
+      stack,
+      [page],
+      ["alpha", "beta"],
+      ["start-beta", "stop-beta", "start-beta"],
+    );
+    expect(stack.pids("alpha")).toHaveLength(1);
+  });
+
   for (const action of actions) {
     test(
       action + " applies only to eligible visible rows",
@@ -261,13 +325,13 @@ test.describe("mixed states", () => {
           .getByRole("checkbox", { name: "Select all - Services" })
           .check();
         await choose(a.page, "guard").uncheck();
-        await expect(batch(a.page, "Start", 2)).toBeEnabled();
+        await expect(batch(a.page, "Start", 1)).toBeEnabled();
         await expect(batch(a.page, "Restart", 1)).toBeEnabled();
         await expect(batch(a.page, "Stop", 1)).toBeEnabled();
         await confirmBatch(
           a.page,
           action,
-          action === "Start" ? ["alpha", "beta"] : ["alpha"],
+          action === "Start" ? ["beta"] : ["alpha"],
         );
         await finish(a.page);
         await expect(choose(b.page, "guard")).toBeChecked();
@@ -297,6 +361,8 @@ test("hidden rows and disabled actions stay out of the batch", async ({
   await finish(page);
   await page.getByRole("searchbox", { name: "Find resource" }).clear();
   await verify(stack, [page], ["alpha"], ["start-alpha"]);
+  await choose(page, "alpha").check();
+  await expect(batch(page, "Start", 0)).toBeDisabled();
 });
 
 test("observer offline for the entire operation catches up without replay", async ({

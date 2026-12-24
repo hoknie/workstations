@@ -34,7 +34,7 @@ export function ProfileSelector({ workspace }) {
               disabled={!!pending || activeJob || !online}
               onClick={() => {
                 setChoice(null);
-                workspace.run("switch", [], false, undefined, choice.to);
+                workspace.run("switch", [], { nextProfile: choice.to });
               }}
             >
               {t("Stop and start")}

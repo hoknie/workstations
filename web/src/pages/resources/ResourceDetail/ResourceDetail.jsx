@@ -150,9 +150,7 @@ export function ResourceDetail({
           <p className="detail">{serverMessage(selected.detail)}</p>
         )}
         {selected.status && <p>{serverMessage(describe(selected.status))}</p>}
-        {!data.preview && (
-          <Actions s={selected} run={run} disabled={disabled} full />
-        )}
+        {!data.preview && <Actions s={selected} workspace={workspace} full />}
         <LaunchVariables
           key={JSON.stringify([
             selected.name,
@@ -224,7 +222,7 @@ export function ResourceDetail({
                 <button
                   key={t.id}
                   disabled={disabled || data.preview}
-                  onClick={() => run("action", [selected.name], false, t)}
+                  onClick={() => run("action", [selected.name], { task: t })}
                 >
                   <Play />
                   {t.name}

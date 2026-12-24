@@ -1,22 +1,14 @@
 import React from "react";
-import {
-  CircleAlert,
-  Play,
-  RotateCw,
-  Search,
-  SlidersHorizontal,
-  Square,
-  X,
-} from "lucide-react";
+import { CircleAlert, Search, SlidersHorizontal, X } from "lucide-react";
 
+import { GroupActions } from "#pages/resources/GroupActions";
 import { ResourceTable } from "#pages/resources/ResourceTable";
 import { Sidebar } from "#pages/resources/Sidebar";
 
 import { serverMessage, t } from "#i18n";
 
-import { active, filters, labels, running } from "#model/status";
+import { active, filters } from "#model/status";
 import {
-  can,
   filterChoices,
   groups,
   matchesResource,
@@ -28,7 +20,7 @@ import "#pages/resources/tags.css";
 import "./ResourceList.css";
 
 export function ResourceList({ workspace, selection, inspect }) {
-  const { data, error, disabled, run } = workspace;
+  const { data, error } = workspace;
   const {
     picks,
     pick,
@@ -49,6 +41,11 @@ export function ResourceList({ workspace, selection, inspect }) {
   const all = data.services;
   const choices = filterChoices(data);
   const selected = choices.filter((o) => picks.includes(o.key));
+  // Group operations always address the complete group, even in a filtered view.
+  const shared = picks.length === 1 && selected[0]?.key.startsWith("group:");
+  const members = shared
+    ? all.filter((row) => matchesResource(row, { picks, query: "" }))
+    : all;
   const matches = all.filter((s) =>
     matchesResource(s, { kind: group, tag, tags, scope, query, picks }),
   );
@@ -57,7 +54,7 @@ export function ResourceList({ workspace, selection, inspect }) {
   const { scopeName } = workspace;
   const tagLabel =
     group && tag && tagMenu(data, group).find((t) => t.id === tag)?.name;
-  const count = all.filter(active).length;
+  const count = members.filter(active).length;
   return (
     <div className="layout">
       <Sidebar choices={choices} workspace={workspace} selection={selection} />
@@ -75,43 +72,22 @@ export function ResourceList({ workspace, selection, inspect }) {
             </h1>
             <p>
               {data.preview
-                ? t("Example resources") + " - " + all.length
+                ? t("Example resources") + " - " + members.length
                 : t("{count} of {total} running", {
                     count,
-                    total: all.length,
+                    total: members.length,
                   })}{" "}
               <span>-</span> {t("Environment")} -{" "}
-              {scopeName(scope || data.target)}
+              {scopeName(shared ? data.target : scope || data.target)}
             </p>
           </div>
           {!data.preview && (
             <div className="controls">
-              <button
-                disabled={
-                  disabled ||
-                  !all.some((s) => s.control !== "api" && can(s, "stop"))
-                }
-                onClick={() => run("down")}
-              >
-                <Square />
-                {t("Stop all")}
-              </button>
-              <button
-                className="primary"
-                disabled={
-                  disabled ||
-                  !all.some(
-                    (s) =>
-                      can(s, "up") &&
-                      s.control !== "api" &&
-                      s.control !== "command",
-                  )
-                }
-                onClick={() => run("up")}
-              >
-                <Play />
-                {t("Start stack")}
-              </button>
+              <GroupActions
+                workspace={workspace}
+                members={members}
+                scope={shared ? "group" : "stack"}
+              />
             </div>
           )}
         </div>
@@ -195,25 +171,7 @@ export function ResourceList({ workspace, selection, inspect }) {
             <strong>
               {t("Selected")} - {chosen.length}
             </strong>
-            {[
-              ["up", Play],
-              ["restart", RotateCw],
-              ["stop", Square],
-            ].map(([key, Icon]) => {
-              const names = chosen
-                .filter((s) => can(s, key) && (key === "up" || running(s)))
-                .map((s) => s.name);
-              return (
-                <button
-                  key={key}
-                  disabled={disabled || !names.length}
-                  onClick={() => run(key, names, true)}
-                >
-                  <Icon />
-                  {t(labels[key])} ({names.length})
-                </button>
-              );
-            })}
+            <GroupActions workspace={workspace} members={chosen} />
             <button
               aria-label={t("Clear selection")}
               onClick={() => setChecked([])}

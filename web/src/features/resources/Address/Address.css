@@ -7,3 +7,13 @@
   min-height: var(--control-sm);
   padding: 0 var(--space-8);
 }
+.address label {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+  flex: 1;
+}
+.address input {
+  min-width: 0;
+  width: 100%;
+}

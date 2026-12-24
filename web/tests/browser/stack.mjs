@@ -51,7 +51,12 @@ export async function waitForStart(path) {
   await expect.poll(() => readPids(path)).toHaveLength(1);
 }
 
-export async function withStack(config, resources, use, { peerKey = "" } = {}) {
+export async function withStack(
+  config,
+  resources,
+  use,
+  { peerKey = "", prepare } = {},
+) {
   const cwd = mkdtempSync(join(tmpdir(), "ws-browser-"));
   const ws = (...args) =>
     execFileSync(process.env.WS_TEST_BIN, args, {
@@ -62,6 +67,7 @@ export async function withStack(config, resources, use, { peerKey = "" } = {}) {
     });
   try {
     writeFileSync(join(cwd, "workspace.yaml"), config);
+    prepare?.(cwd);
     try {
       // An empty argument list starts the full stack. Null starts only the UI.
       if (resources !== null) ws("up", ...resources);
@@ -160,12 +166,14 @@ export async function openTab(context, address, profileId = "test", onFrame) {
     },
     async reconnect() {
       blocked = false;
-      await expect.poll(() => synced).toBe(true);
+      // A long outage can leave up to 8 seconds before the next attempt.
+      // Wait for the handshake and the first workspace snapshot.
+      await expect.poll(() => synced, { timeout: 15000 }).toBe(true);
     },
-    async restore(reload) {
+    async restore(reloads) {
       await this.reconnect();
       await expect(profile).toBeEnabled();
-      expect(loads).toBe(reload ? 2 : 1);
+      expect(loads).toBe(1 + Number(reloads));
     },
   };
 }

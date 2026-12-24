@@ -128,13 +128,12 @@ const messages = (page) =>
 const logs = (page, steps) =>
   expect(messages(page)).toHaveText(steps.map((step) => "action-" + step));
 async function run(page, name = "Inspect files", accept = true) {
-  const prompt = page.waitForEvent("dialog").then(async (d) => {
-    const question = d.message();
-    if (accept) await d.accept();
-    else await d.dismiss();
-    expect(question).toBe(name + " - worker?");
+  await button(page, name).click();
+  const modal = page.getByRole("dialog", {
+    name: name + " - worker?",
+    exact: true,
   });
-  await Promise.all([prompt, button(page, name).click()]);
+  await button(modal, accept ? name : "Cancel").click();
   if (accept) await title(page, name);
 }
 async function observe(page) {

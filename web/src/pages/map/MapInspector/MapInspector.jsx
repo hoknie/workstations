@@ -56,14 +56,7 @@ export function MapInspector({
           {edges.filter((e) => !e.soft && e.target === anchor.id).length}
         </span>
       </div>
-      {!data.preview && (
-        <Actions
-          s={selected}
-          run={workspace.run}
-          disabled={workspace.disabled}
-          full
-        />
-      )}
+      {!data.preview && <Actions s={selected} workspace={workspace} full />}
       <button className="link" onClick={() => inspect(selected.name)}>
         {t("Open resource details")}
       </button>

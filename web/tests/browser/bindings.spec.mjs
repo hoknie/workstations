@@ -174,7 +174,7 @@ test("latest binding wins across a disconnected observer and a fresh tab", async
   await verify(observer.page, null);
 });
 
-test("saved bindings and resets are isolated across profiles and tabs", async ({
+test("@golden saved bindings and resets are isolated across profiles and tabs", async ({
   stack,
 }) => {
   const { page: a } = await stack.open();

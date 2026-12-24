@@ -299,7 +299,7 @@ for (const mode of ["change choice", "new binding", "disconnect"]) {
   });
 }
 
-test("detail edits reach another overview and survive closing the editor", async ({
+test("@golden detail edits reach another overview and survive closing the editor", async ({
   stack,
 }) => {
   const { page } = await stack.open();

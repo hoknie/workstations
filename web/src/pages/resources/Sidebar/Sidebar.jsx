@@ -36,7 +36,12 @@ export function Sidebar({ workspace, selection, choices }) {
     const Icon = iconFor(icon, Tag);
     const on = picks.includes(key);
     return (
-      <button key={key} aria-pressed={on} onClick={() => pick(key)}>
+      <button
+        key={key}
+        aria-pressed={on}
+        disabled={!on && count === 0}
+        onClick={() => pick(key)}
+      >
         {color ? (
           <span className="tagDot" style={{ backgroundColor: color }} />
         ) : (

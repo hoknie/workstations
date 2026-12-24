@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { useConfirmation } from "#hooks/useConfirmation";
+
 import { t } from "#i18n";
 
 export function useAdmin(socket, online, preview, change) {
@@ -16,9 +18,20 @@ export function useAdmin(socket, online, preview, change) {
           (token_name
             ? status?.tokens?.[token_name]?.issued
             : status?.has_token))) &&
-      !confirm(
-        t("The current token will stop working for all clients. Continue?"),
-      )
+      !(await confirmation.ask({
+        title: t(
+          "The current token will stop working for all clients. Continue?",
+        ),
+        label:
+          task === "revoke"
+            ? t("Revoke")
+            : token_name
+              ? t("Rotate key")
+              : t("Replace token"),
+        targets: token_name
+          ? [{ id: token_name, name: token_name }]
+          : undefined,
+      }))
     )
       return;
     setError("");
@@ -92,6 +105,7 @@ export function useAdmin(socket, online, preview, change) {
     };
   }, [online, preview, socket, change, refresh]);
   const locked = pending || !online || !status || state.change !== change;
+  const confirmation = useConfirmation(change, locked);
   const ready =
     status?.enabled &&
     ((status.has_token && !status.expired) ||
@@ -99,6 +113,7 @@ export function useAdmin(socket, online, preview, change) {
     !status.listen_error;
   return {
     state: status,
+    confirmation,
     error,
     setError,
     issuedName: issued?.name,

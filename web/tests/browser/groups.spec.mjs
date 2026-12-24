@@ -36,7 +36,7 @@ infrastructure:
     name: Tracing
     control: {local: {read_only: false, run: 'exec sleep 90'}}
 `;
-test("shared filters, soft links and explicit force stop", async ({ page }) => {
+test("@golden group filters, links and force stop", async ({ page }) => {
   await withStack(config, ["app"], async ({ address, ws }) => {
     const states = () =>
       Object.fromEntries(
@@ -98,5 +98,261 @@ test("shared filters, soft links and explicit force stop", async ({ page }) => {
     await submit.click();
     await expect(dialog.getByRole("status")).toHaveText("Done");
     expect(states()).toMatchObject({ app: "running", "i:bus": "stopped" });
+  });
+});
+
+test("an unassigned group remains visible in the sidebar", async ({ page }) => {
+  const empty = `
+version: 1
+scopes:
+  default: local
+  registry:
+    local: {type: local, read_only: false}
+tags:
+  groups:
+    first: {name: First}
+services:
+  client:
+    tags: [backend]
+    control: {local: {read_only: false, run: 'sleep 90'}}
+`;
+  await withStack(empty, null, async ({ address }) => {
+    await page.goto(address);
+    const group = page.getByRole("button", { name: "First 0", exact: true });
+    await expect(group).toBeVisible();
+    await expect(group).toBeDisabled();
+    await expect(page.locator(".resourceMeta small")).toHaveCount(1);
+  });
+});
+
+test("group commands include filtered members and leave other groups alone", async ({
+  page,
+}) => {
+  const fixture = config
+    .replace("[one,queue]", '["one:bus",queue]')
+    .replace(
+      "name: Tracing\n    control: {local: {read_only: false",
+      "name: Tracing\n    tags: [one]\n    control: {local: {read_only: true",
+    );
+  await withStack(fixture, ["other"], async ({ address, ws }) => {
+    await page.goto(address);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("First 3").click();
+    await expect(
+      page.getByRole("button", { name: /^Start stack/ }),
+    ).toHaveCount(0);
+    await page.getByRole("searchbox").fill("Client");
+    await expect(page.locator(".resourceMeta small")).toHaveText(["app"]);
+    const states = () =>
+      Object.fromEntries(
+        JSON.parse(ws("status", "--json")).services.map((r) => [
+          r.name,
+          r.state,
+        ]),
+      );
+    for (const [action, state] of [
+      ["Start", "running"],
+      ["Restart", "running"],
+      ["Stop", "stopped"],
+    ]) {
+      await button(action + " group (2)").click();
+      const confirmation = page.locator(".confirmationTargets");
+      await expect(confirmation.locator("li")).toHaveCount(2);
+      await expect(confirmation).toContainText("Client");
+      await expect(confirmation).toContainText("Broker");
+      await expect(confirmation).not.toContainText(/Tracing|other/);
+      await page.locator(".confirmation .primary").click();
+      const panel = page.getByRole("dialog");
+      await expect(panel.getByRole("status")).toHaveText("Done");
+      expect(states()).toEqual({
+        app: state,
+        "i:bus": state,
+        "i:trace": "stopped",
+        other: "running",
+      });
+      await button("Close").click();
+    }
+  });
+});
+
+for (const named of [true, false]) {
+  test(
+    (named ? "named group" : "checked rows") +
+      " offers one choice for a shared missing dependency",
+    async ({ page }) => {
+      const fixture = config
+        .replace(
+          'dependencies: ["i:bus"]',
+          'dependencies: ["i:bus", "i:trace"]',
+        )
+        .replace(
+          "tags: [one,queue]",
+          'tags: [one,queue]\n    dependencies: ["i:trace"]',
+        );
+      await withStack(fixture, ["other"], async ({ address, ws }) => {
+        await page.goto(address);
+        const button = (name) =>
+          page.getByRole("button", { name, exact: true });
+        if (named) await button("First 2").click();
+        const panel = page.getByRole("dialog");
+        const states = () =>
+          Object.fromEntries(
+            JSON.parse(ws("status", "--json")).services.map((s) => [
+              s.name,
+              s.state,
+            ]),
+          );
+        for (const action of ["Start", "Restart"]) {
+          if (!named) {
+            for (const id of ["app", "i:bus"])
+              await page
+                .getByRole("checkbox", { name: "Select " + id, exact: true })
+                .check();
+          }
+          const trigger = button(action + (named ? " group" : "") + " (2)");
+          await trigger.click();
+          await expect(panel).toContainText("Client");
+          await expect(panel).toContainText("Broker");
+          if (action === "Restart") {
+            await expect(panel.locator(".confirmationTargets li")).toHaveCount(
+              2,
+            );
+            await panel.locator(".confirmation .primary").click();
+          } else {
+            await expect(
+              panel
+                .getByText("Dependencies not ready", { exact: true })
+                .locator(".."),
+            ).toHaveText("Dependencies not ready - Tracing");
+            await page.keyboard.press("Escape");
+            await expect(panel).toHaveCount(0);
+            expect(states()).toMatchObject({
+              app: "stopped",
+              "i:bus": "stopped",
+              "i:trace": "stopped",
+            });
+            await trigger.click();
+            await button("Start without dependencies").click();
+          }
+          await expect(panel.getByRole("status")).toHaveText("Done");
+          expect(states()).toEqual({
+            app: "running",
+            "i:bus": "running",
+            "i:trace": "stopped",
+            other: "running",
+          });
+          await button("Close").click();
+        }
+      });
+    },
+  );
+}
+
+test("escape cancels group commands without a browser prompt", async ({
+  page,
+}) => {
+  await withStack(config, null, async ({ address, ws }) => {
+    const prompts = [];
+    page.on("dialog", async (dialog) => {
+      prompts.push(dialog.type());
+      await dialog.dismiss();
+    });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(address);
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await page.getByRole("button", { name: "First 2", exact: true }).click();
+    const start = page.getByRole("button", {
+      name: "Start group (2)",
+      exact: true,
+    });
+    await start.click();
+    const modal = page.getByRole("dialog");
+    await expect(modal).toBeVisible();
+    await expect(modal.locator(".confirmationTargets li")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+    expect(prompts).toEqual([]);
+    expect(
+      JSON.parse(ws("status", "--json")).services.every(
+        (row) => row.state === "stopped",
+      ),
+    ).toBe(true);
+  });
+});
+
+test("start group skips running members and disables when all are running", async ({
+  page,
+}) => {
+  await withStack(config, ["i:bus"], async ({ address }) => {
+    await page.goto(address);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("First 2").click();
+    await page.getByRole("searchbox").fill("Broker");
+    await expect(page.locator(".resourceMeta small")).toHaveText(["i:bus"]);
+    await button("Start group (1)").click();
+    const targets = page.locator(".confirmationTargets li");
+    await expect(targets).toHaveCount(1);
+    await expect(targets).toContainText("Client");
+    await page.locator(".confirmation .primary").click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("status")).toHaveText("Done");
+    await expect(panel.locator(".stepFilter")).toHaveText(["Client"]);
+    await button("Close").click();
+    await expect(button("Start group (0)")).toBeDisabled();
+    await expect(button("Restart group (2)")).toBeEnabled();
+    await expect(button("Stop group (2)")).toBeEnabled();
+  });
+});
+
+test("stop group skips stopped members and disables when none are running", async ({
+  page,
+}) => {
+  await withStack(config, ["i:bus", "other"], async ({ address, ws }) => {
+    await page.goto(address);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("First 2").click();
+    await page.getByRole("searchbox").fill("Client");
+    await expect(page.locator(".resourceMeta small")).toHaveText(["app"]);
+    await button("Stop group (1)").click();
+    const targets = page.locator(".confirmationTargets li");
+    await expect(targets).toHaveCount(1);
+    await expect(targets).toContainText("Broker");
+    await page.locator(".confirmation .primary").click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("status")).toHaveText("Done");
+    await expect(panel.locator(".stepFilter")).toHaveText(["Broker"]);
+    await button("Close").click();
+    await expect(button("Stop group (0)")).toBeDisabled();
+    await expect(button("Start group (2)")).toBeEnabled();
+    await expect(button("Restart group (0)")).toBeDisabled();
+    expect(
+      JSON.parse(ws("status", "--json"))
+        .services.filter((row) => row.state === "running")
+        .map((row) => row.name),
+    ).toEqual(["other"]);
+  });
+});
+
+test("restart group leaves a stopped dependency in the group stopped", async ({
+  page,
+}) => {
+  await withStack(config, ["other"], async ({ address, ws }) => {
+    ws("up", "--no-deps", "app");
+    await page.goto(address);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("First 2").click();
+    await button("Restart group (1)").click();
+    const panel = page.getByRole("dialog");
+    const targets = panel.locator(".confirmationTargets li");
+    await expect(targets).toHaveCount(1);
+    await expect(targets).toContainText("Client");
+    await panel.locator(".confirmation .primary").click();
+    await expect(panel.getByRole("status")).toHaveText("Done");
+    await expect(panel.locator(".stepFilter")).toHaveText(["Client"]);
+    expect(
+      JSON.parse(ws("status", "--json"))
+        .services.filter((r) => r.state === "running")
+        .map((r) => r.name),
+    ).toEqual(["app", "other"]);
   });
 });

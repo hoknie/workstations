@@ -37,25 +37,31 @@ export function rowTags(data, row) {
 export function tagMenu(data, kind) {
   const rows = data.services.filter((s) => !kind || s.kind === kind);
   const tags = tagRegistry(data, kind);
-  const entries = new Map();
+  const shared = data.tags?.groups || {};
+  const counts = new Map();
+  if (!kind) {
+    for (const id of Object.keys(shared)) counts.set(id, 0);
+  }
   for (const row of rows) {
     for (const id of new Set(row.tags.map((t) => t.split(":")[0]))) {
-      if (Object.hasOwn(data.tags?.groups || {}, id) !== !kind) continue;
-      const meta = Object.hasOwn(tags, id) ? tags[id] : null;
-      if (meta?.visible === false) continue;
-      const entry = entries.get(id) || {
-        id,
-        name: meta?.name || id,
-        icon: meta?.icon,
-        color: meta?.color,
-        order: meta?.order ?? Number.MAX_SAFE_INTEGER,
-        count: 0,
-      };
-      entry.count++;
-      entries.set(id, entry);
+      if (Object.hasOwn(shared, id) !== !kind) continue;
+      counts.set(id, (counts.get(id) || 0) + 1);
     }
   }
-  return [...entries.values()].sort(
+  const entries = [];
+  for (const [id, count] of counts) {
+    const meta = Object.hasOwn(tags, id) ? tags[id] : null;
+    if (meta?.visible === false) continue;
+    entries.push({
+      id,
+      name: meta?.name || id,
+      icon: meta?.icon,
+      color: meta?.color,
+      order: meta?.order ?? Number.MAX_SAFE_INTEGER,
+      count,
+    });
+  }
+  return entries.sort(
     (a, b) => a.order - b.order || a.name.localeCompare(b.name, locale),
   );
 }
@@ -95,6 +101,7 @@ export function matchesResource(
   if (tags.length && !tags.some((id) => row.tags.includes(id))) return false;
   if (tag && !row.tags.some((t) => t.split(":")[0] === tag)) return false;
   const term = query.trim().toLowerCase();
+  if (!term) return true;
   return [
     row.name,
     row.title,

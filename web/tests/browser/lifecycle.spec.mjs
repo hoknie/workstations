@@ -18,17 +18,14 @@ const stops = automatic
   .reverse()
   .map((id) => "stop-" + id);
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const start = (page) => button(page, "Start stack").click();
-
-async function stop(page, accept = true) {
-  const confirm = page.waitForEvent("dialog").then(async (d) => {
-    const message = d.message();
-    if (accept) await d.accept();
-    else await d.dismiss();
-    expect(message).toBe("Stop managed resources in the current profile?");
-  });
-  await Promise.all([confirm, button(page, "Stop all").click()]);
+async function stackAction(page, action, accept = true) {
+  await page
+    .getByRole("button", { name: new RegExp("^" + action + " stack ") })
+    .click();
+  await button(dialog(page), accept ? action : "Cancel").click();
 }
+const start = (page) => stackAction(page, "Start");
+const stop = (page, accept) => stackAction(page, "Stop", accept);
 async function observe(page) {
   await page.locator(".jobTitle").first().click();
 }
@@ -42,7 +39,7 @@ async function markers(page, expected) {
 async function progress(page, down, events) {
   await markers(page, events);
   const bar = dialog(page).locator("progress");
-  await expect(bar).toHaveAttribute("max", down ? "4" : "3");
+  await expect(bar).toHaveAttribute("max", "3");
   if (down) await expect(cancel(page)).toHaveCount(0);
   else {
     await expect(bar).toHaveAttribute("value", events.length === 1 ? "0" : "2");
@@ -59,8 +56,13 @@ async function verify(stack, pages, running, trace) {
   expect(stack.status()).toEqual(expected);
   expect(stack.trace()).toEqual(trace);
   for (const page of pages) {
-    await expect(button(page, "Start stack")).toBeEnabled();
-    await expect(button(page, "Stop all")).toBeEnabled();
+    const stopped = automatic.filter((id) => !running.includes(id)).length;
+    for (const action of ["Start", "Restart", "Stop"]) {
+      const count = action === "Start" ? stopped : running.length;
+      await expect(button(page, action + " stack (" + count + ")")).toBeEnabled(
+        { enabled: count > 0 },
+      );
+    }
     await expect(
       page.getByText(new RegExp("^" + running.length + " of 4 running")),
     ).toBeVisible();
@@ -102,8 +104,10 @@ for (const outcome of ["start", "cancel", "stop"]) {
           if (down) await stop(a);
           else await start(a);
           await progress(a, down, before);
-          for (const label of ["Start stack", "Stop all"])
-            await expect(button(b, label)).toBeDisabled();
+          for (const control of await b
+            .locator(".intro .controls button")
+            .all())
+            await expect(control).toBeDisabled();
           await observe(b);
           await progress(b, down, before);
           const pair = [origin, observer];
@@ -150,7 +154,7 @@ for (const outcome of ["start", "cancel", "stop"]) {
   });
 }
 
-test("decline shutdown, repeat commands and start again from the other tab", async ({
+test("@golden decline shutdown, disable empty actions and start again from the other tab", async ({
   stack,
 }) => {
   const [{ page: a }, { page: b }] = await Promise.all([
@@ -158,23 +162,17 @@ test("decline shutdown, repeat commands and start again from the other tab", asy
     stack.open(),
   ]);
   const pages = [a, b];
-  const trace = [];
-  for (const page of pages) {
-    await start(page);
-    await finish(page);
-    if (!trace.length) trace.push(...starts);
-    await verify(stack, pages, automatic, trace);
-  }
+  await start(a);
+  await finish(a);
+  await verify(stack, pages, automatic, starts);
   const original = automatic.map(stack.pids);
   await stop(a, false);
   await expect(dialog(a)).toHaveCount(0);
-  await verify(stack, pages, automatic, trace);
-  for (const page of pages) {
-    await stop(page);
-    await finish(page);
-    if (trace.length === 3) trace.push(...stops);
-    await verify(stack, pages, [], trace);
-  }
+  await verify(stack, pages, automatic, starts);
+  await stop(a);
+  await finish(a);
+  const trace = [...starts, ...stops];
+  await verify(stack, pages, [], trace);
   await start(b);
   await finish(b);
   await verify(stack, pages, automatic, [...trace, ...starts]);
@@ -245,6 +243,34 @@ for (const index of [0, 1, 2]) {
 
 test.describe("partly running stack", () => {
   test.use({ initial: [["alpha", "manual"], { scope: "test" }] });
+  test("restart and stop skip stopped resources and include manual processes", async ({
+    stack,
+  }) => {
+    const { page } = await stack.open();
+    const active = ["alpha", "manual"];
+    await button(page, "Restart stack (2)").click();
+    await expect(dialog(page).locator(".confirmationTargets li")).toHaveText(
+      active,
+    );
+    await button(dialog(page), "Restart").click();
+    await finish(page);
+    for (const id of active) expect(new Set(stack.pids(id)).size).toBe(2);
+    const restarted = stack.trace();
+    expect(restarted.slice().sort()).toEqual([
+      "start-alpha",
+      "start-manual",
+      "stop-alpha",
+      "stop-manual",
+    ]);
+    await verify(stack, [page], active, restarted);
+    await stop(page);
+    await finish(page);
+    expect(stack.trace().slice(4).sort()).toEqual([
+      "stop-alpha",
+      "stop-manual",
+    ]);
+    await verify(stack, [page], [], stack.trace());
+  });
   test("repeated disconnects and cancellation preserve pre-existing processes", async ({
     stack,
   }) => {

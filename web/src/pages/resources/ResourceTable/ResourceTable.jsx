@@ -18,7 +18,7 @@ import { groups, rowTags, tagInfo, webUrl } from "#model/workspace";
 import "./ResourceTable.css";
 
 export function ResourceTable({ workspace, selection, visible, inspect }) {
-  const { data, job, activeJob, run, disabled } = workspace;
+  const { data, job, activeJob } = workspace;
   const { checked, toggle } = selection;
   const all = data.services;
 
@@ -117,9 +117,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                     )}
                   </div>
                   <div className="end">
-                    {!data.preview && (
-                      <Actions s={s} run={run} disabled={disabled} />
-                    )}
+                    {!data.preview && <Actions s={s} workspace={workspace} />}
                     <button
                       className="icon"
                       onClick={() => inspect(s.name)}

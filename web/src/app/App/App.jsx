@@ -15,6 +15,7 @@ import { Output } from "#features/logs/Output";
 import { LiveBar } from "#features/operations/LiveBar";
 import { Timeline } from "#features/operations/Timeline";
 
+import { Confirmation } from "#ui/Confirmation";
 import { Drawer } from "#ui/Drawer";
 import { LanguageSelector } from "#ui/LanguageSelector";
 import { ThemeSelector } from "#ui/ThemeSelector";
@@ -79,6 +80,7 @@ export function App({ token }) {
     );
   return (
     <>
+      <Confirmation request={workspace.confirmation} />
       <header>
         <div className="brand">
           <b>

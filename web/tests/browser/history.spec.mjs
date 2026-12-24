@@ -386,7 +386,8 @@ for (const status of ["Done", "Cancelled", "Error"]) {
       stack.pause("start-beta");
       if (status === "Error") stack.fail("start-beta");
       const { page } = await stack.open();
-      await button(page, "Start stack").click();
+      await button(page, "Start stack (2)").click();
+      await dialog(page).locator(".confirmation .primary").click();
       await expect(dialog(page)).toContainText("checkpoint-start-beta");
       if (status === "Cancelled") await cancel(page).click();
       else stack.release();
@@ -434,7 +435,7 @@ for (const status of ["Done", "Cancelled", "Error"]) {
   );
 }
 
-test("reloading a disconnected operation drawer recovers its result only once", async ({
+test("@golden reloading a disconnected operation drawer recovers its result only once", async ({
   stack,
 }) => {
   const tab = await stack.open();

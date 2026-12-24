@@ -46,6 +46,31 @@ test("navigation groups by first segment and honors ordering, visibility and sho
     ],
   );
 });
+test("shared groups include empty declarations and count each resource once", () => {
+  const data = {
+    tags: {
+      groups: {
+        database: { name: "Storage", order: 2 },
+        planned: { name: "Planned", order: 1 },
+        unused: null,
+        internal: { visible: false },
+      },
+    },
+    services: [row, { ...row, kind: "app", tags: ["database:app"] }],
+  };
+  assert.deepEqual(
+    tagMenu(data).map((item) => [item.name, item.count]),
+    [
+      ["Planned", 0],
+      ["Storage", 2],
+      ["unused", 0],
+    ],
+  );
+  assert.deepEqual(
+    tagMenu(data, "docker").map((item) => item.id),
+    ["queue"],
+  );
+});
 test("row tags preserve full IDs and hide only configured groups of this kind", () => {
   const data = { tags: { infrastructure: { internal: { visible: false } } } };
   const tags = [...row.tags, "internal:test", "queue"];

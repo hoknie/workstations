@@ -403,7 +403,7 @@ test("the 30 second window starts on reply and a new reveal replaces the old tim
   await masked(page, "TOKEN");
 });
 
-test("a reveal is a single private reply and never enters persisted dashboard data", async ({
+test("@golden a reveal is a single private reply and never enters persisted dashboard data", async ({
   stack,
 }) => {
   const [tab, other] = await Promise.all([stack.open(), stack.open()]);
@@ -755,3 +755,28 @@ for (const stage of ["load", "reveal"]) {
     },
   );
 }
+
+test("manual address copy stays on the page when clipboard access fails", async ({
+  page,
+}) => {
+  const config = workspace().replace(
+    "http://127.0.0.1:16401/health",
+    "tcp://127.0.0.1:16401",
+  );
+  await withStack(config, null, async ({ address }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    await page.goto(address);
+    await button(page, "Details - api").click();
+    await button(page, "Copy http").click();
+    const field = page.getByRole("textbox", { name: "Copy the address" });
+    await expect(field).toHaveValue("tcp://127.0.0.1:16401");
+    await expect(field).toBeFocused();
+    expect(
+      await field.evaluate(
+        (input) => input.selectionEnd - input.selectionStart,
+      ),
+    ).toBe("tcp://127.0.0.1:16401".length);
+  });
+});

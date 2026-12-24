@@ -1,6 +1,8 @@
 import React from "react";
 import { LockKeyhole, Play, RotateCw, Square, Terminal } from "lucide-react";
 
+import { ResourceAction } from "#features/resources/ResourceAction";
+
 import { t } from "#i18n";
 
 import { labels, running } from "#model/status";
@@ -8,23 +10,25 @@ import { can } from "#model/workspace";
 
 import "./Actions.css";
 
-export function Actions({ s, run, disabled, full = false }) {
+export function Actions({ s, workspace, full = false }) {
+  const restart = running(s);
   function action(key, Symbol) {
     if (!can(s, key)) return null;
     const title = t(labels[key]) + " " + (s.title || s.name);
     const compact = !full;
     return (
-      <button
+      <ResourceAction
         key={key}
+        workspace={workspace}
+        action={key}
+        targets={[s]}
         className={(compact ? "icon " : "") + key}
         title={title}
         aria-label={title}
-        disabled={disabled && key !== "logs"}
-        onClick={() => run(key, [s.name])}
       >
         <Symbol />
         {!compact && t(labels[key])}
-      </button>
+      </ResourceAction>
     );
   }
   return (
@@ -36,8 +40,8 @@ export function Actions({ s, run, disabled, full = false }) {
         </span>
       )}
       {action("logs", Terminal)}
-      {running(s) && action("restart", RotateCw)}
-      {running(s) ? action("stop", Square) : action("up", Play)}
+      {restart && action("restart", RotateCw)}
+      {restart ? action("stop", Square) : action("up", Play)}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useConfirmation } from "#hooks/useConfirmation";
 import { useLogStream } from "#hooks/useLogStream";
 import { useNamedJob } from "#hooks/useNamedJob";
 
@@ -228,14 +229,13 @@ export function useWorkspace(token, { restore, setChecked }) {
   async function run(
     action,
     names = [],
-    batch = false,
-    task,
-    nextProfile,
-    force = false,
+    { batch, task, nextProfile, force, noDeps, confirmed } = {},
   ) {
-    const target = names
-      .map((name) => data.services.find((r) => r.name === name)?.title || name)
-      .join(", ");
+    const targets = names.map((id) => ({
+      id,
+      name: data.services.find((r) => r.name === id)?.title || id,
+    }));
+    const target = targets.map((row) => row.name).join(", ");
     if (action === "logs") {
       setResult({
         id: crypto.randomUUID(),
@@ -256,24 +256,21 @@ export function useWorkspace(token, { restore, setChecked }) {
       profiles:
         action === "switch" ? [profile.current, nextProfile] : undefined,
     };
-    if (task && !confirm(formatTitle(title) + "?")) return;
-    if (
-      action === "down" &&
-      !confirm(t("Stop managed resources in the current profile?"))
-    )
-      return;
-    if (
-      batch &&
-      !confirm(
-        t("{action} on {target}?", {
-          action: t(labels[action]),
-          target: data.target,
-        }) +
-          "\n" +
-          target,
-      )
-    )
-      return;
+    if (task || action === "down" || (batch && !confirmed)) {
+      const accepted = await confirmation.ask({
+        title: task
+          ? formatTitle(title) + "?"
+          : action === "down"
+            ? t("Stop managed resources in the current profile?")
+            : t("{action} on {target}?", {
+                action: t(labels[action]),
+                target: data.target,
+              }),
+        label: task?.name || t(labels[action]),
+        targets: batch ? targets : undefined,
+      });
+      if (!accepted || busy.current) return;
+    }
     busy.current = true;
     setPending(title);
     const id = crypto.randomUUID();
@@ -292,6 +289,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           profile: profile.current,
           next_profile: nextProfile,
           force: force || undefined,
+          no_deps: noDeps || undefined,
           task: task?.id,
         },
         id,
@@ -343,9 +341,14 @@ export function useWorkspace(token, { restore, setChecked }) {
   }
   const disabled = !!pending || !!error || !data || !online || activeJob;
 
+  const confirmation = useConfirmation(
+    JSON.stringify([data?.profile, bindingRevision, job?.id]),
+    !!disabled,
+  );
   const scopeName = (id) => data.scopes?.find((s) => s.id === id)?.name || id;
   return {
     scopeName,
+    confirmation,
     bindingRevision,
     adminChange,
     data,
@@ -363,7 +366,7 @@ export function useWorkspace(token, { restore, setChecked }) {
     refresh,
     cancel,
     run,
-    forceStop: (names) => run("stop", names, false, undefined, undefined, true),
+    forceStop: (names) => run("stop", names, { force: true }),
     bind,
     disabled,
   };

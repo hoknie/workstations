@@ -13,6 +13,8 @@ import { Expiry } from "#pages/Admin/Expiry";
 import { Lifetime } from "#pages/Admin/Lifetime";
 import { TokenPermissions } from "#pages/Admin/TokenPermissions";
 
+import { Confirmation } from "#ui/Confirmation";
+
 import { useAdmin } from "#hooks/useAdmin";
 
 import { serverMessage, t } from "#i18n";
@@ -22,6 +24,7 @@ import "./Admin.css";
 export function Admin({ resources, socket, online, preview, change }) {
   const {
     state,
+    confirmation,
     error,
     setError,
     secret,
@@ -40,6 +43,7 @@ export function Admin({ resources, socket, online, preview, change }) {
   }, [secret]);
   return (
     <main className="pageSheet">
+      <Confirmation request={confirmation} />
       <h1>{t("Admin")}</h1>
       <p>{t("Access to resource status from other workstations")}</p>
       {preview ? (
