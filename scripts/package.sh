@@ -15,7 +15,7 @@ case "$target" in
   x86_64-unknown-linux-musl|aarch64-unknown-linux-musl)
     [[ "$target" == "$(uname -m)-unknown-linux-musl" ]]
     [[ $("$binary" --version) == "ws $version" ]] || { echo "Unexpected ws version" >&2; exit 1; }
-    "$binary" --example check
+    "$binary" --example config check
     platform=linux
     rpm_arch=$(uname -m)
     if [[ $rpm_arch == x86_64 ]]; then arch=amd64; else arch=arm64; fi ;;

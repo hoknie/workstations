@@ -170,6 +170,28 @@ fn stale_examples_report_each_location() {
 }
 
 #[test]
+fn linux_package_validates_the_embedded_example() {
+    use super::{command::Command as WsCommand, config_command::ConfigCommand};
+
+    let script = include_str!("../../../scripts/package.sh");
+    let args = script
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(r#""$binary" --example "#))
+        .expect("Linux package must check the embedded example");
+    let words = shlex::split(args).expect("valid shell quoting");
+    let cli = Cli::try_parse_from(
+        ["ws", "--example"]
+            .into_iter()
+            .chain(words.iter().map(String::as_str)),
+    )
+    .expect("package command must match the CLI");
+    assert!(matches!(
+        cli.command,
+        Some(WsCommand::Config(ConfigCommand::Check))
+    ));
+}
+
+#[test]
 fn editor_commands_match_clap() {
     let watcher = include_str!("../../../assets/jetbrains/watcherTasks.xml");
     let args = Regex::new(r#"name="arguments" value="([^"]+)""#)
