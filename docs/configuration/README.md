@@ -20,6 +20,28 @@ with the same `-c PATH` or `--global` when appropriate. It adds or updates the
 link for the installed release, preserving other YAML and skipping dotenv setup.
 The release tag is independent of `version: 1`.
 
+### JetBrains completion for YAML includes
+
+Run `ws init --auto-complete=jetbrains` in the workspace directory. This also
+works with `--global` or an existing `-c PATH`. It skips dotenv setup and uses
+a local schema even when combined with `--schema`. Plain `ws init` stays unchanged.
+
+The binary bundles `workspace.schema.json`, `schemas/sync_includes.rb` and
+`.idea/watcherTasks.xml`. Setup works offline and refuses to overwrite differing
+files. Open the workspace directory as a trusted JetBrains project with File
+Watchers enabled and Ruby installed at `/usr/bin/ruby`.
+
+The editor accepts `!include` wherever the schema allows an object, including
+nested fields, map entries and array items. A new object with no required
+fields starts as `{}` so the YAML loader reads an object instead of null.
+For example, `tags: !include ./tags.yaml` creates an empty tags mapping.
+
+On YAML saves, the watcher follows `!include` from the workspace file. For example,
+add `api: !include ./parts/api.yaml` under `services`. The watcher creates the file
+with a schema directive and starter fields. Complete the required values before
+running `ws check`. It also updates included files and removes unused generated
+schemas. To synchronize manually, run `ruby schemas/sync_includes.rb`.
+
 Relative paths start at the YAML directory. A control's `workspace` sets its
 working directory. Machine overrides in `workspace.local.yaml` merge maps
 and replace lists. Keep overrides, dotenv files and `var/ws/` out of Git.

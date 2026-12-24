@@ -1,0 +1,18 @@
+<project version="4">
+  <component name="ProjectTasksOptions">
+    <TaskOptions isEnabled="true">
+      <option name="name" value="Workstations include schemas" />
+      <option name="fileExtension" value="yaml" />
+      <option name="scopeName" value="Project Files" />
+      <option name="program" value="/usr/bin/ruby" />
+      <option name="arguments" value="&quot;$ProjectFileDir$/schemas/sync_includes.rb&quot;" />
+      <option name="workingDir" value="$ProjectFileDir$" />
+      <option name="trackOnlyRoot" value="false" />
+      <option name="runOnExternalChanges" value="false" />
+      <option name="immediateSync" value="false" />
+      <option name="checkSyntaxErrors" value="false" />
+      <option name="output" value="$ProjectFileDir$" />
+      <option name="outputFromStdout" value="false" />
+    </TaskOptions>
+  </component>
+</project>

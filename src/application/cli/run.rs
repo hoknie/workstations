@@ -44,10 +44,18 @@ pub async fn run() -> Result<()> {
         PathBuf::from(EXAMPLE)
     } else if let Some(path) = cli.workspace.config {
         path
-    } else if let Command::Init { global, schema } = command {
-        let (path, created) = config::init_workspace(global, schema)?;
+    } else if let Command::Init {
+        global,
+        schema,
+        auto_complete,
+    } = command
+    {
+        let (path, created) = config::init_workspace(global, schema && auto_complete.is_none())?;
         if created {
             println!("Created {}", path.display());
+            if let Some(ide) = auto_complete {
+                ide.install(&path)?;
+            }
             return Ok(());
         }
         path
@@ -168,8 +176,16 @@ pub async fn run() -> Result<()> {
             task = Some(id);
             ("action", vec![resource])
         }
-        Command::Init { schema, .. } => {
+        Command::Init {
+            schema,
+            auto_complete,
+            ..
+        } => {
             ensure!(!station.preview, "preview is read-only");
+            if let Some(ide) = auto_complete {
+                let _lock = station.lock()?;
+                return ide.install(&path);
+            }
             if schema {
                 let _lock = station.lock()?;
                 let status = if config::update_editor_schema(&path)? {

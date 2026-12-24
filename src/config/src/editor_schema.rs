@@ -53,7 +53,7 @@ pub fn editor_schema_mismatch(path: &Path) -> Option<String> {
     mismatched_version(&fs::read_to_string(path).ok()?).map(str::to_owned)
 }
 
-fn updated(text: &str) -> String {
+fn updated(text: &str, url: &str) -> String {
     let body = text.strip_prefix('\u{feff}').unwrap_or(text);
     let bom = &text[..text.len() - body.len()];
     let mut header = true;
@@ -65,7 +65,7 @@ fn updated(text: &str) -> String {
             let start = content.len() - value.len();
             let end = start + value.find(char::is_whitespace).unwrap_or(value.len());
             output.push_str(&line[..start]);
-            output.push_str(URL);
+            output.push_str(url);
             output.push_str(&line[end..]);
             found = true;
         } else {
@@ -81,17 +81,28 @@ fn updated(text: &str) -> String {
         } else {
             "\n"
         };
-        output.insert_str(bom.len(), &format!("{}{newline}", directive()));
+        output.insert_str(
+            bom.len(),
+            &format!("# yaml-language-server: $schema={url}{newline}"),
+        );
     }
     output
 }
 
 pub fn update_editor_schema(path: &Path) -> Result<bool> {
+    set_editor_schema(path, URL)
+}
+
+pub fn use_local_editor_schema(path: &Path) -> Result<bool> {
+    set_editor_schema(path, "./workspace.schema.json")
+}
+
+fn set_editor_schema(path: &Path, url: &str) -> Result<bool> {
     let path = path
         .canonicalize()
         .with_context(|| path.display().to_string())?;
     let original = fs::read_to_string(&path)?;
-    let replacement = updated(&original);
+    let replacement = updated(&original, url);
     if replacement == original {
         return Ok(false);
     }
@@ -159,10 +170,10 @@ mod tests {
         let body = "name: |\r\n  # yaml-language-server: $schema=literal\r\n  hello";
         let original = format!("\u{feff}# heading\r\n{body}");
         let expected = format!("\u{feff}{}\r\n# heading\r\n{body}", directive());
-        assert_eq!(updated(&original), expected);
-        assert_eq!(updated(&expected), expected);
+        assert_eq!(updated(&original, URL), expected);
+        assert_eq!(updated(&expected, URL), expected);
         let old =
             format!("# heading\r\n  # yaml-language-server: $schema = old.json  # note\r\n{body}");
-        assert_eq!(updated(&old), old.replace("old.json", URL));
+        assert_eq!(updated(&old, URL), old.replace("old.json", URL));
     }
 }

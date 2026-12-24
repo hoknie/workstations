@@ -1,5 +1,6 @@
 mod admin;
 mod arguments;
+mod auto_complete;
 mod command;
 mod dashboard;
 mod output;

@@ -1,6 +1,6 @@
 use clap::Subcommand;
 
-use super::{dashboard::Dashboard, status_format::StatusFormat};
+use super::{auto_complete::Ide, dashboard::Dashboard, status_format::StatusFormat};
 
 #[derive(Subcommand)]
 pub(super) enum Command {
@@ -71,5 +71,8 @@ pub(super) enum Command {
         /// Add or update the editor schema link for this version without initializing .env
         #[arg(long)]
         schema: bool,
+        /// Install local schema and IDE support for !include without initializing .env
+        #[arg(long, value_enum, value_name = "IDE", conflicts_with = "example")]
+        auto_complete: Option<Ide>,
     },
 }
