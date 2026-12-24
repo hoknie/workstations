@@ -286,10 +286,9 @@
           },
           "additionalProperties": {
             "description": "Managed resource with dependencies and client endpoints.",
-            "allOf": [
-              {
-                "$ref": "#/definitions/resource"
-              }
+            "oneOf": [
+              {"$ref": "#/definitions/includePath"},
+              {"$ref": "#/definitions/resource"}
             ]
           }
         }
@@ -306,10 +305,9 @@
           },
           "additionalProperties": {
             "description": "Managed resource with dependencies and client endpoints.",
-            "allOf": [
-              {
-                "$ref": "#/definitions/resource"
-              }
+            "oneOf": [
+              {"$ref": "#/definitions/includePath"},
+              {"$ref": "#/definitions/resource"}
             ]
           }
         }
