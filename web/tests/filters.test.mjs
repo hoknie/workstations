@@ -70,3 +70,11 @@ test("filters survive reload per profile without restoring bulk actions or the m
   values.set(key, JSON.stringify({ filter: "invalid", scope: "missing" }));
   assert.deepEqual(restoreFilters(key, data, storage), initial);
 });
+
+test("restoring filters drops legacy resource selections and keeps tags", () => {
+  const data = { services: [{ name: "api", kind: "app", tags: ["backend"] }] };
+  const storage = {
+    getItem: () => JSON.stringify({ picks: ["resource:api", "app:backend"] }),
+  };
+  assert.deepEqual(restoreFilters("key", data, storage).picks, ["app:backend"]);
+});

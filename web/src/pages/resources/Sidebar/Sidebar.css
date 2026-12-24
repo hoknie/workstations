@@ -131,16 +131,3 @@ nav summary:hover {
   background: var(--pale);
   border-radius: var(--radius-control);
 }
-.pickBox {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-tag);
-  flex-shrink: 0;
-}
-.pickBox svg {
-  width: 12px;
-  height: 12px;
-}

@@ -17,7 +17,7 @@ tags:
 services:
   app:
     name: Client
-    tags: [one]
+    tags: [one, backend]
     links: ["i:trace"]
     urls:
       - https://example.invalid/one
@@ -71,11 +71,15 @@ test("shared filters, soft links and explicit force stop", async ({ page }) => {
     await nav.getByText("Second", { exact: true }).click();
     await expect(rows).toHaveCount(3);
     await nav.locator("summary").last().click();
-    await nav.getByText("Tracing", { exact: true }).click();
+    await expect(nav.getByText("Tracing", { exact: true })).toHaveCount(0);
+    await expect(nav.getByText("Broker", { exact: true })).toHaveCount(0);
+    await nav.getByText("Queue", { exact: true }).click();
     await nav.locator("summary").first().click();
-    await nav.getByText("Client", { exact: true }).click();
+    await expect(nav.getByText("Client", { exact: true })).toHaveCount(0);
+    await expect(nav.getByText("other", { exact: true })).toHaveCount(0);
+    await nav.getByText("backend", { exact: true }).click();
     await nav.getByText("First", { exact: true }).click();
-    await expect(rows).toHaveText(["app", "other", "i:trace"]);
+    await expect(rows).toHaveText(["app", "other", "i:bus"]);
     await page.getByRole("button", { name: "Reset filters" }).click();
     await page.getByRole("button", { name: "Map", exact: true }).click();
     await expect(

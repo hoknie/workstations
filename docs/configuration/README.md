@@ -91,9 +91,9 @@ tags:
     billing: {name: Billing, color: "#7C3AED"}
 ```
 
-Selecting multiple groups or individual resources shows their union. Search,
+Selecting multiple groups or tags shows their union. Search,
 status and environment narrow the result. Expand Services or Infrastructure
-to pick individual resources or tags.
+to select the entire section or filter by its tags.
 
 Use `dependencies: ["i:db"]` for launch requirements. The dashboard warns
 before stopping a dependency in use. Force stop leaves its consumers running.

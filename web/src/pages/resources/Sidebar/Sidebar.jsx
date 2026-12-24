@@ -39,8 +39,6 @@ export function Sidebar({ workspace, selection, choices }) {
       <button key={key} aria-pressed={on} onClick={() => pick(key)}>
         {color ? (
           <span className="tagDot" style={{ backgroundColor: color }} />
-        ) : key.startsWith("resource:") ? (
-          <span className="pickBox">{on && <Check />}</span>
         ) : (
           <Icon />
         )}

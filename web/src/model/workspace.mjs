@@ -71,12 +71,6 @@ export function filterChoices(data) {
     options.push({ key: "kind:" + kind, kind, count: rows.length });
     for (const item of tagMenu(data, kind))
       options.push({ ...item, kind, key: kind + ":" + item.id });
-    for (const row of rows)
-      options.push({
-        key: "resource:" + row.name,
-        name: row.title || row.name,
-        kind,
-      });
   }
   return options;
 }
@@ -87,7 +81,6 @@ export function matchesResource(
 ) {
   if (
     picks.length &&
-    !picks.includes("resource:" + row.name) &&
     !picks.includes("kind:" + row.kind) &&
     !row.tags.some((value) => {
       const id = value.split(":")[0];
