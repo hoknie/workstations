@@ -45,7 +45,7 @@ export function Diagram({ storageKey, workspace, inspect }) {
   const [focus, setFocus] = useState("");
   const [hover, setHover] = useState(null);
   const topology = JSON.stringify(
-    rows.map((r) => [r.name, r.dependencies ?? []]),
+    rows.map((r) => [r.name, r.dependencies ?? [], r.links ?? []]),
   );
   const diagram = useMemo(() => buildDiagram(topology), [topology]);
   useEffect(() => {
@@ -78,22 +78,32 @@ export function Diagram({ storageKey, workspace, inspect }) {
     return {
       ...edge,
       className: connected ? (incoming ? "mapIncoming" : "mapOutgoing") : "",
-      ariaLabel: t("{source} depends on {target}", {
-        source: rows[Number(edge.source)].name,
-        target: rows[Number(edge.target)].name,
-      }),
+      ariaLabel: t(
+        edge.soft
+          ? "{source} linked to {target}"
+          : "{source} depends on {target}",
+        {
+          source:
+            rows[Number(edge.source)].title || rows[Number(edge.source)].name,
+          target:
+            rows[Number(edge.target)].title || rows[Number(edge.target)].name,
+        },
+      ),
       style: {
         stroke: color,
+        strokeDasharray: edge.soft ? "7 5" : undefined,
         strokeWidth: connected ? 2.3 : 1.8,
         opacity: !anchor || connected ? 1 : 0.18,
       },
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        color,
-        markerUnits: "userSpaceOnUse",
-        width: 9,
-        height: 9,
-      },
+      markerEnd: edge.soft
+        ? undefined
+        : {
+            type: MarkerType.ArrowClosed,
+            color,
+            markerUnits: "userSpaceOnUse",
+            width: 9,
+            height: 9,
+          },
     };
   });
   const nodes = diagram.nodes.map(
@@ -296,6 +306,12 @@ export function Diagram({ storageKey, workspace, inspect }) {
           <Layers /> {t("Infrastructure")}
         </span>
         <span>{t("Resource -> dependency")}</span>
+        {edges.some((e) => e.soft) && (
+          <span>
+            <span className="softSample" />
+            {t("Links")}
+          </span>
+        )}
       </div>
     </section>
   );

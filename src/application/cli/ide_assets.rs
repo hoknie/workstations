@@ -201,7 +201,8 @@ pub(super) fn known_schema(raw: Option<&str>, base: &Value) -> Result<Option<Val
     ensure!(
         matches!(
             digest(raw).as_str(),
-            "87cec95c0a207344e1109654c48236306b433c368c8a9bc7dd3dadbc4ec3bbde"
+            "35d50d96dbfe482ff6c89508c5987215ea1d03a33f8946e9ddf55b503859adeb"
+                | "87cec95c0a207344e1109654c48236306b433c368c8a9bc7dd3dadbc4ec3bbde"
                 | "4b89c310c5622f95f1d202c6cd5155ee59032abbd8a0f2216c2fff58c58cb27b"
         ),
         "Existing file differs: workspace.schema.json"

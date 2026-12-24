@@ -12,7 +12,19 @@ export const mutable = (s) =>
   s.control !== "api" && ["up", "stop", "restart"].some((a) => can(s, a));
 
 function tagRegistry(data, kind) {
-  return data.tags?.[kind === "app" ? "services" : "infrastructure"] || {};
+  return {
+    ...data.tags?.[kind === "app" ? "services" : "infrastructure"],
+    ...data.tags?.groups,
+  };
+}
+
+export function tagInfo(data, kind, tag) {
+  const id = tag.split(":")[0];
+  const meta = tagRegistry(data, kind)[id];
+  return {
+    name: (meta?.name || id) + tag.slice(id.length),
+    color: meta?.color,
+  };
 }
 
 export function rowTags(data, row) {
@@ -23,17 +35,19 @@ export function rowTags(data, row) {
 }
 
 export function tagMenu(data, kind) {
-  const rows = data.services.filter((s) => s.kind === kind);
+  const rows = data.services.filter((s) => !kind || s.kind === kind);
   const tags = tagRegistry(data, kind);
   const entries = new Map();
   for (const row of rows) {
     for (const id of new Set(row.tags.map((t) => t.split(":")[0]))) {
+      if (Object.hasOwn(data.tags?.groups || {}, id) !== !kind) continue;
       const meta = Object.hasOwn(tags, id) ? tags[id] : null;
       if (meta?.visible === false) continue;
       const entry = entries.get(id) || {
         id,
         name: meta?.name || id,
         icon: meta?.icon,
+        color: meta?.color,
         order: meta?.order ?? Number.MAX_SAFE_INTEGER,
         count: 0,
       };
@@ -46,7 +60,43 @@ export function tagMenu(data, kind) {
   );
 }
 
-export function matchesResource(row, { kind, tag, tags = [], scope, query }) {
+export function filterChoices(data) {
+  const options = tagMenu(data).map((item) => ({
+    ...item,
+    key: "group:" + item.id,
+  }));
+  for (const kind of Object.keys(groups)) {
+    const rows = data.services.filter((row) => row.kind === kind);
+    if (!rows.length) continue;
+    options.push({ key: "kind:" + kind, kind, count: rows.length });
+    for (const item of tagMenu(data, kind))
+      options.push({ ...item, kind, key: kind + ":" + item.id });
+    for (const row of rows)
+      options.push({
+        key: "resource:" + row.name,
+        name: row.title || row.name,
+        kind,
+      });
+  }
+  return options;
+}
+
+export function matchesResource(
+  row,
+  { kind, tag, tags = [], scope, query, picks = [] },
+) {
+  if (
+    picks.length &&
+    !picks.includes("resource:" + row.name) &&
+    !picks.includes("kind:" + row.kind) &&
+    !row.tags.some((value) => {
+      const id = value.split(":")[0];
+      return (
+        picks.includes("group:" + id) || picks.includes(row.kind + ":" + id)
+      );
+    })
+  )
+    return false;
   if ((kind && row.kind !== kind) || (scope && row.scope !== scope))
     return false;
   if (tags.length && !tags.some((id) => row.tags.includes(id))) return false;

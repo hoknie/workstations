@@ -291,10 +291,10 @@ services: # Application services by ID.
     description: Orders API # Short description on the service card.
     icon: calendar # UI icon key.
     tags: [channel, "cs:orders"] # Search by channel, cs, orders or cs:orders.
-    links: # Card links by label. Replace these examples with your URLs.
-      Swagger: http://localhost:8081/swagger # Local documentation URL.
-      Grafana: https://grafana.example.com # Monitoring URL.
-      GitLab: https://gitlab.example.com/orders # Repository URL.
+    urls: # One web URL or a list of URLs.
+      - http://localhost:8081/swagger # Local documentation URL.
+      - https://grafana.example.com # Monitoring URL.
+      - https://gitlab.example.com/orders # Repository URL.
     dependencies: # Direct dependencies without tag selection.
       - i:db # Infrastructure ID equivalent to infra:db.
       - i:kafka # Infrastructure ID. The orders profile uses dev.

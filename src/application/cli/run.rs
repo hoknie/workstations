@@ -185,7 +185,20 @@ pub async fn run() -> Result<()> {
         Command::Stop { resources } => ("stop", resources),
         Command::Restart { resources } => ("restart", resources),
         Command::Down => ("down", vec![]),
-        Command::Logs { resource } => ("logs", vec![resource]),
+        Command::Logs {
+            resource,
+            tail,
+            follow,
+            no_follow,
+        } => {
+            let stream = !no_follow && (follow || tail.is_some());
+            return crate::cases::workspaces::logs(
+                &station,
+                resource.as_deref(),
+                tail.unwrap_or(50),
+                stream,
+            );
+        }
         Command::Action { resource, task: id } => {
             task = Some(id);
             ("action", vec![resource])

@@ -53,6 +53,7 @@ pub(crate) async fn snapshot(
         Input {
             action: "inspect".into(),
             names: vec![],
+            force: false,
             profile: None,
             next_profile: None,
             task: None,

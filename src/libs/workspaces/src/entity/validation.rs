@@ -17,7 +17,7 @@ pub(super) fn id(kind: &str, key: &str) -> String {
 
 pub(super) fn dependencies(doc: &Value, raw: &Value) -> Result<Vec<Dependency>> {
     let mut result = Vec::new();
-    for dep in items(&raw["dependencies"]) {
+    for dep in items(raw) {
         let (kind, selector, tag) = if let Some(s) = dep.as_str() {
             let (prefix, key) = s.split_once(':').unwrap_or(("s", s));
             let tag = key.strip_prefix("tag:").or_else(|| key.strip_prefix('#'));

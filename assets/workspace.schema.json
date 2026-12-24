@@ -212,6 +212,21 @@
       "type": "object",
       "description": "Navigation groups by first tag segment.",
       "properties": {
+        "groups": {
+          "type": "object",
+          "description": "Shared groups for services and infrastructure.",
+          "propertyNames": {
+            "pattern": "^[^\\s:]+$"
+          },
+          "additionalProperties": {
+            "description": "Navigation group settings. A null entry shows the group using its key as the label.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/tag"
+              }
+            ]
+          }
+        },
         "infrastructure": {
           "type": "object",
           "description": "Infrastructure groups.",
@@ -566,6 +581,11 @@
               "type": "string",
               "description": "Display name in the dashboard.",
               "pattern": "\\S"
+            },
+            "color": {
+              "type": "string",
+              "description": "Group color in #RRGGBB format.",
+              "pattern": "^#[0-9a-fA-F]{6}$"
             },
             "visible": {
               "type": "boolean",
@@ -1805,16 +1825,41 @@
           "uniqueItems": true
         },
         "links": {
-          "type": "object",
-          "description": "Resource card links by button label.",
-          "propertyNames": {
-            "pattern": "\\S"
-          },
-          "additionalProperties": {
+          "description": "Related resources on the map. These links do not affect startup or shutdown.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
             "type": "string",
-            "description": "HTTP or HTTPS page URL.",
-            "pattern": "^(https?://[^\\s]+|\\$\\{[^}]+\\})$"
+            "description": "Use a service name, i: or infra: for infrastructure, or infra:tag: or service:tag: for tags.",
+            "pattern": "^(?:[^\\s:#]+|(?:i|s|infra|service):(?:[^\\s:#]+|(?:tag:|#)[^\\s:#]+(?::[^\\s:#]+)*))$",
+            "examples": [
+              "catalog",
+              "i:db",
+              "infra:tag:database",
+              "service:tag:channel",
+              "i:#queue"
+            ]
           }
+        },
+        "urls": {
+          "description": "One web URL or a list of web URLs for the resource card.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "HTTP or HTTPS page URL.",
+              "pattern": "^(https?://[^\\s]+|\\$\\{[^}]+\\})$"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "HTTP or HTTPS page URL.",
+                "pattern": "^(https?://[^\\s]+|\\$\\{[^}]+\\})$"
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            }
+          ]
         },
         "dependencies": {
           "type": "array",

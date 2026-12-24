@@ -53,12 +53,33 @@ export function append(state, events) {
   };
 }
 
+export function namedOperation(job, titles) {
+  if (!job) return job;
+  const label = (id) => (Object.hasOwn(titles, id) ? titles[id] : id);
+  const target = job.names?.length
+    ? job.names.map(label).join(", ")
+    : job.title.target;
+  function diagnostic(error) {
+    if (!error?.params) return error;
+    const params = { ...error.params };
+    for (const key of ["consumer", "context", "resource", "dependency"])
+      if (params[key]) params[key] = label(params[key]);
+    return { ...error, params, cause: diagnostic(error.cause) };
+  }
+  return {
+    ...job,
+    label,
+    title: { ...job.title, target },
+    error: diagnostic(job.error),
+  };
+}
+
 export function operationOutput(job) {
   if (!job.summary) return job.output;
   return job.summary
     .map(
       ({ resource, message, output }) =>
-        resource +
+        (job.label?.(resource) ?? resource) +
         " - " +
         (message ? serverMessage(message) : cleanOutput(output)),
     )

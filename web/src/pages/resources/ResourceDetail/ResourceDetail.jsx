@@ -21,7 +21,7 @@ import { ResourceBadge } from "#features/resources/ResourceBadge";
 import { serverMessage, t } from "#i18n";
 
 import { describe } from "#model/status";
-import { groups, methods, rowTags } from "#model/workspace";
+import { groups, methods, rowTags, tagInfo } from "#model/workspace";
 
 import "./ResourceDetail.css";
 
@@ -35,6 +35,12 @@ export function ResourceDetail({
 }) {
   const { data, disabled, run } = workspace;
   const all = data.services;
+  const linked = all
+    .filter(
+      (r) =>
+        selected.links?.includes(r.name) || r.links?.includes(selected.name),
+    )
+    .map((r) => r.name);
   function related(names) {
     return names.length
       ? names.map((name) => {
@@ -91,17 +97,27 @@ export function ResourceDetail({
         </div>
         {selected.description && <p>{selected.description}</p>}
         <div className="controls tags">
-          {rowTags(data, selected).map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                showTag(selected.kind, t);
-              }}
-            >
-              <Tag />
-              {t}
-            </button>
-          ))}
+          {rowTags(data, selected).map((t) => {
+            const info = tagInfo(data, selected.kind, t);
+            return (
+              <button
+                key={t}
+                onClick={() => {
+                  showTag(selected.kind, t);
+                }}
+              >
+                {info.color ? (
+                  <span
+                    className="tagDot"
+                    style={{ backgroundColor: info.color }}
+                  />
+                ) : (
+                  <Tag />
+                )}
+                {info.name}
+              </button>
+            );
+          })}
         </div>
         <dl className="facts">
           <div>
@@ -232,13 +248,17 @@ export function ResourceDetail({
               .map((s) => s.name),
           )}
         </section>
+        {!!linked.length && (
+          <section>
+            <h3>{t("Links")}</h3>
+            {related(linked)}
+          </section>
+        )}
         <Addresses title={t("Endpoints")} values={selected.endpoints} />
         <Addresses
           title={t("Web links")}
-          values={Object.fromEntries(
-            Object.entries(selected.links || {}).filter(
-              ([k, v]) => selected.endpoints?.[k] !== v,
-            ),
+          values={selected.urls?.filter(
+            (url) => !Object.values(selected.endpoints || {}).includes(url),
           )}
         />
       </div>

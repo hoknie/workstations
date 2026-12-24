@@ -7,6 +7,7 @@ pub struct Resource {
     pub kind: String,
     pub raw: Value,
     pub placement: super::placement::Placement,
+    pub links: Vec<String>,
     pub dependencies: Vec<Dependency>,
 }
 

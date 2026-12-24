@@ -126,9 +126,12 @@ async function graph(page, env = "", ids = groups[env]) {
     edges.length,
   );
   for (const [source, target] of edges) {
-    const edge = canvas(page).getByLabel(source + " depends on " + target, {
-      exact: true,
-    });
+    const edge = canvas(page).getByLabel(
+      titles[source] + " depends on " + titles[target],
+      {
+        exact: true,
+      },
+    );
     await expect(edge.locator(".react-flow__edge-path")).toHaveAttribute(
       "d",
       /^M/,
@@ -334,7 +337,7 @@ async function zoomIn(page) {
   return viewport(page);
 }
 async function changeState(page, action, id) {
-  await button(page, action + " " + id).click();
+  await button(page, action + " " + titles[id]).click();
   await finish(page);
 }
 for (const mode of ["online", "offline", "offline-reload", "twice"]) {

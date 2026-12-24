@@ -9,6 +9,7 @@ import { t } from "#i18n";
 import "./Dependencies.css";
 
 export function Dependencies({ row, all, inspect }) {
+  const names = [...row.dependencies, ...(row.links || [])];
   const anchor = useRef(null);
   const id = useId();
   const [position, setPosition] = useState(null);
@@ -50,7 +51,7 @@ export function Dependencies({ row, all, inspect }) {
         onClick={() => inspect(row.name)}
       >
         <Network />
-        {t("Links")} - {row.dependencies.length}
+        {t("Links")} - {names.length}
       </button>
       {open &&
         createPortal(
@@ -62,21 +63,24 @@ export function Dependencies({ row, all, inspect }) {
           >
             <h3>
               <Network />
-              {t("Dependencies")} - {row.dependencies.length}
+              {t(row.links?.length ? "Links" : "Dependencies")} - {names.length}
             </h3>
-            {row.dependencies.slice(0, 5).map((name) => {
+            {names.slice(0, 5).map((name) => {
               const dep = all.find((r) => r.name === name);
               return (
                 <div key={name}>
-                  <strong>{dep?.title || name}</strong>
+                  <strong>
+                    {dep?.title || name}
+                    {row.links?.includes(name) && " ⋯ " + t("Links")}
+                  </strong>
                   {dep && <ResourceBadge s={dep} />}
                 </div>
               );
             })}
-            {row.dependencies.length > 5 && (
+            {names.length > 5 && (
               <small>
                 {t("See {count} more in resource details", {
-                  count: row.dependencies.length - 5,
+                  count: names.length - 5,
                 })}
               </small>
             )}

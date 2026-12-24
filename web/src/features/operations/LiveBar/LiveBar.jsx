@@ -22,7 +22,8 @@ export function LiveBar({ job, open, cancel, online }) {
           {formatTitle(job.title)}
           {job.latest && (
             <small>
-              {job.latest.resource} - {stageName(job.latest.stage)}
+              {job.label?.(job.latest.resource) ?? job.latest.resource} -{" "}
+              {stageName(job.latest.stage)}
             </small>
           )}
         </span>

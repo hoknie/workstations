@@ -64,7 +64,7 @@ impl Runtime<'_> {
         !Self::sensitive(key) && !value.contains(['@', '\n', '\r']) && self.redact(value) == value
     }
 
-    fn redact(&self, text: &str) -> String {
+    pub(super) fn redact(&self, text: &str) -> String {
         let mut result = text.to_owned();
         for (key, value) in self.env.vars.iter().chain(&self.env.child) {
             if !value.is_empty() && (Self::sensitive(key) || self.env.private.contains(key)) {
@@ -91,13 +91,8 @@ impl Runtime<'_> {
         progress::log(&self.r.name, &SENSITIVE.replace_all(&clean, "[redacted]"));
     }
 
-    pub(super) fn execute(&self, args: Vec<String>, stream: bool) -> Result<String> {
-        let observe = |line: Option<&str>| {
-            if stream {
-                self.report_line(line);
-            }
-        };
-        let out = if let Some((host, port)) = &self.env.ssh {
+    pub(super) fn command_for(&self, args: &[String]) -> Result<(Command, Option<String>)> {
+        if let Some((host, port)) = &self.env.ssh {
             let mut cmd = ssh(host, *port)?;
             cmd.arg("sh -s");
             let mut script = String::from("set -e\n");
@@ -126,10 +121,22 @@ impl Runtime<'_> {
                 "exec {}\n",
                 args.iter().map(|s| quote(s)).collect::<Vec<_>>().join(" ")
             );
-            progress::output(&mut cmd, Some(script), observe)?
+            Ok((cmd, Some(script)))
         } else {
-            progress::output(self.local(&args[0]).args(&args[1..]), None, observe)?
+            let mut cmd = self.local(&args[0]);
+            cmd.args(&args[1..]);
+            Ok((cmd, None))
+        }
+    }
+
+    pub(super) fn execute(&self, args: Vec<String>, stream: bool) -> Result<String> {
+        let observe = |line: Option<&str>| {
+            if stream {
+                self.report_line(line);
+            }
         };
+        let (mut cmd, script) = self.command_for(&args)?;
+        let out = progress::output(&mut cmd, script, observe)?;
         ensure!(
             out.status.success(),
             match out.status.code() {

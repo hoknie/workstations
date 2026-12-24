@@ -5,6 +5,8 @@ use serde::Deserialize;
 pub struct Input {
     pub action: String,
     #[serde(default)]
+    pub force: bool,
+    #[serde(default)]
     pub names: Vec<String>,
     pub profile: Option<String>,
     pub next_profile: Option<String>,

@@ -97,7 +97,15 @@ impl Workspace {
                         .or(c["immutable"].as_bool())
                         .unwrap_or(true);
 
-                let deps = dependencies(doc, r).with_context(|| name.clone())?;
+                let deps = dependencies(doc, &r["dependencies"]).with_context(|| name.clone())?;
+                let links = dependencies(doc, &r["links"])
+                    .with_context(|| format!("{name}.links"))?
+                    .into_iter()
+                    .map(|d| d.name)
+                    .filter(|target| target != &name)
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect();
                 resources.insert(
                     name.clone(),
                     Resource {
@@ -115,6 +123,7 @@ impl Workspace {
                             readonly,
                         },
                         dependencies: deps,
+                        links,
                     },
                 );
             }

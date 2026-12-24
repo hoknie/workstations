@@ -13,7 +13,7 @@ import { ResourceBadge } from "#features/resources/ResourceBadge";
 
 import { t } from "#i18n";
 
-import { groups, rowTags, webUrl } from "#model/workspace";
+import { groups, rowTags, tagInfo, webUrl } from "#model/workspace";
 
 import "./ResourceTable.css";
 
@@ -82,11 +82,20 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                         {s.title || s.name}
                         <span className="resourceMeta">
                           <small>{s.name}</small>
-                          {rowTags(data, s).map((tag) => (
-                            <span className="resourceTag" key={tag}>
-                              #{tag}
-                            </span>
-                          ))}
+                          {rowTags(data, s).map((tag) => {
+                            const info = tagInfo(data, s.kind, tag);
+                            return (
+                              <span className="resourceTag" key={tag}>
+                                {info.color && (
+                                  <span
+                                    className="tagDot"
+                                    style={{ backgroundColor: info.color }}
+                                  />
+                                )}
+                                #{info.name}
+                              </span>
+                            );
+                          })}
                         </span>
                       </span>
                     </button>
@@ -103,7 +112,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                     ) : (
                       <small>{s.ports.join(", ") || "-"}</small>
                     )}
-                    {s.dependencies.length > 0 && (
+                    {(s.dependencies.length > 0 || s.links?.length > 0) && (
                       <Dependencies row={s} all={all} inspect={inspect} />
                     )}
                   </div>

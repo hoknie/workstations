@@ -118,15 +118,18 @@ impl<'a> Session<'a> {
             .iter()
             .map(|d| &d.name)
             .collect::<BTreeSet<_>>();
-        let links = fields(&r.raw["links"])
-            .filter_map(|(k, v)| {
-                let url = expand(text(v), &self.public).ok()?;
+        let urls = r.raw["urls"]
+            .as_str()
+            .into_iter()
+            .chain(strings(&r.raw["urls"]))
+            .filter_map(|value| {
+                let url = expand(value, &self.public).ok()?;
                 ((url.starts_with("http://") || url.starts_with("https://"))
                     && !url.contains("${")
                     && !url.contains('@'))
-                .then_some((k, url))
+                .then_some(url)
             })
-            .collect::<BTreeMap<_, _>>();
+            .collect::<Vec<_>>();
         json!({
             "launch":launch, "variables":variables, "compose_services":if !r.placement.remote && r.placement.method=="compose"{strings(&r.placement.control["services"]).collect::<Vec<_>>()}else{vec![]},
             "profile_scope":r.placement.profile_scope, "profile_control":r.placement.profile_method,
@@ -134,8 +137,8 @@ impl<'a> Session<'a> {
             "name":r.name, "title":r.raw["name"], "description":r.raw["description"],
             "tags":strings(&r.raw["tags"]).collect::<Vec<_>>(),
             "kind":if r.kind=="services"{"app"}else{"docker"},
-            "state":state, "health":health, "detail":detail, "diagnostic":diagnostic, "ports":ports, "links":links,
-            "dependencies":deps, "scope":r.placement.scope, "control":if r.placement.remote{"api"}else{&r.placement.method},
+            "state":state, "health":health, "detail":detail, "diagnostic":diagnostic, "ports":ports, "urls":urls,
+            "dependencies":deps, "links":r.links.iter().filter(|id| !deps.contains(id)).collect::<Vec<_>>(), "scope":r.placement.scope, "control":if r.placement.remote{"api"}else{&r.placement.method},
             "ssh":ssh && !publishing,
             "connection":if r.placement.remote{Value::Null}else{r.placement.control["connection"].clone()},
             "readonly":preview || (r.placement.readonly && !permissions.iter().any(|a|*a!="logs")), "allowed":permissions, "actions":tasks

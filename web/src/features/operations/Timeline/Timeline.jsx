@@ -12,13 +12,15 @@ import { operationOutput } from "#model/operation";
 
 import "./Timeline.css";
 
-export function Timeline({ job, logs, canRead, showResult = true }) {
+export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
+  const [confirmed, setConfirmed] = useState(false);
+  const label = job.label;
   const [filter, setFilter] = useState("");
   const rows = useMemo(() => {
     const rows = [];
     for (const e of job.events) {
       if (filter && e.resource !== filter) continue;
-      const source = e.resource || "";
+      const source = (label?.(e.resource) ?? e.resource) || "";
       const prefix = source ? source + " | " : "";
       if (e.stage === "log" && typeof e.message === "string") {
         for (const row of parseLogs(e.message))
@@ -42,7 +44,7 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
       }
     }
     return rows;
-  }, [job.events, filter, locale]);
+  }, [job.events, filter, locale, label]);
   const resources = Array.from(job.resources.values());
   const settled = resources.filter((e) =>
     ["running", "done", "stopped", "failed", "cancelled"].includes(e.stage),
@@ -63,6 +65,24 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
       )}
       {job.error && (
         <p role={cancelled ? "note" : "alert"}>{serverMessage(job.error)}</p>
+      )}
+      {forceStop && job.error?.code === "resource_in_use" && (
+        <div className="forceStop">
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            {t("Force stop")}
+          </label>
+          <p>
+            {t("Dependent resources will keep running and may stop working.")}
+          </p>
+          <button disabled={!confirmed} onClick={() => forceStop(job.names)}>
+            {t("Stop")} - {job.title.target}
+          </button>
+        </div>
       )}
       {resources.length > 0 && (
         <div className="jobSummary">
@@ -88,7 +108,9 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
         {Array.from(job.resources, ([resource, e]) => (
           <div className="step" key={resource}>
             {job.restored ? (
-              <span className="stepFilter">{resource}</span>
+              <span className="stepFilter">
+                {label?.(resource) ?? resource}
+              </span>
             ) : (
               <button
                 className="stepFilter"
@@ -96,7 +118,7 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
                 onClick={() => setFilter(filter === resource ? "" : resource)}
                 title={t("Filter by resource")}
               >
-                {resource}
+                {label?.(resource) ?? resource}
               </button>
             )}
             <Stage
@@ -111,8 +133,8 @@ export function Timeline({ job, logs, canRead, showResult = true }) {
             {canRead(resource) && (
               <button
                 className="icon"
-                title={t("Logs") + " " + resource}
-                aria-label={t("Logs") + " " + resource}
+                title={t("Logs") + " " + (label?.(resource) ?? resource)}
+                aria-label={t("Logs") + " " + (label?.(resource) ?? resource)}
                 onClick={() => logs(resource)}
               >
                 <Terminal />

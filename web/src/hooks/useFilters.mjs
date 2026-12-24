@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
 
 import { filters } from "#model/status";
-import { groups } from "#model/workspace";
+import { filterChoices, groups } from "#model/workspace";
 
 const initial = {
   query: "",
@@ -9,6 +9,7 @@ const initial = {
   group: "",
   tag: "",
   tags: [],
+  picks: [],
   scope: "",
   menu: false,
   checked: [],
@@ -38,6 +39,10 @@ export function restoreFilters(key, data, storage) {
           rows.some((s) => s.tags.includes(id)),
         );
     }
+    if (Array.isArray(saved.picks)) {
+      const valid = new Set(filterChoices(data).map((o) => o.key));
+      result.picks = saved.picks.filter((k) => valid.has(k));
+    }
     return result;
   } catch {
     return initial;
@@ -45,17 +50,17 @@ export function restoreFilters(key, data, storage) {
 }
 
 export function saveFilters(
-  { key, query, filter, group, tag, tags, scope },
+  { key, query, filter, group, tag, tags, scope, picks = [] },
   storage,
 ) {
   if (!key) return;
   try {
-    if (!query && filter === "All" && !group && !scope)
+    if (!query && filter === "All" && !group && !scope && !picks.length)
       (storage ?? sessionStorage).removeItem(key);
     else
       (storage ?? sessionStorage).setItem(
         key,
-        JSON.stringify({ query, filter, group, tag, tags, scope }),
+        JSON.stringify({ query, filter, group, tag, tags, scope, picks }),
       );
   } catch {
     // Filters still work in memory when browser storage is unavailable.
@@ -69,10 +74,18 @@ export function filterReducer(state, action) {
       return { ...action.saved, key: action.key };
     case "reset":
       return { ...initial, key: state?.key };
+    case "pick": {
+      const key = action.value;
+      const picks = state.picks.includes(key)
+        ? state.picks.filter((k) => k !== key)
+        : [...state.picks, key];
+      return { ...next, menu: state.menu, group: "", tag: "", tags: [], picks };
+    }
     case "category":
       return {
         ...next,
         group: action.group,
+        picks: [],
         tag: action.tag,
         tags: action.tags,
       };
@@ -102,6 +115,7 @@ export function useFilters() {
   const setter = (type) => (value) => dispatch({ type, value });
   return {
     ...state,
+    pick: setter("pick"),
     setMenu: setter("menu"),
     setChecked: setter("checked"),
     toggle: (rows, on) =>

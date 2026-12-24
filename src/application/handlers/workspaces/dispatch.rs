@@ -26,7 +26,11 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         crate::cases::workspaces::execute(
             station,
             &profile,
-            &input.action,
+            if input.force && input.action == "stop" {
+                "force_stop"
+            } else {
+                &input.action
+            },
             &input.names,
             input.task.as_deref(),
             input.binding,
@@ -71,6 +75,7 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
 // process health check while holding the application's state mutex.
 pub(in crate::handlers) async fn read(app: &App, mut input: Input) -> Result<Value> {
     let mut station = app.station.lock().await.clone();
+    ensure!(!input.force, Diagnostic::invalid_request());
     if input.action == "status" {
         input.action = "observe".into();
     }
@@ -91,6 +96,10 @@ pub(in crate::handlers) async fn dispatch(
 ) -> Result<Value> {
     ensure!(
         input.log_offset == 0 || input.action == "logs",
+        Diagnostic::invalid_request()
+    );
+    ensure!(
+        !input.force || (input.action == "stop" && !input.names.is_empty()),
         Diagnostic::invalid_request()
     );
     let switching = input.action == "switch";

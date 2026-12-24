@@ -55,7 +55,14 @@ const environment = ".navbody > button";
 const status = ".filters button";
 
 async function select(page, filters) {
-  await button(page, category, filters.tag).click();
+  const option = button(page, category, filters.tag);
+  if (!(await option.isVisible()))
+    await page
+      .locator("nav details")
+      .filter({ has: page.getByText(filters.tag, { exact: true }) })
+      .locator("summary")
+      .click();
+  await option.click();
   await button(page, environment, filters.scope).click();
   await button(page, status, filters.status).click();
   await page.getByRole("searchbox").fill(filters.query);
@@ -138,7 +145,9 @@ for (const pair of pairs) {
             {
               query: expected[i].query,
               filter: expected[i].status,
-              tag: expected[i].tag,
+              picks: expect.arrayContaining([
+                expect.stringMatching(new RegExp(":" + expected[i].tag + "$")),
+              ]),
             },
           ]);
         return values;

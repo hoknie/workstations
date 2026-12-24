@@ -11,7 +11,7 @@ import "./Actions.css";
 export function Actions({ s, run, disabled, full = false }) {
   function action(key, Symbol) {
     if (!can(s, key)) return null;
-    const title = t(labels[key]) + " " + s.name;
+    const title = t(labels[key]) + " " + (s.title || s.name);
     const compact = !full;
     return (
       <button

@@ -63,6 +63,8 @@ impl<'a> Session<'a> {
         let mut order = ws.order(&roots)?;
         if op == "stop" {
             order.retain(|n| roots.contains(n));
+        }
+        if op == "stop" && action != "force_stop" {
             for other in ws
                 .resources
                 .values()

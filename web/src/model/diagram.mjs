@@ -26,6 +26,20 @@ export function buildDiagram(topology) {
       if (ids.has(dep)) graph.setEdge(ids.get(name), ids.get(dep));
     }
   }
+  // A hard dependency takes precedence. A reciprocal soft link needs only one edge.
+  for (const [name, , related = []] of entries) {
+    const source = ids.get(name);
+    for (const other of related) {
+      const target = ids.get(other);
+      if (
+        target &&
+        target !== source &&
+        !graph.hasEdge(source, target) &&
+        !graph.hasEdge(target, source)
+      )
+        graph.setEdge(source, target, { soft: true });
+    }
+  }
   layout(graph);
   return {
     height: graph.graph().height,
@@ -49,6 +63,7 @@ export function buildDiagram(topology) {
       id: v + "-" + w,
       source: v,
       target: w,
+      ...(graph.edge(v, w).soft ? { soft: true } : {}),
     })),
   };
 }

@@ -1,6 +1,8 @@
 mod access;
 mod execution;
 mod launch;
+mod logs;
+pub use logs::logs;
 mod operations;
 mod permissions;
 mod preparation;

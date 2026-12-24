@@ -51,8 +51,19 @@ pub(super) enum Command {
     Restart { resources: Vec<String> },
     /// Stop the managed stack
     Down,
-    /// Show recent output
-    Logs { resource: String },
+    /// Show recent logs from one resource or all readable resources
+    Logs {
+        resource: Option<String>,
+        /// Show N lines per resource and follow new output (default without --tail: 50 lines and exit)
+        #[arg(long, value_name = "N")]
+        tail: Option<usize>,
+        /// Continue streaming new lines until Ctrl+C
+        #[arg(short, long)]
+        follow: bool,
+        /// Exit after printing the requested lines, even with --tail
+        #[arg(long, conflicts_with = "follow")]
+        no_follow: bool,
+    },
     /// Run a named YAML action
     Action { resource: String, task: String },
     /// Select and remember a profile (omit the ID to restore the YAML default)

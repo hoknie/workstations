@@ -158,7 +158,11 @@ export function App({ token }) {
           route={route}
           visit={visit}
           showTag={(kind, tag) => {
-            selection.setCategory(kind, "", [tag]);
+            const id = tag.split(":")[0];
+            if (Object.hasOwn(data.tags?.groups || {}, id)) {
+              selection.setCategory();
+              selection.pick("group:" + id);
+            } else selection.setCategory(kind, "", [tag]);
             visit("list");
           }}
         />
@@ -185,6 +189,20 @@ export function App({ token }) {
           <Timeline
             key={job.id}
             job={job}
+            forceStop={
+              job.action === "stop" &&
+              job.names?.length &&
+              job.profile === data.profile &&
+              !workspace.disabled &&
+              job.names.every((name) =>
+                all.some(
+                  (s) =>
+                    s.name === name && s.control !== "api" && can(s, "stop"),
+                ),
+              )
+                ? workspace.forceStop
+                : undefined
+            }
             logs={(name) => run("logs", [name])}
             canRead={(name) =>
               all.some((r) => r.name === name && can(r, "logs"))

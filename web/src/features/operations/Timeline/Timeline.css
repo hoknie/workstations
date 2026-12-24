@@ -61,3 +61,22 @@
 .jobSummary span {
   color: var(--sub);
 }
+.forceStop {
+  padding: var(--space-16);
+  border: var(--border);
+  border-radius: var(--radius-tile);
+}
+.forceStop label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+}
+.forceStop p {
+  font-size: var(--text-small);
+  color: var(--sub);
+}
+.forceStop button:enabled {
+  color: var(--danger);
+}

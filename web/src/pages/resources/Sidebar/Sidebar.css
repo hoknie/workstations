@@ -107,3 +107,40 @@ nav [aria-pressed="true"] {
     align-self: end;
   }
 }
+nav summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-7) var(--space-12);
+  min-height: var(--nav-item);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+nav summary::-webkit-details-marker {
+  display: none;
+}
+nav summary small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+nav details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+nav summary:hover {
+  background: var(--pale);
+  border-radius: var(--radius-control);
+}
+.pickBox {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-tag);
+  flex-shrink: 0;
+}
+.pickBox svg {
+  width: 12px;
+  height: 12px;
+}

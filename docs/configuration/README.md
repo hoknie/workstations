@@ -78,6 +78,37 @@ file. Runtime paths still use the main workspace directory. Both workspace
 files expand independently before overrides and validation. Include only
 trusted YAML. Run `ws check` and reload with `ws ui restart`.
 
+## Groups and links
+
+Declare shared groups under `tags.groups` and assign their keys in the
+`tags` array of any service or infrastructure resource. Shared definitions
+take precedence over `tags.services` and `tags.infrastructure` for the same key.
+Quote colors so YAML reads the hex value as a string.
+
+```yaml
+tags:
+  groups:
+    billing: {name: Billing, color: "#7C3AED"}
+```
+
+Selecting multiple groups or individual resources shows their union. Search,
+status and environment narrow the result. Expand Services or Infrastructure
+to pick individual resources or tags.
+
+Use `dependencies: ["i:db"]` for launch requirements. The dashboard warns
+before stopping a dependency in use. Force stop leaves its consumers running.
+Use `links: ["i:queue", api]` for informational connections. They appear
+as dashed lines and have no effect on startup or shutdown.
+
+For a web link use `urls: https://example.org`. To migrate an old labeled
+`links` mapping, move its URL values into a list under `urls` in display order.
+
+```yaml
+urls:
+  - https://example.org/docs
+  - https://example.org/monitoring
+```
+
 ## Add a Compose dependency
 
 Suppose your `compose.yaml` already defines a service called `postgres`.
@@ -169,7 +200,7 @@ Anyone with the local dashboard session can reveal a masked value for
 30 seconds. [Copy .env](../usage/dashboard.md#inspect-launch-variables)
 always skips masked entries. Peer snapshots exclude launch variables.
 
-`endpoint_vars` selects non-sensitive substitution keys for endpoints, links
+`endpoint_vars` selects non-sensitive substitution keys for endpoints, URLs
 and the workspace name. It defaults to `public`. Keep credentials out of
 root `env.vars` and published URLs. To use a dependency on another machine,
 see [snapshot sharing](sharing.md).

@@ -9,7 +9,7 @@ pub(super) fn visible(env: &Value, key: &str) -> bool {
 pub(super) fn operation(action: &str) -> &str {
     match action {
         "up" => "start",
-        "down" => "stop",
+        "down" | "force_stop" => "stop",
         other => other,
     }
 }

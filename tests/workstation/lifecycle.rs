@@ -185,3 +185,38 @@ esac
     );
     assert!(!file.exists());
 }
+
+#[test]
+fn logs_tail_all_and_permissions() {
+    let f = Fixture::new(
+        r#"
+services:
+  reader:
+    control:
+      local:
+        read_only: false
+        run: 'seq 1 155 && echo last && touch log-ready && exec sleep 30'
+  secret:
+    control:
+      local:
+        read_only: false
+        permissions: {logs: false}
+        run: 'echo forbidden && exec sleep 30'
+"#,
+    );
+    f.ok(&["up"]);
+    support::wait_for_log_marker(&f.0);
+    let recent = f.ok(&["logs", "reader"]);
+    let all = f.ok(&["logs"]);
+    let full = f.ok(&["logs", "--tail", "120", "--no-follow"]);
+    let empty = f.ok(&["logs", "reader", "--tail", "0", "--no-follow"]);
+    let denied = f.run(&["logs", "secret"]);
+    f.ok(&["down"]);
+    assert_eq!(recent.lines().count(), 50);
+    assert_eq!(all.lines().count(), 50);
+    assert_eq!(full.lines().count(), 120);
+    assert!(full.lines().all(|l| l.starts_with("[reader] ")));
+    assert!(full.trim().ends_with("last"));
+    assert!(empty.is_empty());
+    assert!(!denied.status.success());
+}

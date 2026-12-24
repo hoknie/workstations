@@ -16,7 +16,7 @@ export function Addresses({ title, values }) {
       </h3>
       {entries.map(([name, value]) => (
         <div className="endpoint" key={name}>
-          <strong>{name}</strong>
+          {!Array.isArray(values) && <strong>{name}</strong>}
           <Address name={name} value={value} />
         </div>
       ))}

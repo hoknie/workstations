@@ -33,6 +33,10 @@ pub(super) fn execute_locked(
             ensure!(names.len() == 1, Diagnostic::expected_resource())
         }
         "up" | "restart" | "stop" => {}
+        "force_stop" => ensure!(
+            peer.is_none() && !names.is_empty(),
+            Diagnostic::invalid_request()
+        ),
         _ => bail!(Diagnostic::unknown_action()),
     }
     ensure!(
@@ -180,7 +184,7 @@ pub(super) fn execute_locked(
     }
     let peers = if peer.is_some()
         || station.preview
-        || matches!(action, "inspect" | "stop" | "down" | "logs")
+        || matches!(action, "inspect" | "stop" | "force_stop" | "down" | "logs")
     {
         PeerSnapshot::default()
     } else {

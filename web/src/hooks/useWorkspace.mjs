@@ -225,11 +225,21 @@ export function useWorkspace(token, { restore, setChecked }) {
     online,
     profile,
   });
-  async function run(action, names = [], batch = false, task, nextProfile) {
+  async function run(
+    action,
+    names = [],
+    batch = false,
+    task,
+    nextProfile,
+    force = false,
+  ) {
+    const target = names
+      .map((name) => data.services.find((r) => r.name === name)?.title || name)
+      .join(", ");
     if (action === "logs") {
       setResult({
         id: crypto.randomUUID(),
-        title: { key: "Logs", target: names[0] },
+        title: { key: "Logs", target },
         names,
         action,
         phase: "In progress...",
@@ -242,7 +252,7 @@ export function useWorkspace(token, { restore, setChecked }) {
     const title = {
       key: labels[action],
       name: task?.name,
-      target: names.join(", ") || data.target,
+      target: target || data.target,
       profiles:
         action === "switch" ? [profile.current, nextProfile] : undefined,
     };
@@ -260,7 +270,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           target: data.target,
         }) +
           "\n" +
-          names.join(", "),
+          target,
       )
     )
       return;
@@ -281,6 +291,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           names,
           profile: profile.current,
           next_profile: nextProfile,
+          force: force || undefined,
           task: task?.id,
         },
         id,
@@ -352,6 +363,7 @@ export function useWorkspace(token, { restore, setChecked }) {
     refresh,
     cancel,
     run,
+    forceStop: (names) => run("stop", names, false, undefined, undefined, true),
     bind,
     disabled,
   };

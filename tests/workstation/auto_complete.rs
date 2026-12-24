@@ -117,7 +117,17 @@ fn jetbrains_watcher_follows_nested_includes_and_cleans_up() {
     assert!(empty.contains("./.schemas/tags.schema.json"));
     assert!(empty.ends_with("\n{}\n"));
     f.ok(&["check"]);
-    let legacy = ".schemas/include-484858ccb0de2fab.schema.json";
+    // Legacy filenames use the hash of the schema before the Compose guard.
+    use sha2::{Digest, Sha256};
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(f.0.join(".schemas/tags.schema.json")).unwrap())
+            .unwrap();
+    let fields = schema.as_object_mut().unwrap();
+    fields.remove("$schema");
+    fields.remove("definitions");
+    fields["properties"].as_object_mut().unwrap().remove("<<");
+    let hash = format!("{:x}", Sha256::digest(schema.to_string()));
+    let legacy = &format!(".schemas/include-{}.schema.json", &hash[..16]);
     fs::rename(f.0.join(".schemas/tags.schema.json"), f.0.join(legacy)).unwrap();
     fs::write(&tags, empty.replace(".schemas/tags.schema.json", legacy)).unwrap();
     sync();

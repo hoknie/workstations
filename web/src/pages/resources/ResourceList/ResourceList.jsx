@@ -15,7 +15,14 @@ import { Sidebar } from "#pages/resources/Sidebar";
 import { serverMessage, t } from "#i18n";
 
 import { active, filters, labels, running } from "#model/status";
-import { can, groups, matchesResource, tagMenu } from "#model/workspace";
+import {
+  can,
+  filterChoices,
+  groups,
+  matchesResource,
+  tagInfo,
+  tagMenu,
+} from "#model/workspace";
 
 import "#pages/resources/tags.css";
 import "./ResourceList.css";
@@ -23,6 +30,8 @@ import "./ResourceList.css";
 export function ResourceList({ workspace, selection, inspect }) {
   const { data, error, disabled, run } = workspace;
   const {
+    picks,
+    pick,
     query,
     setQuery,
     filter,
@@ -38,8 +47,10 @@ export function ResourceList({ workspace, selection, inspect }) {
     reset,
   } = selection;
   const all = data.services;
+  const choices = filterChoices(data);
+  const selected = choices.filter((o) => picks.includes(o.key));
   const matches = all.filter((s) =>
-    matchesResource(s, { kind: group, tag, tags, scope, query }),
+    matchesResource(s, { kind: group, tag, tags, scope, query, picks }),
   );
   const visible = matches.filter(filters[filter]);
   const chosen = visible.filter((s) => checked.includes(s.name));
@@ -49,12 +60,15 @@ export function ResourceList({ workspace, selection, inspect }) {
   const count = all.filter(active).length;
   return (
     <div className="layout">
-      <Sidebar workspace={workspace} selection={selection} />
+      <Sidebar choices={choices} workspace={workspace} selection={selection} />
       <main>
         <div className="intro">
           <div>
             <h1>
-              {tagLabel ||
+              {(selected.length === 1 &&
+                (selected[0].name || t(groups[selected[0].kind]))) ||
+                (selected.length > 1 && t("Resources")) ||
+                tagLabel ||
                 t(groups[group]) ||
                 (scope && scopeName(scope)) ||
                 t("All resources")}
@@ -117,11 +131,25 @@ export function ResourceList({ workspace, selection, inspect }) {
             {serverMessage(error || data.error)}
           </p>
         )}
-        {(group || scope || filter !== "All" || query) && (
+        {(picks.length > 0 || group || scope || filter !== "All" || query) && (
           <div className="activeTags">
+            {selected.map((o) => (
+              <button key={o.key} onClick={() => pick(o.key)}>
+                {o.color && (
+                  <span
+                    className="tagDot"
+                    style={{ backgroundColor: o.color }}
+                  />
+                )}
+                {o.name || t(groups[o.kind])}
+                <X />
+              </button>
+            ))}
             {group && (
               <button onClick={() => setCategory()}>
-                {tags.length ? "#" + tags[0] : tagLabel || t(groups[group])}
+                {tags.length
+                  ? "#" + tagInfo(data, group, tags[0]).name
+                  : tagLabel || t(groups[group])}
                 <X />
               </button>
             )}

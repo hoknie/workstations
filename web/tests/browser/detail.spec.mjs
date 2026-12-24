@@ -32,7 +32,7 @@ services:
     dependencies: [i:db]
     tags: [backend]
     endpoints: {http: {url: 'http://127.0.0.1:16401/health'}}
-    links: {manual: 'https://example.invalid/manual'}
+    urls: https://example.invalid/manual
     control:
       default: local
       local: {read_only: false, run: 'exec sleep 120', env: {vars: {LABEL: backend, TOKEN: api-marker}}}

@@ -1,4 +1,9 @@
 export default {
+  "Groups": "Grupos",
+  "Force stop": "Forzar detenci\u00f3n",
+  "Dependent resources will keep running and may stop working.":
+    "Los recursos dependientes seguir\u00e1n en ejecuci\u00f3n y podr\u00edan fallar.",
+  "{source} linked to {target}": "{source} enlazado con {target}",
   "Lifetime on rotation": "Duraci\u00f3n al renovar",
   "Token lifetime": "Duraci\u00f3n del token",
   "No expiration": "Sin vencimiento",

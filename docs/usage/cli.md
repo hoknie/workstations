@@ -39,7 +39,7 @@ and restart without the flag to require the private link again.
 | Command | Result |
 | --- | --- |
 | `ws up api` | Start dependencies first, then the API. |
-| `ws logs api` | Print up to 100 recent lines. [Stream logs](dashboard.md#read-the-logs) in the browser. |
+| `ws logs [resource] [--tail N] [--follow] [--no-follow]` | Print 50 lines per stream and exit by default. Explicit `--tail N` prints N lines and follows until Ctrl+C. Use `--tail 0` for new lines only, `-f` to follow with 50 lines, or `--tail N --no-follow` for a snapshot. [Stream logs](dashboard.md#read-the-logs) in the browser. |
 | `ws action api version` | Run the configured action. |
 | `ws restart api` | Stop and start the API. |
 | `ws stop api i:db` | Stop the API before its database. Other running consumers can block the stop. |

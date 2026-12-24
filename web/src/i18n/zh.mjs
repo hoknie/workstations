@@ -1,4 +1,9 @@
 export default {
+  "Groups": "\u5206\u7ec4",
+  "Force stop": "\u5f3a\u5236\u505c\u6b62",
+  "Dependent resources will keep running and may stop working.":
+    "\u4f9d\u8d56\u6b64\u8d44\u6e90\u7684\u670d\u52a1\u5c06\u7ee7\u7eed\u8fd0\u884c\uff0c\u4f46\u53ef\u80fd\u51fa\u73b0\u9519\u8bef\u3002",
+  "{source} linked to {target}": "{source} \u5173\u8054\u5230 {target}",
   "Lifetime on rotation": "\u8f6e\u6362\u540e\u7684\u6709\u6548\u671f",
   "Token lifetime": "\u4ee4\u724c\u6709\u6548\u671f",
   "No expiration": "\u6c38\u4e0d\u8fc7\u671f",

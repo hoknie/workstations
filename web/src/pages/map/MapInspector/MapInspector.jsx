@@ -16,6 +16,9 @@ export function MapInspector({
   close,
 }) {
   const { data } = workspace;
+  const links = edges.filter(
+    (e) => e.soft && [e.source, e.target].includes(anchor.id),
+  );
   return (
     <section
       ref={inspector}
@@ -39,12 +42,18 @@ export function MapInspector({
       </small>
       {selected.description && <p>{selected.description}</p>}
       <div className="mapDirections">
+        {links.length > 0 && (
+          <span>
+            {t("Links")} {links.length}
+          </span>
+        )}
         <span>
           {t("Dependencies")}{" "}
-          {edges.filter((e) => e.source === anchor.id).length}
+          {edges.filter((e) => !e.soft && e.source === anchor.id).length}
         </span>
         <span>
-          {t("Used by")} {edges.filter((e) => e.target === anchor.id).length}
+          {t("Used by")}{" "}
+          {edges.filter((e) => !e.soft && e.target === anchor.id).length}
         </span>
       </div>
       {!data.preview && (
