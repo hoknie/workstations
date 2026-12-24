@@ -5,6 +5,7 @@ mod identity;
 mod lifecycle;
 mod logs;
 mod pagination;
+mod postgres;
 mod process;
 mod start_outcome;
 mod time;

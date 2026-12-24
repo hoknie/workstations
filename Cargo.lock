@@ -1825,6 +1825,7 @@ dependencies = [
  "hyper-util",
  "infrastructure",
  "nix",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

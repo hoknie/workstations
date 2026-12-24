@@ -1,0 +1,16 @@
+{
+  "name": "workstations-includes",
+  "displayName": "Workstations YAML Includes",
+  "description": "Follow !include links and synchronize Workstations YAML files and schemas on save.",
+  "publisher": "hoknie",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.89.0" },
+  "extensionKind": ["workspace"],
+  "extensionDependencies": ["redhat.vscode-yaml"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "activationEvents": ["onLanguage:yaml"],
+  "main": "./extension.js"
+}

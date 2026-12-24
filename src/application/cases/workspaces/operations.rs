@@ -80,7 +80,7 @@ impl<'a> Session<'a> {
             progress::emit(name, "queued", Diagnostic::queued());
         }
         let mut lines = Report::default();
-        let runners = self.prepare_all(&order, &roots, &required, &mut lines)?;
+        let mut runners = self.prepare_all(&order, &roots, &required, &mut lines)?;
         if matches!(op, "stop" | "restart") {
             for n in order.iter().rev().filter(|n| roots.contains(n)) {
                 progress::check()?;
@@ -95,11 +95,24 @@ impl<'a> Session<'a> {
         if op == "stop" {
             return Ok(lines.finish());
         }
+        let mut database_env =
+            std::collections::BTreeMap::<String, infrastructure::environment::Vars>::new();
         let mut launched = Vec::new();
         let mut unavailable = BTreeSet::new();
         let result = (|| -> Result<()> {
             for name in &order {
                 progress::check()?;
+                // PostgreSQL provisions credentials after prepare_all. Apply them
+                // before the first migration hook, preserving explicit overrides.
+                if let Some(vars) = database_env.remove(name)
+                    && let Some(rt) = runners.get_mut(name)
+                    && rt.env.ssh.is_none()
+                {
+                    for (key, value) in vars {
+                        let effective = rt.env.child.entry(key.clone()).or_insert(value);
+                        rt.env.vars.insert(key, effective.clone());
+                    }
+                }
                 let Some(rt) = runners.get(name) else {
                     continue;
                 };
@@ -139,6 +152,9 @@ impl<'a> Session<'a> {
                         {
                             return Err(e);
                         }
+                        if d.name == "i:postgres" && !dep.r.placement.readonly {
+                            dep.provision_from_env(rt)?;
+                        }
                     }
                     progress::check()?;
                     progress::emit(name, "starting", Diagnostic::starting());
@@ -146,7 +162,11 @@ impl<'a> Session<'a> {
                         launched.push(name);
                     }
                     progress::check()?;
-                    rt.start()
+                    let outcome = rt.start()?;
+                    if rt.r.placement.control["provision_postgres"].is_object() {
+                        database_env = rt.provision_postgres(self.env.root, ws)?;
+                    }
+                    Ok(outcome)
                 };
                 match start() {
                     Ok(msg) => {

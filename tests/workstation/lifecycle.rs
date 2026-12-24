@@ -93,3 +93,95 @@ services:
             .contains("compose -f compose.yml -p project-x up -d --no-deps -- jobs")
     );
 }
+
+#[test]
+fn postgres_credentials_reach_hooks_and_process_on_first_start() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Fixture::new(
+        r#"
+infrastructure:
+  postgres:
+    endpoints: {local: {url: "127.0.0.1:15433"}}
+    control:
+      compose:
+        file: compose.yaml
+        services: [db]
+        read_only: false
+        wait_healthy: true
+        provision_postgres: {exclude: [legacy]}
+services:
+  worker:
+    dependencies: ["i:postgres"]
+    control:
+      local:
+        read_only: false
+        env: {vars: {PGPORT: "9999"}}
+        hooks:
+          before_start:
+            - command: 'test "$PGUSER:$PGDATABASE:$PGPORT" = worker:worker:9999 && test -n "$PGPASSWORD" && touch prepared'
+        run: 'test "$DATABASE_URL" = "postgresql://worker:$PGPASSWORD@127.0.0.1:15433/worker" && touch log-ready && exec sleep 30'
+  legacy:
+    dependencies: ["i:postgres"]
+    control:
+      local:
+        read_only: false
+        run: exec sleep 30
+        hooks:
+          before_start: [{command: 'test -z "$PGPASSWORD"'}]
+  other:
+    control:
+      local:
+        read_only: false
+        run: exec sleep 30
+        hooks:
+          before_start: [{command: 'test -z "$PGPASSWORD"'}]
+"#,
+    );
+    let docker = f.0.join("docker");
+    fs::write(
+        &docker,
+        r#"#!/bin/sh
+case " $* " in
+  *" exec "*)
+    test "$WS_DB_NAME" = worker || exit 1
+    cat >/dev/null
+    if [ -n "$WS_DB_PASSWORD" ]; then
+      touch provisioned
+    elif [ -f provisioned ]; then
+      echo 't|worker'
+    else
+      echo 'f|'
+    fi ;;
+  *" ps "*) echo '[{"Service":"db","State":"running","Health":"healthy"}]' ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&docker, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = format!("PATH={}:/usr/bin:/bin", f.0.display());
+    f.ok(&["--set", &path, "up", "worker", "other", "legacy"]);
+    support::wait_for_log_marker(&f.0);
+    let file = f.0.join("var/postgres/worker.env");
+    let contents = fs::read_to_string(&file).unwrap();
+    let password = contents
+        .lines()
+        .find_map(|line| line.strip_prefix("PGPASSWORD="))
+        .unwrap();
+    let snapshot = f.ok(&["--set", &path, "status", "--json"]);
+    f.ok(&["--set", &path, "up", "i:postgres"]);
+    f.ok(&["--set", &path, "stop", "worker", "other", "legacy"]);
+    assert!(!snapshot.contains(password));
+    assert!(f.0.join("prepared").exists());
+    assert!(f.0.join("provisioned").exists());
+    assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(contents, fs::read_to_string(&file).unwrap());
+    assert!(!f.0.join("var/postgres/legacy.env").exists());
+    assert!(!f.0.join("var/postgres/other.env").exists());
+    fs::remove_file(&file).unwrap();
+    assert!(
+        !f.run(&["--set", &path, "up", "i:postgres"])
+            .status
+            .success()
+    );
+    assert!(!file.exists());
+}

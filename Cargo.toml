@@ -68,5 +68,6 @@ uuid.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
+regex.workspace = true
 tungstenite.workspace = true
 tower.workspace = true

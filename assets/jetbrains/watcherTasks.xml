@@ -4,8 +4,8 @@
       <option name="name" value="Workstations include schemas" />
       <option name="fileExtension" value="yaml" />
       <option name="scopeName" value="Project Files" />
-      <option name="program" value="/usr/bin/ruby" />
-      <option name="arguments" value="&quot;$ProjectFileDir$/schemas/sync_includes.rb&quot;" />
+      <option name="program" value="@WS@" />
+      <option name="arguments" value="sync -c &quot;$ProjectFileDir$/@CONFIG@&quot;" />
       <option name="workingDir" value="$ProjectFileDir$" />
       <option name="trackOnlyRoot" value="false" />
       <option name="runOnExternalChanges" value="false" />

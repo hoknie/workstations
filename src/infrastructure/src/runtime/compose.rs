@@ -7,6 +7,16 @@ use super::Runtime;
 
 impl Runtime<'_> {
     pub(super) fn compose(&self, args: &[&str], include_services: bool) -> Result<String> {
+        let mut cmd = self.compose_command()?;
+        cmd.extend(args.iter().map(|s| s.to_string()));
+        if include_services {
+            cmd.push("--".into());
+            cmd.extend(strings(&self.r.placement.control["services"]).map(String::from));
+        }
+        self.execute(cmd, !matches!(args.first(), Some(&"ps" | &"logs")))
+    }
+
+    pub(super) fn compose_command(&self) -> Result<Vec<String>> {
         let c = &self.r.placement.control;
         let mut cmd = vec![
             "docker".into(),
@@ -20,12 +30,7 @@ impl Runtime<'_> {
         if let Some(f) = &self.env.file {
             cmd.extend(["--env-file".into(), f.clone()]);
         }
-        cmd.extend(args.iter().map(|s| s.to_string()));
-        if include_services {
-            cmd.push("--".into());
-            cmd.extend(strings(&c["services"]).map(String::from));
-        }
-        self.execute(cmd, !matches!(args.first(), Some(&"ps" | &"logs")))
+        Ok(cmd)
     }
 
     fn compose_rows(&self) -> Result<Vec<Value>> {

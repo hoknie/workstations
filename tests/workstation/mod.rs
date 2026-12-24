@@ -1,5 +1,6 @@
 mod auto_complete;
 mod discovery;
+mod editor_sync;
 mod fixture;
 mod includes;
 mod lifecycle;

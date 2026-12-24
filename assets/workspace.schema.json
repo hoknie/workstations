@@ -1296,6 +1296,25 @@
             ]
           }
         },
+        "provision_postgres": {
+          "type": "object",
+          "description": "Provision a database, login and private env file for each local service depending on i:postgres.",
+          "properties": {
+            "from_env": {
+              "type": "array",
+              "description": "Local services using POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD from their own env file.",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "exclude": {
+              "type": "array",
+              "description": "Service IDs that already manage their own PostgreSQL credentials.",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
         "include_dependencies": {
           "type": "boolean",
           "default": false,

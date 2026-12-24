@@ -62,6 +62,19 @@ pub async fn run() -> Result<()> {
     } else {
         config::discover()?
     };
+    // Sync runs before workspace validation because includes may not exist yet.
+    if let Command::Init {
+        auto_complete: Some(ide),
+        ..
+    } = command
+    {
+        ensure!(!cli.workspace.example, "preview is read-only");
+        return ide.install(&path);
+    }
+    if matches!(command, Command::Sync) {
+        ensure!(!cli.workspace.example, "preview is read-only");
+        return super::include_sync::Graph::sync(&path);
+    }
     if let Command::Ui { action, .. } = &command {
         match action {
             Some(Dashboard::Cancel) => return serve::cancel(&path).await,
@@ -157,6 +170,7 @@ pub async fn run() -> Result<()> {
             )
             .await;
         }
+        Command::Sync => unreachable!(),
         Command::Status { .. } => ("observe", vec![]),
         Command::Profile { .. } => ("profile", vec![]),
         Command::Bind {
@@ -176,16 +190,8 @@ pub async fn run() -> Result<()> {
             task = Some(id);
             ("action", vec![resource])
         }
-        Command::Init {
-            schema,
-            auto_complete,
-            ..
-        } => {
+        Command::Init { schema, .. } => {
             ensure!(!station.preview, "preview is read-only");
-            if let Some(ide) = auto_complete {
-                let _lock = station.lock()?;
-                return ide.install(&path);
-            }
             if schema {
                 let _lock = station.lock()?;
                 let status = if config::update_editor_schema(&path)? {

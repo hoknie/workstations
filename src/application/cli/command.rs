@@ -30,6 +30,8 @@ pub(super) enum Command {
     },
     /// Validate YAML, references and dependencies and check the editor schema version
     Check,
+    /// Synchronize editor schemas and included YAML files.
+    Sync,
     /// Start the local dashboard in the background or print its URL
     Ui {
         /// Keep the server attached to the current terminal

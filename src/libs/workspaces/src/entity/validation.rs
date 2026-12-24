@@ -121,6 +121,17 @@ pub fn validate(doc: &Value) -> Result<()> {
                     );
                 }
                 check_connection(doc, v)?;
+                if v["provision_postgres"].is_object() {
+                    ensure!(
+                        kind == "infrastructure"
+                            && key == "postgres"
+                            && v["wait_healthy"] == true
+                            && v["permissions"]["exec"] != false
+                            && strings(&v["services"]).count() == 1
+                            && r["endpoints"]["local"]["url"].is_string(),
+                        "{key}: provision_postgres requires i:postgres with one Compose service, wait_healthy, exec and endpoints.local.url"
+                    );
+                }
                 for scope in strings(&v["scopes"]).chain(strings(&v["when"]["scopes"])) {
                     check_scope(doc, scope)?
                 }

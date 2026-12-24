@@ -20,16 +20,29 @@ with the same `-c PATH` or `--global` when appropriate. It adds or updates the
 link for the installed release, preserving other YAML and skipping dotenv setup.
 The release tag is independent of `version: 1`.
 
-### JetBrains completion for YAML includes
+### Editor completion for YAML includes
 
-Run `ws init --auto-complete=jetbrains` in the workspace directory. This also
-works with `--global` or an existing `-c PATH`. It skips dotenv setup and uses
-a local schema even when combined with `--schema`. Plain `ws init` stays unchanged.
+Choose one or both integrations in the directory containing the workspace:
 
-The binary bundles `workspace.schema.json`, `schemas/sync_includes.rb` and
-`.idea/watcherTasks.xml`. Setup works offline and refuses to overwrite differing
-files. Open the workspace directory as a trusted JetBrains project with File
-Watchers enabled and Ruby installed at `/usr/bin/ruby`.
+- `ws init --auto-complete=jetbrains` installs `.idea/watcherTasks.xml`. Enable
+  File Watchers in a trusted project.
+- `ws init --auto-complete=vscode` bundles the local **Workstations YAML Includes**
+  extension under `.vscode/extensions`. Open this folder in VS Code 1.89 or newer,
+  trust it and install **YAML** by Red Hat and **Workstations YAML Includes** from
+  Extensions → Workspace Recommendations. Use Ctrl+click
+  (Cmd+click on macOS) or F12 on the include path to open the target file.
+
+Installation supports `--global` and an existing `-c PATH`. Both integrations use
+the same local `.schemas/workspace.schema.json` and run `ws sync` on save. The CLI
+skips dotenv setup and prefers the local schema even with `--schema`. Plain
+`ws init` stays unchanged. Installed files with conflicting content are preserved.
+VS Code keeps existing settings and recommendations. On activation the local
+extension adds the missing `!include` scalar tag to workspace settings.
+
+In JetBrains projects the watcher adds an empty YAML merge (`<<: {}`) to
+included mappings that would otherwise look like Docker Compose, such as a
+tags file containing only `services`. Workstations expands the merge without
+adding a field. Standard Compose filenames and global IDE settings are untouched.
 
 The editor accepts `!include` wherever the schema allows an object, including
 nested fields, map entries and array items. A new object with no required
@@ -40,7 +53,11 @@ On YAML saves, the watcher follows `!include` from the workspace file. For examp
 add `api: !include ./parts/api.yaml` under `services`. The watcher creates the file
 with a schema directive and starter fields. Complete the required values before
 running `ws check`. It also updates included files and removes unused generated
-schemas. To synchronize manually, run `ruby schemas/sync_includes.rb`.
+schemas. Schema names follow the YAML key path, so the example uses
+`services.api.schema.json` regardless of the included filename. Re-run
+`ws init` with the same `--auto-complete` option to upgrade the previous generator.
+It migrates active include directives and keeps old schemas still referenced
+by detached YAML files. To synchronize manually, run `ws sync`.
 
 Relative paths start at the YAML directory. A control's `workspace` sets its
 working directory. Machine overrides in `workspace.local.yaml` merge maps

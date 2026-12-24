@@ -10,7 +10,7 @@ use workspaces::Diagnostic;
 use workspaces::strings;
 
 pub type Vars = BTreeMap<String, String>;
-pub(super) fn dotenv(path: &Path) -> Result<Vars> {
+pub(crate) fn dotenv(path: &Path) -> Result<Vars> {
     let mut vars = Vars::new();
     for pair in dotenvy::from_path_iter(path).with_context(|| path.display().to_string())? {
         let (key, value) = pair.map_err(|_| Diagnostic::invalid_dotenv(path.to_string_lossy()))?;

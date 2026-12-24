@@ -94,7 +94,7 @@ pub fn update_editor_schema(path: &Path) -> Result<bool> {
 }
 
 pub fn use_local_editor_schema(path: &Path) -> Result<bool> {
-    set_editor_schema(path, "./workspace.schema.json")
+    set_editor_schema(path, "./.schemas/workspace.schema.json")
 }
 
 fn set_editor_schema(path: &Path, url: &str) -> Result<bool> {
