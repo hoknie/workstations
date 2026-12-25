@@ -1,21 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Background, MarkerType, ReactFlow } from "@xyflow/react";
-import {
-  Box,
-  Globe,
-  Layers,
-  Maximize,
-  Minus,
-  Plus,
-  Workflow,
-} from "lucide-react";
+import { Box, Layers, Maximize, Minus, Plus, Workflow } from "lucide-react";
 
 import { MapInspector } from "#pages/map/MapInspector";
 import { ResourceNode } from "#pages/map/ResourceNode";
 
+import { EnvironmentPicker } from "#features/resources/EnvironmentPicker";
 import { ProfileSelector } from "#features/resources/ProfileSelector";
 
-import { SearchPicker } from "#ui/SearchPicker";
 import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
@@ -183,25 +175,9 @@ export function Diagram({ storageKey, workspace, inspect }) {
         </div>
         <div className="mapEnvironment">
           {t("Environment")}
-          <SearchPicker
-            icon={Globe}
-            label={t("Environment")}
-            searchLabel={t("Search by environment name or ID")}
+          <EnvironmentPicker
+            data={data}
             value={scope}
-            items={[
-              { id: "", name: t("All environments") },
-              ...(data.scopes ?? []).map(({ id, name }) => ({
-                id,
-                name,
-                count: data.services.filter((row) => row.scope === id).length,
-              })),
-            ]}
-            formatValue={({ id, name, count }) =>
-              id ? (name || id) + " (" + count + ")" : name
-            }
-            renderMeta={({ count }) =>
-              count != null && <small>({count})</small>
-            }
             onSelect={(next) => {
               setScope(next);
               setPicked("");

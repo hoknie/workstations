@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, test as base } from "playwright/test";
 
-import { chooseProfile } from "./stack.mjs";
+import { chooseBindingScope, chooseProfile } from "./stack.mjs";
 import { openTab, readPids, waitForStart, withStack } from "./stack.mjs";
 
 const workspace = `
@@ -66,7 +66,7 @@ const target = (page, id = "worker") =>
   page.locator('[data-resource="' + id + '"]').locator(".target");
 const form = (page) => page.locator(".binding");
 const environment = (page) =>
-  form(page).getByLabel("Environment", { exact: true });
+  form(page).locator(".environmentChoices .pickerTrigger");
 const control = (page) => form(page).getByLabel("Control", { exact: true });
 const button = (page, name) =>
   form(page).getByRole("button", { name, exact: true });
@@ -94,18 +94,25 @@ async function verify(page, binding, id = "blue") {
 }
 
 async function verifyForm(page, binding, id = "blue") {
-  await expect(environment(page)).toHaveValue(binding?.scope ?? "");
+  await expect(environment(page)).toHaveJSProperty(
+    "value",
+    binding?.scope ?? "",
+  );
   await expect(control(page)).toHaveValue(binding?.control ?? "");
+  await environment(page).click();
   await expect(
-    environment(page).locator("option").filter({ hasText: "Current" }),
-  ).toHaveAttribute("value", binding?.scope ?? defaults[id].scope);
+    form(page)
+      .locator(".environmentChoices [role=option]")
+      .filter({ hasText: "Current" }),
+  ).toHaveAttribute("data-id", binding?.scope ?? defaults[id].scope);
+  await environment(page).click();
   await expect(button(page, "Apply")).toBeDisabled();
   await expect(button(page, "Reset binding")).toHaveCount(binding ? 1 : 0);
 }
 
 async function save(page, binding) {
   if (binding) {
-    await environment(page).selectOption(binding.scope ?? "");
+    await chooseBindingScope(page, binding.scope ?? "");
     await control(page).selectOption(binding.control ?? "");
     await button(page, "Apply").click();
   } else await button(page, "Reset binding").click();

@@ -3,7 +3,7 @@ import { expect } from "playwright/test";
 import { openTab, test } from "./stack.mjs";
 
 const all = {
-  scope: "All resources",
+  scope: "All environments",
   status: "All",
   query: "",
   rows: ["exporter", "reader", "writer", "i:archive", "i:inbox"],
@@ -51,7 +51,7 @@ function button(page, selector, label) {
     .filter({ hasText: new RegExp("^" + label + "\\s*\\d*$") });
 }
 const category = "nav .sub button";
-const environment = ".navbody > button";
+const environment = ".navbody .pickerTrigger";
 const status = ".filters button";
 
 async function select(page, filters) {
@@ -63,7 +63,11 @@ async function select(page, filters) {
       .locator("summary")
       .click();
   await option.click();
-  await button(page, environment, filters.scope).click();
+  await page.locator(environment).click();
+  await page
+    .locator(".navbody [role=option]")
+    .getByText(filters.scope, { exact: true })
+    .click();
   await button(page, status, filters.status).click();
   await page.getByRole("searchbox").fill(filters.query);
 }
@@ -77,10 +81,7 @@ async function verify(page, filters) {
     );
   else
     await expect(page.locator(category + "[aria-pressed=true]")).toHaveCount(0);
-  await expect(button(page, environment, filters.scope)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.locator(environment)).toContainText(filters.scope);
   await expect(button(page, status, filters.status)).toHaveAttribute(
     "aria-pressed",
     "true",

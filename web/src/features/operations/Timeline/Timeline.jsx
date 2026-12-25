@@ -92,7 +92,7 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
         </div>
       )}
       {resources.length > 0 && (
-        <details className="jobResources" open>
+        <details className="jobResources">
           <summary className="jobSummary">
             <strong>{t("Resources")}</strong>
             {!job.complete && (

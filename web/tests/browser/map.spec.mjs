@@ -4,7 +4,9 @@ import { expect, test as base } from "playwright/test";
 
 import { dialog, finish } from "./processes.mjs";
 import {
+  chooseBindingScope,
   chooseProfile,
+  manyEnvironments,
   openTab,
   readPids,
   waitForStart,
@@ -420,7 +422,7 @@ async function bind(page, env) {
   await row.locator(".target").click();
   const form = page.locator(".binding");
   if (env) {
-    await form.getByLabel("Environment", { exact: true }).selectOption(env);
+    await chooseBindingScope(page, env);
     await button(page, "Apply").click();
   } else await button(page, "Reset binding").click();
   await expect(form.getByRole("status")).toHaveText(
@@ -698,79 +700,51 @@ for (const width of [532, 680, 681, 1280]) {
 
 for (const width of [390, 652, 1280]) {
   base("search 30 environments on the map at " + width, async ({ page }) => {
-    const registry = Array.from(
-      { length: 30 },
-      (_, i) =>
-        `    zone-${i}: {type: local, name: "Region ${i === 28 ? 29 : i}", read_only: false}`,
-    ).join("\n");
-    await withStack(
-      `
-version: 1
-scopes:
-  default: zone-0
-  registry:
-${registry}
-default_profile: test
-profiles:
-  test:
-    scope: zone-0
-    overrides:
-      services:
-        api: {scope: zone-29}
-        web: {scope: zone-27}
-services:
-  api: {control: {local: {read_only: false, run: 'exec sleep 90'}}}
-  web: {control: {local: {read_only: false, run: 'exec sleep 90'}}}
-`,
-      null,
-      async ({ address }) => {
-        await page.setViewportSize({ width, height: 854 });
-        const url = new URL(address);
-        url.searchParams.set("view", "map");
-        await page.goto(url.href);
-        const search = page.getByRole("combobox", {
-          name: "Search by environment name or ID",
-        });
-        const options = page.locator(".mapEnvironment [role=option]");
-        const nodes = canvas(page).locator(".mapCard");
-        await expect(nodes).toHaveCount(2);
-        await scope(page).click();
-        await expect(search).toBeFocused();
-        await expect(options).toHaveCount(31);
-        const menu = await page
-          .locator(".mapEnvironment .pickerMenu")
-          .boundingBox();
-        expect(menu.x).toBeGreaterThanOrEqual(0);
-        expect(menu.x + menu.width).toBeLessThanOrEqual(width);
-        await search.fill("  gION 27 ");
-        await expect(options).toHaveCount(1);
-        await options.click();
-        await expect(nodes).toHaveCount(1);
-        await expect(card(page, "web")).toBeVisible();
-        await scope(page).click();
-        await expect(search).toHaveValue("");
-        await search.fill("missing");
-        await expect(
-          page.getByText("No matches", { exact: true }),
-        ).toBeVisible();
-        await search.press("Escape");
-        await expect(scope(page)).toHaveJSProperty("value", "zone-27");
-        await scope(page).click();
-        await search.fill("Region 29");
-        await expect(options).toHaveCount(2);
-        await search.fill("ZONE-29");
-        await expect(options).toHaveCount(1);
-        await search.press("Enter");
-        await expect(nodes).toHaveCount(1);
-        await expect(card(page, "api")).toBeVisible();
-        await page.reload();
-        await expect(scope(page)).toHaveJSProperty("value", "zone-29");
-        await expect(card(page, "api")).toBeVisible();
-        await chooseEnvironment(page, "");
-        await expect(nodes).toHaveCount(2);
-        await expect(scope(page)).toHaveText("All environments");
-        await expect(profile(page)).toHaveJSProperty("value", "test");
-      },
-    );
+    await withStack(manyEnvironments, null, async ({ address }) => {
+      await page.setViewportSize({ width, height: 854 });
+      const url = new URL(address);
+      url.searchParams.set("view", "map");
+      await page.goto(url.href);
+      const search = page.getByRole("combobox", {
+        name: "Search by environment name or ID",
+      });
+      const options = page.locator(".mapEnvironment [role=option]");
+      const nodes = canvas(page).locator(".mapCard");
+      await expect(nodes).toHaveCount(2);
+      await scope(page).click();
+      await expect(search).toBeFocused();
+      await expect(options).toHaveCount(31);
+      const menu = await page
+        .locator(".mapEnvironment .pickerMenu")
+        .boundingBox();
+      expect(menu.x).toBeGreaterThanOrEqual(0);
+      expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+      await search.fill("  gION 27 ");
+      await expect(options).toHaveCount(1);
+      await options.click();
+      await expect(nodes).toHaveCount(1);
+      await expect(card(page, "web")).toBeVisible();
+      await scope(page).click();
+      await expect(search).toHaveValue("");
+      await search.fill("missing");
+      await expect(page.getByText("No matches", { exact: true })).toBeVisible();
+      await search.press("Escape");
+      await expect(scope(page)).toHaveJSProperty("value", "zone-27");
+      await scope(page).click();
+      await search.fill("Region 29");
+      await expect(options).toHaveCount(2);
+      await search.fill("ZONE-29");
+      await expect(options).toHaveCount(1);
+      await search.press("Enter");
+      await expect(nodes).toHaveCount(1);
+      await expect(card(page, "api")).toBeVisible();
+      await page.reload();
+      await expect(scope(page)).toHaveJSProperty("value", "zone-29");
+      await expect(card(page, "api")).toBeVisible();
+      await chooseEnvironment(page, "");
+      await expect(nodes).toHaveCount(2);
+      await expect(scope(page)).toHaveText("All environments");
+      await expect(profile(page)).toHaveJSProperty("value", "test");
+    });
   });
 }

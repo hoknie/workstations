@@ -547,12 +547,9 @@ test("the environment form separates the saved scope, current scope and profile 
     );
   const html = render({ scope: "local", controls: ["local"] });
   assert.doesNotMatch(html, /aria-label="(Language|Theme)"/);
-  assert.match(html, /aria-label="Environment"/);
+  assert.match(html, /aria-label="Environment - Use profile - Local"/);
+  assert.match(html, /aria-haspopup="listbox"/);
   assert.doesNotMatch(html, /type="radio"/);
-  assert.match(
-    html,
-    /<option value="" selected="">Use profile - Local<\/option>/,
-  );
   assert.match(
     html,
     /<option value="" selected="">Use profile - Process<\/option>/,
@@ -562,16 +559,16 @@ test("the environment form separates the saved scope, current scope and profile 
     binding: { scope: "shared", control: "compose" },
     controls: ["compose"],
   });
-  assert.match(manual, />Use profile - Local<\/option>/);
+  assert.match(manual, /aria-label="Environment - Shared"/);
   assert.match(manual, />Use profile - API<\/option>/);
   assert.match(
-    html,
-    />Local - Current<\/option>.*>Shared - Read only<\/option>/,
+    render({ scope: "local", binding: { scope: "shared" } }),
+    />Shared - Read only<\/span>/,
   );
   assert.match(html, /aria-label="Control"/);
   assert.match(
     render({ scope: "shared", binding: { scope: "shared" } }),
-    /value="shared" selected="">Shared - Read only - Current/,
+    />Shared - Read only - Current<\/span>/,
   );
 });
 

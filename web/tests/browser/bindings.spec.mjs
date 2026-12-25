@@ -15,6 +15,7 @@ import {
   verify,
   verifyForm,
 } from "./binding-stack.mjs";
+import { chooseBindingScope } from "./stack.mjs";
 
 const transitions = [
   ["apply", null, manual],
@@ -109,10 +110,11 @@ for (const field of ["scope", "control"]) {
     const draft = field === "scope" ? control : environment;
     const live = field === "scope" ? environment : control;
     const value = field === "scope" ? manual.control : manual.scope;
-    await draft(b).selectOption(value);
+    if (field === "scope") await control(b).selectOption(value);
+    else await chooseBindingScope(b, value);
     await change(a, { [field]: manual[field] });
-    await expect(live(b)).toHaveValue(manual[field]);
-    await expect(draft(b)).toHaveValue(value);
+    await expect(live(b)).toHaveJSProperty("value", manual[field]);
+    await expect(draft(b)).toHaveJSProperty("value", value);
     await button(b, "Apply").click();
     await verifyForm(b, manual);
     await verify(a, manual);
@@ -127,7 +129,7 @@ test("a matching save resolves pending edits and later resets propagate", async 
   const { page: a } = await stack.open();
   const { page: b } = await stack.open();
   await target(b).click();
-  await environment(b).selectOption(manual.scope);
+  await chooseBindingScope(b, manual.scope);
   await control(b).selectOption(manual.control);
   await expect(button(b, "Apply")).toBeEnabled();
   await change(a, manual);
@@ -142,10 +144,12 @@ test("unsaved choices stay local and closing the drawer discards them", async ({
   const { page: a } = await stack.open();
   const { page: b } = await stack.open();
   await target(a).click();
-  await environment(a).selectOption("north");
-  await expect(environment(a).locator("option[value=east]")).toContainText(
+  await chooseBindingScope(a, "north");
+  await environment(a).click();
+  await expect(a.locator(".environmentChoices [data-id=east]")).toContainText(
     "Current",
   );
+  await environment(a).click();
   await verify(b, null);
   await close(a);
   await target(a).click();
@@ -249,13 +253,13 @@ test("a draft survives reconnect and merges a saved change to the other field", 
   const observer = await stack.open();
   const { page } = observer;
   await target(page).click();
-  await environment(page).selectOption("north");
+  await chooseBindingScope(page, "north");
   await observer.interrupt();
   await expect(button(page, "Apply")).toBeDisabled();
   await change(editor, { control: "command" });
   await observer.restore(false);
   await expect(control(page)).toHaveValue("command");
-  await expect(environment(page)).toHaveValue("north");
+  await expect(environment(page)).toHaveJSProperty("value", "north");
   await button(page, "Apply").click();
   await verify(editor, manual);
 });
@@ -266,7 +270,7 @@ test("Use profile clears both fields and removes the binding", async ({
   const { page } = await stack.open();
   await change(page, manual);
   await target(page).click();
-  await environment(page).selectOption("");
+  await chooseBindingScope(page, "");
   await control(page).selectOption("");
   await button(page, "Apply").click();
   await verifyForm(page, null);
@@ -302,7 +306,7 @@ test("switching profiles after closing the drawer discards the draft and retains
   const { page } = await stack.open();
   await change(page, manual);
   await target(page).click();
-  await environment(page).selectOption("west");
+  await chooseBindingScope(page, "west");
   await expect(page.locator("dialog .bindingProfile")).toHaveCount(0);
   await close(page);
   await selectProfile(page, "green");

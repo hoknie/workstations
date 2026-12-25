@@ -11,7 +11,7 @@ import {
   verify,
 } from "./action-stack.mjs";
 import { test as logTest } from "./log-stack.mjs";
-import { openTab, test } from "./stack.mjs";
+import { chooseBindingScope, openTab, test } from "./stack.mjs";
 
 const language = (page) => page.locator("header .languageField select");
 const theme = (page) => page.locator("header .themeField select");
@@ -462,10 +462,8 @@ test("environment dialog keeps the draft and configured names", async ({
     .locator(".target")
     .click();
   const dialog = page.getByRole("dialog");
-  const field = dialog
-    .locator(".binding")
-    .getByLabel("Environment", { exact: true });
-  await field.selectOption("west");
+  const field = dialog.locator(".environmentChoices .pickerTrigger");
+  await chooseBindingScope(page, "west");
   await page.emulateMedia({ colorScheme: "light" });
   const backgroundBefore = await dialog.evaluate(
     (el) => globalThis.getComputedStyle(el).backgroundColor,
@@ -473,11 +471,10 @@ test("environment dialog keeps the draft and configured names", async ({
   await lang(editor.page, "es");
   await mode(editor.page, "dark");
   await root(page, "es", "dark");
-  await expect(
-    dialog
-      .getByLabel(translate("es", "Environment"), { exact: true })
-      .and(dialog.locator(".binding select")),
-  ).toHaveValue("west");
+  await expect(field).toHaveAccessibleName(
+    translate("es", "Environment") + " - West",
+  );
+  await expect(field).toHaveJSProperty("value", "west");
   await expect(dialog).toContainText("West");
   await expect(dialog).toContainText(translate("es", "Manual binding"));
   await expect(dialog).not.toHaveCSS("background-color", backgroundBefore);

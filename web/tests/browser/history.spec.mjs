@@ -43,6 +43,10 @@ async function record(page, index, status, restored = false) {
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
   await expect(dialog(page).locator(".activityDetails")).toHaveCount(1);
+  await expect(dialog(page).locator(".jobResources")).toHaveJSProperty(
+    "open",
+    false,
+  );
   await expect(dialog(page).locator("button.stepFilter")).toHaveCount(1);
   await expect(dialog(page).getByText(summary)).toHaveCount(0);
   await expect(dialog(page).locator(".stepFilter")).toHaveText("worker");
@@ -240,6 +244,7 @@ for (const reload of [false, true]) {
       await history(page, ["Quick check"]);
       await record(page, 0, "Done", reload);
       const snapshot = await saved(page);
+      await dialog(page).locator(".jobSummary").click();
       await dialog(page).getByRole("button", { name: "Logs worker" }).click();
       await phase(page, "Live");
       const stream = dialog(page).locator(".logMessage");
@@ -424,6 +429,10 @@ for (const status of ["Done", "Cancelled", "Error"]) {
           .locator(".logMessage")
           .filter({ hasText: "checkpoint-start-beta" });
         await expect(markers).toHaveCount(1);
+        await expect(markers).toBeVisible();
+        await expect(steps.first()).toBeHidden();
+        await dialog(page).locator(".jobSummary").click();
+        await expect(steps.first()).toBeVisible();
         await button(dialog(page), "alpha").click();
         await expect(markers).toHaveCount(0);
         await button(dialog(page), "beta").click();

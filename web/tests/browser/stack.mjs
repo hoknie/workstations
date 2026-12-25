@@ -187,3 +187,34 @@ export async function chooseProfile(page, id) {
     .locator('.profileSwitcher [role=option][data-id="' + id + '"]')
     .click();
 }
+
+export async function chooseBindingScope(page, id) {
+  await page.locator(".environmentChoices .pickerTrigger").click();
+  await page
+    .locator('.environmentChoices [role=option][data-id="' + id + '"]')
+    .click();
+}
+
+const registry = Array.from(
+  { length: 30 },
+  (_, i) =>
+    `    zone-${i}: {type: local, name: "Region ${i === 28 ? 29 : i}", read_only: false}`,
+).join("\n");
+export const manyEnvironments = `
+version: 1
+scopes:
+  default: zone-0
+  registry:
+${registry}
+default_profile: test
+profiles:
+  test:
+    scope: zone-0
+    overrides:
+      services:
+        api: {scope: zone-29}
+        web: {scope: zone-27}
+services:
+  api: {control: {local: {read_only: false, run: 'exec sleep 90'}}}
+  web: {control: {local: {read_only: false, run: 'exec sleep 90'}}}
+`;

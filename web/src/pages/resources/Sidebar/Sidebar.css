@@ -131,3 +131,11 @@ nav summary:hover {
   background: var(--pale);
   border-radius: var(--radius-control);
 }
+
+.navbody .pickerTrigger {
+  border: var(--border);
+}
+.navbody .pickerMenu {
+  min-width: min(320px, 90vw);
+  overflow-wrap: anywhere;
+}

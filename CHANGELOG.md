@@ -4,6 +4,34 @@
 
 ### Features
 
+- Updated logs output and profile select (0211d83)
+- Added details for services and infra (6989600)
+
+### Other changes
+
+- ci - Added night reserve for tests (21c48a4)
+
+## v0.1.5
+
+### Features
+
+- Missed files (4c1d380)
+- Added up and down services graceful (7f6b947)
+- Stabilized ui behaviour (d517a6c)
+
+### Other changes
+
+- ci - Build fix (1f44c81)
+- Missed files (e592293)
+- tests - Updated (bc1b169)
+- docs - Updated (a4b2464)
+- ide - Updated schema support (a6a867a)
+- ci - Added nightly tests (6cc3da8)
+
+## v0.1.4
+
+### Features
+
 - Filters update (7c5759a)
 - Added logs tail and links in schema (941bf2f)
 - Added sync cmd (59f3e0b)

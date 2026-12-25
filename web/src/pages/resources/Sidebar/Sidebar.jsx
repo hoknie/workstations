@@ -4,13 +4,12 @@ import {
   Check,
   ChevronRight,
   Filter,
-  Globe,
   LayoutGrid,
-  Monitor,
   Server,
   Tag,
 } from "lucide-react";
 
+import { EnvironmentPicker } from "#features/resources/EnvironmentPicker";
 import { iconFor } from "#features/resources/icons";
 import { ProfileSelector } from "#features/resources/ProfileSelector";
 
@@ -103,22 +102,16 @@ export function Sidebar({ workspace, selection, choices }) {
               </details>
             );
           })}
-          {!!data.scopes?.length && <h3>{t("Environments")}</h3>}
-          {data.scopes?.map((s) => (
-            <React.Fragment key={s.id}>
-              {navItem(
-                s.type === "local"
-                  ? Monitor
-                  : s.type === "workstation"
-                    ? Server
-                    : Globe,
-                s.name || s.id,
-                all.filter((r) => r.scope === s.id).length,
-                scope === s.id,
-                () => setScope(scope === s.id ? "" : s.id),
-              )}
-            </React.Fragment>
-          ))}
+          {!!data.scopes?.length && (
+            <>
+              <h3>{t("Environments")}</h3>
+              <EnvironmentPicker
+                data={data}
+                value={scope}
+                onSelect={setScope}
+              />
+            </>
+          )}
         </div>
       </nav>
     </>

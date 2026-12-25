@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { Globe, Pin, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Pin, RotateCcw, SlidersHorizontal } from "lucide-react";
+
+import { EnvironmentPicker } from "#features/resources/EnvironmentPicker";
 
 import { Select } from "#ui/Select";
 
@@ -65,27 +67,17 @@ export function Bindings({ data, row, bind, disabled }) {
           "This choice overrides the profile. Running processes will continue.",
         )}
       </p>
-      <label className="environmentChoices">
+      <div className="environmentChoices">
         {t("Environment")}
-        <Select
-          icon={Globe}
-          aria-label={t("Environment")}
-          disabled={disabled}
+        <EnvironmentPicker
+          data={data}
+          bindingRow={row}
+          profileLabel={profileLabel(profileScope?.name || row.profile_scope)}
           value={scope}
-          onChange={(e) => edit("scope", e.target.value, savedScope)}
-        >
-          <option value="">
-            {profileLabel(profileScope?.name || row.profile_scope)}
-          </option>
-          {data.scopes.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name || s.id}
-              {s.read_only || s.type !== "local" ? " - " + t("Read only") : ""}
-              {row.scope === s.id ? " - " + t("Current") : ""}
-            </option>
-          ))}
-        </Select>
-      </label>
+          disabled={disabled}
+          onSelect={(next) => edit("scope", next, savedScope)}
+        />
+      </div>
       <label className="bindingControl">
         {t("Control")}
         <Select
