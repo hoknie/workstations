@@ -557,7 +557,7 @@ async function resource(
   });
 }
 
-test("@golden named tokens sync permissions without broadcasting secrets", async ({
+test("@golden named token rotation syncs permissions without broadcasting secrets", async ({
   admin,
 }) => {
   const { page } = await admin.open();
@@ -595,20 +595,27 @@ test("@golden named tokens sync permissions without broadcasting secrets", async
   await expect(
     page.locator(".grantButtons button,.tokenFields select,.tokenRevoke"),
   ).toHaveCount(0);
-  admin.ws("server", "token", "update", "reader", "--grant", "sample=restart");
+  const replacement = admin
+    .ws("server", "token", "generate", "reader", "--grant", "sample=restart")
+    .trim();
+  expect(replacement !== token).toBe(true);
+  await access(admin.url, token, false);
   await expect
     .poll(() => admin.status().tokens.reader.grants.sample)
     .toEqual(["restart"]);
   await other.reconnect();
   await expect(other.page.getByLabel("Restart - sample")).toBeChecked();
   expect((await resource(admin.url, token, "logs")).status).toBe(403);
-  expect((await resource(admin.url, token, "restart")).status).toBe(200);
-  expect(admin.status().tokens.reader.expires_at).toBe(expiry);
-  await access(admin.url, token, true);
+  expect((await resource(admin.url, token, "restart")).status).toBe(403);
+  expect((await resource(admin.url, replacement, "logs")).status).toBe(403);
+  expect((await resource(admin.url, replacement, "restart")).status).toBe(200);
+  expect(admin.status().tokens.reader.expires_at).toBeNull();
+  await access(admin.url, replacement, true);
+  await expect(box(other.page)).toHaveCount(0);
   admin.ws("server", "token", "revoke", "reader");
   await expect(reader).toHaveCount(0);
   await expect(box(page)).toHaveCount(0);
-  await access(admin.url, token, false);
+  await access(admin.url, replacement, false);
 });
 
 base(
@@ -683,18 +690,33 @@ base(
       ws("stop", "child");
       expect(await call(operator, "stop")).toBe(200);
       expect(await call(generated, "logs", "other")).toBe(200);
-      ws("server", "token", "update", "two", "--grant", "child=logs");
-      expect(await call(generated, "logs", "other")).toBe(403);
-      expect(await call(generated, "logs", "child")).toBe(200);
-      expect(ws("server", "status", "--json").includes(generated)).toBe(false);
-      ws("server", "token", "update", "two", "--status-only");
-      expect(await call(generated, "logs", "child")).toBe(403);
-      await access(url, generated, true);
+      const limited = ws(
+        "server",
+        "token",
+        "generate",
+        "two",
+        "--grant",
+        "child=logs",
+      ).trim();
+      await access(url, generated, false);
+      expect(await call(limited, "logs", "other")).toBe(403);
+      expect(await call(limited, "logs", "child")).toBe(200);
+      expect(ws("server", "status", "--json").includes(limited)).toBe(false);
+      const snapshot = ws(
+        "server",
+        "token",
+        "generate",
+        "two",
+        "--status-only",
+      ).trim();
+      await access(url, limited, false);
+      expect(await call(snapshot, "logs", "child")).toBe(403);
+      await access(url, snapshot, true);
       ws("server", "token", "revoke", "operator");
       await access(url, operator, false);
-      await access(url, generated, true);
+      await access(url, snapshot, true);
       ws("server", "disable");
-      expect(await call(generated, "logs", "child")).toBe(403);
+      expect(await call(snapshot, "logs", "child")).toBe(403);
     });
   },
 );

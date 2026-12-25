@@ -49,18 +49,6 @@ async function checkLogs(logs, state, reopened) {
   else await expect(messages).toHaveCount(0);
 }
 
-function permissions(ws, enabled) {
-  ws(
-    "server",
-    "token",
-    "update",
-    "operator",
-    "--grant",
-    "spare=start",
-    ...(enabled ? ["--grant", "worker=logs,start,stop,restart"] : []),
-  );
-}
-
 async function disconnect(peer, outage, expectedPhase) {
   await Promise.all(outage.offline.map((tab) => peer[tab].interrupt()));
   if (expectedPhase && outage.offline.includes("logs"))
@@ -128,10 +116,23 @@ async function restoreFirst(peer, outage, counts, state) {
   else await expect(page.locator("nav .profileTrigger")).toBeDisabled();
 }
 
-async function restrict({ admin, api, key, ws, issue }, scenario) {
+async function restrict({ admin, api, key, ws, issue, connect }, scenario) {
   let next = key;
   const partial = scenario === "permissions";
-  if (partial) permissions(ws, false);
+  if (partial) {
+    next = ws(
+      "server",
+      "token",
+      "generate",
+      "operator",
+      "--grant",
+      "spare=start",
+    ).trim();
+    connect(next);
+    expect(api(next)).toBe("200");
+    for (const action of ["logs", "start", "stop", "restart"])
+      expect(api(next, action)).toBe("403");
+  }
   if (scenario === "revocation") {
     ws("server", "token", "revoke", "operator");
     await expect(row(admin)).toHaveCount(0);
@@ -141,10 +142,10 @@ async function restrict({ admin, api, key, ws, issue }, scenario) {
     await expect(row(admin)).toContainText("Expired", { timeout: 22000 });
   }
   if (scenario === "rotation") next = issue();
-  await expect.poll(() => api(key)).toBe(partial ? "200" : "403");
+  await expect.poll(() => api(key)).toBe("403");
   for (const action of ["logs", "start", "stop", "restart"])
     expect(api(key, action)).toBe("403");
-  if (!partial) expect(api(key, "start", "spare")).toBe("403");
+  expect(api(key, "start", "spare")).toBe("403");
 
   return next;
 }
@@ -227,13 +228,11 @@ for (const scenario of ["permissions", "revocation", "expiry", "rotation"]) {
               );
           }
 
-          if (partial) permissions(peer.ws, true);
-          else {
-            if (scenario !== "rotation") next = issue();
-            expect(next !== key).toBe(true);
-            connect(next);
-            expect(api(key)).toBe("403");
-          }
+          const previous = partial ? next : key;
+          if (scenario !== "rotation") next = issue();
+          expect(next !== previous).toBe(true);
+          connect(next);
+          expect(api(previous)).toBe("403");
           expect(api(next)).toBe("200");
           await expect.poll(() => api(next, "logs")).toBe("200");
           if (outage.recovery) await reloadTabs(peer, outage.recovery, counts);

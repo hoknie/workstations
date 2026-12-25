@@ -53,6 +53,11 @@ export function ActivityList({ items, logs, canRead, workspace }) {
       <ol className="activityList">
         {items.map((item) => {
           const open = expanded === item.id;
+          const title = formatTitle(item.title);
+          const extra =
+            !item.title.profiles && item.names?.length > 1
+              ? item.names.length - 1
+              : 0;
           return (
             <li key={item.id}>
               <button
@@ -62,7 +67,18 @@ export function ActivityList({ items, logs, canRead, workspace }) {
                 onClick={() => setExpanded(open ? null : item.id)}
               >
                 <span className="activityHeading">
-                  <strong>{formatTitle(item.title)}</strong>
+                  <strong title={title} aria-label={title}>
+                    <span>
+                      {extra
+                        ? formatTitle({
+                            ...item.title,
+                            target:
+                              item.label?.(item.names[0]) ?? item.names[0],
+                          })
+                        : title}
+                    </span>
+                    {extra > 0 && <small>+{extra}</small>}
+                  </strong>
                   <span>
                     {item.finishedAt != null && (
                       <time dateTime={new Date(item.finishedAt).toISOString()}>

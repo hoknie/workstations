@@ -13,3 +13,19 @@
   font-size: var(--text-small);
   font-weight: var(--weight-normal);
 }
+
+.activityHeading strong {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+.activityHeading strong span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activityHeading strong small {
+  color: var(--accent);
+  font-size: var(--text-small);
+}

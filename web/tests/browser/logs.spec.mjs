@@ -386,6 +386,11 @@ for (const loaded of [false, true]) {
     const alert = panel(page).getByRole("alert");
     if (!loaded) {
       await expect(alert).toHaveText("Logs changed. Try again.");
+      const output = panel(page).locator(".logView");
+      const top = (await output.boundingBox()).y;
+      await alert.getByRole("button", { name: "Dismiss error" }).click();
+      await expect(alert).toHaveCount(0);
+      expect((await output.boundingBox()).y).toBe(top);
       await earlier(page).click();
       await verify(page, lines(24, 223), true);
       await earlier(page).click();

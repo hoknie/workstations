@@ -172,3 +172,23 @@ for (const pair of pairs) {
     });
   }
 }
+
+test("a shared URL opens in a clean tab and browser navigation restores its filters", async ({
+  context,
+  dashboard,
+}) => {
+  const { page } = await openTab(context, dashboard);
+  await select(page, initial[0]);
+  await expect(page).toHaveURL(/q=writ/);
+  const url = new URL(page.url());
+  url.hash = new URL(dashboard).hash;
+  const next = await context.newPage();
+  await next.goto(url.href);
+  await verify(next, initial[0]);
+  await next.getByRole("button", { name: "Map", exact: true }).click();
+  await next.getByRole("button", { name: "Reset filters" }).click();
+  await next.goBack();
+  await verify(next, initial[0]);
+  await next.getByRole("button", { name: "Reset filters" }).click();
+  await expect(next).toHaveURL(new URL("/", url).href);
+});

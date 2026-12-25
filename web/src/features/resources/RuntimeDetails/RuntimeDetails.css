@@ -9,7 +9,11 @@
   align-items: center;
   justify-content: space-between;
 }
+.runtimePanel {
+  container-type: inline-size;
+}
 .runtimePanel article {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   display: grid;
   gap: var(--space-12);
@@ -23,7 +27,7 @@
 .runtimeFacts {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-12);
 }
 .runtimeFacts .wide {
@@ -57,4 +61,75 @@
   color: var(--secondary);
   user-select: all;
   overflow-wrap: anywhere;
+}
+
+@container (max-width: 740px) {
+  .runtimeFacts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.runtimeMappings {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.runtimeMappings td {
+  width: 50%;
+  vertical-align: top;
+  padding: var(--space-5) var(--space-6);
+  border: var(--border);
+}
+.runtimeValue {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: calc(100% - var(--control-xs));
+  width: fit-content;
+  border-radius: var(--radius-badge);
+}
+.runtimeValue code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+  font-size: var(--text-small);
+}
+.runtimeFacts .wide > dd > .runtimeValue {
+  background: var(--surface-muted);
+  padding: var(--space-4) var(--space-8);
+}
+.runtimeFacts .badge {
+  font-family: var(--font-ui);
+  padding-block: var(--space-4);
+}
+.runtimeValue .icon {
+  position: absolute;
+  inset-inline-start: 100%;
+  width: var(--control-xs);
+  min-height: var(--control-xs);
+  height: var(--control-xs);
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+.runtimeValue .icon svg {
+  width: var(--icon-tag);
+}
+@media (hover: hover) {
+  .runtimeValue:not(:hover):not(:focus-within) .icon {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.runtimeMappings th {
+  text-align: left;
+  padding: var(--space-6);
+  background: var(--surface-muted);
+  color: var(--sub);
+  font: var(--weight-medium) var(--text-small) var(--font-ui);
+  border: var(--border);
+}
+.runtimeMappings small {
+  color: var(--sub);
 }

@@ -93,14 +93,6 @@ pub fn admin(
                 );
                 token = Some(key);
             }
-            "update" if grants.is_some() => {
-                let entry = settings
-                    .tokens
-                    .get_mut(name)
-                    .ok_or_else(|| anyhow::anyhow!(Diagnostic::invalid_admin_request()))?;
-                ensure!(entry.grants.is_some(), Diagnostic::invalid_admin_request());
-                entry.grants = grants;
-            }
             "revoke" if grants.is_none() => {
                 ensure!(
                     settings.tokens.remove(name).is_some(),

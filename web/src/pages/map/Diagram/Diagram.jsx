@@ -189,11 +189,7 @@ export function Diagram({ rows, workspace, inspect, children }) {
           if (e.key === "Escape") setPicked("");
         }}
       >
-        <div
-          ref={canvas}
-          className="mapCanvas"
-          style={{ minHeight: Math.min(940, Math.ceil(diagram.height * 0.86)) }}
-        >
+        <div ref={canvas} className="mapCanvas">
           <ReactFlow
             key={topology}
             onPaneClick={() => setPicked("")}

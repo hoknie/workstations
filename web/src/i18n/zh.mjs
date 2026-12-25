@@ -1,4 +1,9 @@
 export default {
+  "Dismiss error": "\u5173\u95ed\u9519\u8bef\u63d0\u793a",
+  "Network": "\u7f51\u7edc",
+  "IP addresses": "IP \u5730\u5740",
+  "Host": "\u4e3b\u673a",
+  "Container": "\u5bb9\u5668",
   "Refresh runtime details": "\u5237\u65b0\u8fd0\u884c\u8be6\u60c5",
   "Apply profile": "\u5e94\u7528\u914d\u7f6e",
   "Runtime details and commands": "\u8fd0\u884c\u8be6\u60c5\u548c\u547d\u4ee4",

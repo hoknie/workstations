@@ -172,13 +172,19 @@ fn server_commands_manage_grants_without_listing_secrets() {
         assert!(!output.contains(token.trim()));
         serde_json::from_str::<Value>(&output).unwrap()
     };
-    assert_eq!(list()["tokens"]["dev"]["grants"]["api"][0], "logs");
-    assert!(
-        !f.run(&["server", "token", "update", "dev"])
-            .status
-            .success()
-    );
-    f.ok(&["server", "token", "update", "dev", "--status-only"]);
+    let issued = list();
+    assert_eq!(issued["tokens"]["dev"]["grants"]["api"][0], "logs");
+    assert!(!f.ok(&["server", "token", "--help"]).contains("update"));
+    for flags in [vec!["--grant", "api=restart"], vec!["--status-only"]] {
+        let mut args = vec!["server", "token", "update", "dev"];
+        args.extend(flags);
+        let out = f.run(&args);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&out.stderr).contains("unrecognized subcommand 'update'"));
+        assert_eq!(list(), issued);
+    }
+    let replacement = f.ok(&["server", "token", "generate", "dev", "--status-only"]);
+    assert!(replacement.trim() != token.trim());
     assert_eq!(list()["tokens"]["dev"]["grants"], serde_json::json!({}));
     f.ok(&["server", "token", "revoke", "dev"]);
     assert!(list()["tokens"]["dev"].is_null());

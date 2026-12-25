@@ -696,6 +696,7 @@ for (const width of [532, 680, 681, 1280]) {
       expect(await bounds()).toEqual(before);
       const box = await panel.boundingBox(),
         frame = await canvas(page).boundingBox();
+      expect(frame.y + frame.height).toBeLessThanOrEqual(764);
       const right = frame.x + frame.width - box.x - box.width;
       if (width <= 680) {
         expect(right).toBeCloseTo(12, 0);
@@ -811,6 +812,14 @@ test("list and map share only common filters across navigation, reset and reload
   await chooseEnvironment(page, "east");
   await map(page);
   await graph(page, "east", ["api", "db"]);
+  const deepLink = new URL(page.url());
+  expect(deepLink.searchParams.getAll("pick")).toEqual([
+    "group:core",
+    "app:backend",
+  ]);
+  expect(deepLink.searchParams.get("scope")).toBe("east");
+  expect(deepLink.searchParams.get("q")).toBe("Database");
+  expect(deepLink.searchParams.get("status")).toBe("Running");
   await page
     .locator(".activeTags")
     .getByText("Backend tag", { exact: true })

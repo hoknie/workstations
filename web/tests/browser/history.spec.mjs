@@ -418,6 +418,9 @@ for (const status of ["Done", "Cancelled", "Error"]) {
           status,
         );
         await rows(page).first().click();
+        const title = rows(page).first().locator("strong");
+        await expect(title).toContainText("+1");
+        await expect(title).toHaveAttribute("title", /alpha, beta/);
         const steps = dialog(page).locator(".step");
         await expect(steps.locator("button.stepFilter")).toHaveCount(2);
         for (const [i, name] of ["alpha", "beta"].entries()) {

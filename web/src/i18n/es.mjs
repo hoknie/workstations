@@ -1,4 +1,9 @@
 export default {
+  "Dismiss error": "Cerrar error",
+  "Network": "Red",
+  "IP addresses": "Direcciones IP",
+  "Host": "Anfitri\u00f3n",
+  "Container": "Contenedor",
   "Refresh runtime details": "Actualizar datos de ejecuci\u00f3n",
   "Apply profile": "Aplicar perfil",
   "Runtime details and commands": "Informaci\u00f3n y comandos",

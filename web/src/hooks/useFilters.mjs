@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 
 import { filters } from "#model/status";
 import { filterChoices, groups } from "#model/workspace";
@@ -21,35 +21,70 @@ export function filterKey({ workspace, profile, preview }) {
 
 export function restoreFilters(key, data, storage) {
   try {
-    const saved = JSON.parse((storage ?? sessionStorage).getItem(key));
-    if (!saved) return initial;
-    const { query, filter, group, tag, tags, scope } = saved;
-    const result = { ...initial };
-    if (typeof query === "string") result.query = query;
-    if (typeof filter === "string" && Object.hasOwn(filters, filter))
-      result.filter = filter;
-    if (scope && data.scopes?.some((s) => s.id === scope)) result.scope = scope;
-    if (typeof group === "string" && Object.hasOwn(groups, group)) {
-      const rows = data.services.filter((s) => s.kind === group);
-      if (rows.length) result.group = group;
-      if (tag && rows.some((s) => s.tags.some((t) => t.split(":")[0] === tag)))
-        result.tag = tag;
-      if (Array.isArray(tags))
-        result.tags = tags.filter((id) =>
-          rows.some((s) => s.tags.includes(id)),
-        );
-    }
-    if (Array.isArray(saved.picks)) {
-      const valid = new Set(
-        filterChoices(data)
-          .filter((o) => o.count > 0)
-          .map((o) => o.key),
-      );
-      result.picks = saved.picks.filter((k) => valid.has(k));
-    }
-    return result;
+    return validateFilters(
+      JSON.parse((storage ?? sessionStorage).getItem(key)),
+      data,
+    );
   } catch {
     return initial;
+  }
+}
+
+function validateFilters(saved, data) {
+  if (!saved) return initial;
+  const { query, filter, group, tag, tags, scope } = saved;
+  const result = { ...initial };
+  if (typeof query === "string") result.query = query;
+  if (typeof filter === "string" && Object.hasOwn(filters, filter))
+    result.filter = filter;
+  if (scope && data.scopes?.some((s) => s.id === scope)) result.scope = scope;
+  if (typeof group === "string" && Object.hasOwn(groups, group)) {
+    const rows = data.services.filter((s) => s.kind === group);
+    if (rows.length) result.group = group;
+    if (tag && rows.some((s) => s.tags.some((t) => t.split(":")[0] === tag)))
+      result.tag = tag;
+    if (Array.isArray(tags))
+      result.tags = tags.filter((id) => rows.some((s) => s.tags.includes(id)));
+  }
+  if (Array.isArray(saved.picks)) {
+    const valid = new Set(
+      filterChoices(data)
+        .filter((o) => o.count > 0)
+        .map((o) => o.key),
+    );
+    result.picks = saved.picks.filter((k) => valid.has(k));
+  }
+  return result;
+}
+
+const parameters = {
+  query: "q",
+  filter: "status",
+  group: "kind",
+  tag: "tag",
+  scope: "scope",
+  tags: "tags",
+  picks: "pick",
+};
+
+export function readFilterParams(params, data) {
+  const saved = {};
+  for (const [field, name] of Object.entries(parameters)) {
+    if (params.has(name))
+      saved[field] = Array.isArray(initial[field])
+        ? params.getAll(name)
+        : params.get(name);
+  }
+  return Object.keys(saved).length ? validateFilters(saved, data) : null;
+}
+
+export function writeFilterParams(params, state) {
+  for (const [field, name] of Object.entries(parameters)) {
+    params.delete(name);
+    const value = state[field];
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(name, item);
+    } else if (value && value !== initial[field]) params.set(name, value);
   }
 }
 
@@ -123,7 +158,31 @@ export function filterReducer(state, action) {
 export function useFilters() {
   const [state, dispatch] = useReducer(filterReducer, initial);
   const currentKey = useRef();
-  useEffect(() => saveFilters(state), [state]);
+  const snapshot = useRef();
+  useLayoutEffect(() => {
+    if (!state.key) return;
+    saveFilters(state);
+    const url = new URL(location.href);
+    writeFilterParams(url.searchParams, state);
+    if (url.href !== location.href)
+      history.replaceState(history.state, "", url);
+  }, [state]);
+  useEffect(() => {
+    function onBack() {
+      if (!snapshot.current) return;
+      const saved = readFilterParams(
+        new URLSearchParams(location.search),
+        snapshot.current,
+      );
+      dispatch({
+        type: "restore",
+        key: currentKey.current,
+        saved: saved ?? initial,
+      });
+    }
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
   const setter = (type) => (value) => dispatch({ type, value });
   return {
     ...state,
@@ -134,9 +193,17 @@ export function useFilters() {
       dispatch({ type: "toggle", names: rows.map((s) => s.name), on }),
     restore: (data) => {
       const key = filterKey(data);
+      snapshot.current = data;
       if (currentKey.current === key) return;
+      const fromUrl =
+        !currentKey.current &&
+        readFilterParams(new URLSearchParams(location.search), data);
       currentKey.current = key;
-      dispatch({ type: "restore", key, saved: restoreFilters(key, data) });
+      dispatch({
+        type: "restore",
+        key,
+        saved: fromUrl || restoreFilters(key, data),
+      });
     },
     reset: () => dispatch({ type: "reset" }),
     resetShared: () => dispatch({ type: "resetShared" }),

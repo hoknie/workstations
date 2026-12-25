@@ -9,6 +9,8 @@ import {
   Tag,
 } from "lucide-react";
 
+import { RelatedList } from "#pages/resources/RelatedList";
+
 import { Actions } from "#features/resources/Actions";
 import { Addresses } from "#features/resources/Addresses";
 import { BindingPin } from "#features/resources/BindingPin";
@@ -36,6 +38,9 @@ export function ResourceDetail({
 }) {
   const { data, disabled, run } = workspace;
   const all = data.services;
+  const usedBy = all
+    .filter((s) => s.dependencies.includes(selected.name))
+    .map((s) => s.name);
   const linked = all
     .filter(
       (r) =>
@@ -142,10 +147,6 @@ export function ResourceDetail({
               <ProfileSelector workspace={workspace} />
             </dd>
           </div>
-          <div>
-            <dt>{t("Ports")}</dt>
-            <dd>{selected.ports.join(", ") || "-"}</dd>
-          </div>
         </dl>
         {selected.detail && (
           <p className="detail">{serverMessage(selected.detail)}</p>
@@ -171,21 +172,23 @@ export function ResourceDetail({
             </div>
           </section>
         )}
-        <Addresses title={t("Endpoints")} values={selected.endpoints} />
+        <Addresses
+          title={t("Endpoints")}
+          values={selected.endpoints}
+          ports={selected.ports}
+        />
         <section className="dependenciesPanel">
           <h3>
             <Network />
-            {t("Dependencies")}
+            {t("Dependencies")} ({selected.dependencies.length})
           </h3>
-          {related(selected.dependencies)}
+          <RelatedList>{related(selected.dependencies)}</RelatedList>
         </section>
         <section>
-          <h3>{t("Used by")}</h3>
-          {related(
-            all
-              .filter((s) => s.dependencies.includes(selected.name))
-              .map((s) => s.name),
-          )}
+          <h3>
+            {t("Used by")} ({usedBy.length})
+          </h3>
+          <RelatedList>{related(usedBy)}</RelatedList>
         </section>
         {!!linked.length && (
           <section>

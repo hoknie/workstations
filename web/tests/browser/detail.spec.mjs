@@ -128,7 +128,12 @@ async function detail(page, id) {
   ]) {
     const section = page
       .locator(".pageGrid section")
-      .filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+      .filter({
+        has: page.getByRole("heading", {
+          name: label + " (" + ids.length + ")",
+          exact: true,
+        }),
+      });
     await expect(section.locator(".relatedResource")).toHaveCount(ids.length);
     if (!ids.length) await expect(section).toContainText("None");
     for (const name of ids)
@@ -148,7 +153,6 @@ test("identity, tags, endpoints, controls and variable sources", async ({
     /East/,
     /Process/,
     /test/,
-    "16401",
   ]);
   await expect(profile(page)).toHaveJSProperty("value", "test");
   await expect(page.locator(".endpoint a")).toHaveText([
@@ -781,3 +785,63 @@ test("manual address copy stays on the page when clipboard access fails", async 
     ).toBe("tcp://127.0.0.1:16401".length);
   });
 });
+
+base(
+  "both relation lists scroll after five rows and keep their headings visible",
+  async ({ page }) => {
+    const ids = Array.from({ length: 7 }, (_, i) => "dep" + i);
+    const config = `
+version: 1
+scopes:
+  default: local
+  registry:
+    local: {type: local, read_only: false}
+services:
+  center:
+    dependencies: [${ids.join(", ")}]
+    control: {local: {read_only: false, run: 'exec sleep 90'}}
+${ids
+  .map(
+    (id, i) => `  ${id}:
+    control: {command: 'true'}
+  client${i}:
+    dependencies: [center]
+    control: {command: 'true'}`,
+  )
+  .join("\n")}
+`;
+    await withStack(config, null, async ({ address }) => {
+      await page.goto(address);
+      await page
+        .getByRole("button", { name: "Details - center", exact: true })
+        .click();
+      for (const width of [652, 1280]) {
+        await page.setViewportSize({ width, height: 854 });
+        for (const name of ["Dependencies (7)", "Used by (7)"]) {
+          const section = page
+            .locator(".pageGrid section")
+            .filter({ has: page.getByRole("heading", { name, exact: true }) });
+          const list = section.locator(".relatedList");
+          const rows = list.locator(".relatedResource");
+          await expect(rows).toHaveCount(7);
+          await expect
+            .poll(() =>
+              list.evaluate((el) =>
+                Math.abs(el.clientHeight - el.firstElementChild.offsetHeight),
+              ),
+            )
+            .toBe(0);
+          await section.scrollIntoViewIfNeeded();
+          await list.evaluate((el) => {
+            el.scrollTop = 0;
+          });
+          await expect(rows.nth(4)).toBeInViewport({ ratio: 0.99 });
+          await expect(rows.nth(5)).not.toBeInViewport();
+          await rows.last().scrollIntoViewIfNeeded();
+          await expect(rows.last()).toBeInViewport({ ratio: 0.99 });
+          await expect(section.locator("h3")).toBeInViewport();
+        }
+      }
+    });
+  },
+);

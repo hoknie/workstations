@@ -8,3 +8,51 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.logStatus {
+  min-width: 0;
+  display: flex;
+  gap: var(--space-8);
+}
+.logStatus .phase {
+  flex: none;
+  line-height: var(--space-20);
+}
+.logStatus [role="alert"] {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-tag);
+  line-height: var(--space-20);
+}
+.logStatus [role="alert"] span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.logStatus button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  height: var(--space-20);
+  flex: none;
+}
+
+aside:has(> .logFilters) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+aside:has(> .logFilters) > :not(.logView) {
+  flex: none;
+}
+aside > .logFilters ~ .logView {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 9rem;
+}
+aside > .logFilters ~ .logView .logBody {
+  max-height: none;
+}

@@ -34,14 +34,12 @@ For compatibility, the process environment variable `WS_PEER_KEY` overrides the 
 
 ## Grant resource access
 
-In **Admin > Resource permissions**, choose **New token**, name it and select actions. Existing named tokens are read-only in Admin. Select one to review its grants and expiration. Use the CLI below to update, rotate or revoke it.
-Admin defaults to 30 days. Choose a lifetime at issuance or rotation (up to 365 days or no expiration). Existing keys and CLI keys without a TTL remain valid until revoked. Permission edits preserve expiry. Copy the secret once. Save changes to permissions without changing the key.
-The CLI equivalent uses full IDs and replaces the entire grant list on update.
+In **Admin > Resource permissions**, choose **New token**, name it and select actions.
+Existing named tokens are read-only in Admin. Use the CLI to list, rotate or revoke them.
+Admin defaults to 30 days. CLI keys without a TTL do not expire. The maximum TTL is 365 days.
 
 ```sh
 ws server token generate developer --ttl-seconds 604800 --grant i:db=logs,restart --grant api=logs
-ws server token update developer --grant i:db=logs
-ws server token update developer --status-only
 ws server token list
 ws server token revoke developer
 ```
@@ -108,4 +106,4 @@ Check the result with `ws -p shared-data status --json`. The API returns `public
 2. Run `ws -p shared-data status --json` on the client. Look for the shared scope and the advertised database address.
 3. If the address is correct but an application cannot connect, check that the service itself accepts connections from the client. The snapshot server does not proxy traffic.
 
-To stop sharing immediately, run `ws server disable`. Rotate a lost key in Admin and update each client. Keep the dashboard URL private even when sharing a snapshot.
+To stop sharing immediately, run `ws server disable`. Rotate a lost named key with the CLI and replace it on each client. Keep the dashboard URL private even when sharing a snapshot.

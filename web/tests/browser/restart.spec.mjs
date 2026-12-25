@@ -154,11 +154,38 @@ test("process and Compose details show live facts and commands", async ({
         "example:1",
         "10.0.0.2",
         "127.0.0.1:8080",
-        "/data -> /db",
+        "/data",
+        "/db",
         "docker exec -it",
         "docker logs",
       ])
         await expect(panel).toContainText(value);
+      await expect(panel.locator(".runtimeMappings")).toHaveCount(3);
+      await expect(panel.locator(".badge.green")).toHaveText("Running");
+      await expect(
+        panel.locator(".runtimeMappings").last().locator("td code"),
+      ).toHaveText(["/data", "/db"]);
+      await expect(panel.locator("dd:has(.badge) button")).toHaveCount(0);
+      const path = panel
+        .locator(".runtimeValue")
+        .filter({ hasText: "/db" })
+        .first();
+      await expect(path.locator("small")).toHaveText("(rw)");
+      await expect(path.locator("button")).toHaveAccessibleName("Copy - /db");
+      const image = panel
+        .locator(".runtimeValue")
+        .filter({ hasText: "example:1" });
+      for (const value of [path, image]) {
+        const before = await value.boundingBox();
+        await value.hover();
+        const icon = value.locator("button");
+        await expect(icon).toHaveCSS("opacity", "1");
+        expect((await icon.boundingBox()).x).toBeCloseTo(
+          before.x + before.width,
+          0,
+        );
+        expect((await value.boundingBox()).width).toBe(before.width);
+      }
       await expect(panel).not.toContainText("must-not-appear");
     },
     { prepare },

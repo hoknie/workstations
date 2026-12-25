@@ -34,7 +34,9 @@ export function usePage(close) {
     return () => window.removeEventListener("popstate", restore);
   }, [close]);
   function visit(view, resource) {
-    const url = new URL("/", location.origin);
+    const url = new URL(location.href);
+    url.searchParams.delete("view");
+    url.searchParams.delete("resource");
     if (view !== "list") url.searchParams.set("view", view);
     if (resource) url.searchParams.set("resource", resource);
     const state = {};

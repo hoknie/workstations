@@ -1,3 +1,78 @@
+#root:has(.mapPage) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.layout:has(.mapPage) {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin-block: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.layout:has(.mapPage) nav {
+  min-height: 0;
+  overflow: auto;
+}
+.layout:has(.mapPage) .navbody .pickerMenu {
+  position: static;
+  min-width: 0;
+}
+.mapPage {
+  min-height: 0;
+  padding-block: var(--space-16);
+}
+.resourceMap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.resourceMap .activeTags {
+  max-height: 14dvh;
+  overflow: auto;
+}
+.resourceMap .mapStage {
+  min-height: 0;
+  flex: 1;
+  max-height: 940px;
+}
+@media (max-width: 1030px) {
+  .layout:has(.mapPage) {
+    display: flex;
+    flex-direction: column;
+  }
+  .layout:has(.mapPage) nav {
+    position: relative;
+    overflow: visible;
+    z-index: 3;
+  }
+  .layout:has(.mapPage) .navbody.open {
+    position: absolute;
+    inset: 100% 0 auto;
+    padding: var(--space-12) var(--page-gutter);
+    max-height: 64dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
+    box-shadow: var(--shadow-popover);
+  }
+  .mapPage {
+    flex: 1;
+  }
+}
+@media (max-height: 540px) {
+  .mapPage {
+    padding-block: var(--space-6);
+  }
+  .resourceMap > h1,
+  .resourceMap > p,
+  .resourceMap .mapLegend {
+    display: none;
+  }
+  .resourceMap .mapToolbar {
+    margin-block: var(--space-6);
+  }
+}
 .resourceMap > p,
 .mapLegend {
   color: var(--sub);
@@ -25,7 +100,7 @@
   height: var(--control);
 }
 .mapCanvas {
-  height: clamp(390px, calc(100dvh - var(--viewport-reserve)), 940px);
+  height: 100%;
   position: relative;
   background: var(--surface-subtle);
   border: var(--border);

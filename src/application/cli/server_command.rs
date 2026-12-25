@@ -37,16 +37,6 @@ impl From<ServerCommand> for AdminArgs {
                 args.status_only = status_only;
                 "generate"
             }
-            Token(TokenCommand::Update {
-                name,
-                grants,
-                status_only,
-            }) => {
-                args.name = Some(name);
-                args.grants = grants;
-                args.status_only = status_only;
-                "update"
-            }
             Token(TokenCommand::Revoke { name }) => {
                 args.name = name;
                 "revoke"

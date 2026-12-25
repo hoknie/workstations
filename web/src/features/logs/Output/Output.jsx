@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Copy, Filter, RefreshCw, Search } from "lucide-react";
+import { ChevronLeft, Copy, Filter, RefreshCw, Search, X } from "lucide-react";
 
 import { LogView } from "#features/logs/LogView";
 
@@ -17,6 +17,12 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
   const { action, names, output: rawOutput, phase } = result;
   const output = phase === "Error" ? serverMessage(rawOutput) : rawOutput;
   const [level, setLevel] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => setDismissed(false), [result.pageError, result.id, phase]);
+  const logFailure = action === "logs" && phase === "Error";
+  const pageError =
+    !dismissed &&
+    (logFailure ? output : result.pageError && serverMessage(result.pageError));
   const logs = action === "logs" && phase !== "Error";
   const rows = useMemo(() => (logs ? parseLogs(output) : []), [logs, output]);
   const levels = [...new Set(rows.map((r) => r.level).filter(Boolean))];
@@ -69,27 +75,37 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           {t(copy || "Copy")}
         </button>
       </div>
-      {result.pageError && (
-        <p role="alert">{serverMessage(result.pageError)}</p>
-      )}
-      <p
-        role="status"
-        className={
-          "phase " +
-          (phase === "Error"
-            ? "red"
-            : phase === "In progress..." || (logs && disabled)
-              ? "orange"
-              : "green")
-        }
-      >
-        <i />
-        {logs && phase === "Done"
-          ? disabled
-            ? t("Disconnected")
-            : t("Live")
-          : t(phase)}
-      </p>
+      <div className="logStatus">
+        <p
+          role="status"
+          className={
+            "phase " +
+            (phase === "Error"
+              ? "red"
+              : phase === "In progress..." || (logs && disabled)
+                ? "orange"
+                : "green")
+          }
+        >
+          <i />
+          {logs && phase === "Done"
+            ? disabled
+              ? t("Disconnected")
+              : t("Live")
+            : t(phase)}
+        </p>
+        {pageError && (
+          <div role="alert" title={pageError}>
+            <span>{pageError}</span>
+            <button
+              aria-label={t("Dismiss error")}
+              onClick={() => setDismissed(true)}
+            >
+              <X />
+            </button>
+          </div>
+        )}
+      </div>
       {logs && phase === "Done" && !disabled && (
         <small>{t("New lines arrive automatically via WebSocket")}</small>
       )}
@@ -123,7 +139,8 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           </Select>
         </div>
       )}
-      {phase !== "In progress..." &&
+      {!logFailure &&
+        phase !== "In progress..." &&
         (logs && phase === "Done" ? (
           <LogView
             pages={result.pages}
