@@ -381,11 +381,11 @@ test("two tabs keep different searches and selections across shared preferences"
   }
 });
 
-for (const [view, key] of [
+for (const [view, key, suffix = ""] of [
   ["Map", "Dependency map"],
   ["Environments", "Environments and profiles"],
   ["Admin", "Access token"],
-  ["Details - writer", "Dependencies"],
+  ["Details - writer", "Dependencies", " (0)"],
 ]) {
   test(
     "retranslate existing view - " + view,
@@ -394,7 +394,7 @@ for (const [view, key] of [
       const { page } = observer;
       await button(page, view).click();
       await expect(
-        page.getByRole("heading", { name: key, exact: true }),
+        page.getByRole("heading", { name: key + suffix, exact: true }),
       ).toBeVisible();
       const url = page.url();
       const editor = await open(context, dashboard);
@@ -409,7 +409,7 @@ for (const [view, key] of [
         await root(page, code, value);
         await expect(
           page.getByRole("heading", {
-            name: translate(code, key),
+            name: translate(code, key) + suffix,
             exact: true,
           }),
         ).toBeVisible();

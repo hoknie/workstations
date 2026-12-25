@@ -402,8 +402,8 @@ test("resource pairs and the operation log tail fit the drawer", async ({
     await expect(panels.locator("h2, h3")).toHaveText([
       "Actions",
       "Endpoints",
-      "Dependencies",
-      "Used by",
+      "Dependencies (0)",
+      "Used by (0)",
       "Process",
       "Launch configuration",
     ]);
