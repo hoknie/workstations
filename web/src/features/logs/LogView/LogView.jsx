@@ -9,6 +9,7 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
   const viewport = useRef(null);
   const anchor = useRef(null);
   const follow = useRef(true);
+  const size = useRef(null);
   useLayoutEffect(() => {
     anchor.current = null;
     follow.current = !query && !level;
@@ -24,6 +25,7 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
   useLayoutEffect(() => {
     const el = viewport.current;
     const observer = new ResizeObserver(() => {
+      size.current = { width: el.clientWidth, height: el.clientHeight };
       if (follow.current) el.scrollTop = el.scrollHeight;
     });
     observer.observe(el);
@@ -41,6 +43,15 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
         className="logBody"
         ref={viewport}
         onScroll={({ currentTarget: el }) => {
+          // Layout can dispatch scroll before ResizeObserver restores the tail.
+          const previous = size.current;
+          if (
+            follow.current &&
+            previous &&
+            (previous.width !== el.clientWidth ||
+              previous.height !== el.clientHeight)
+          )
+            return;
           follow.current =
             el.scrollHeight - el.scrollTop - el.clientHeight < 16;
           if (el.scrollTop <= 1 && !follow.current && loadEarlier) {

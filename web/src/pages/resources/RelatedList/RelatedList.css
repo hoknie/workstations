@@ -1,0 +1,7 @@
+.relatedList {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.relatedList .relatedResource:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}

@@ -126,14 +126,12 @@ async function detail(page, id) {
     ["Dependencies", dependencies[id]],
     ["Used by", reverse],
   ]) {
-    const section = page
-      .locator(".pageGrid section")
-      .filter({
-        has: page.getByRole("heading", {
-          name: label + " (" + ids.length + ")",
-          exact: true,
-        }),
-      });
+    const section = page.locator(".pageGrid section").filter({
+      has: page.getByRole("heading", {
+        name: label + " (" + ids.length + ")",
+        exact: true,
+      }),
+    });
     await expect(section.locator(".relatedResource")).toHaveCount(ids.length);
     if (!ids.length) await expect(section).toContainText("None");
     for (const name of ids)
