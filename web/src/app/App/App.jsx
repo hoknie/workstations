@@ -21,7 +21,7 @@ import { LanguageSelector } from "#ui/LanguageSelector";
 import { ThemeSelector } from "#ui/ThemeSelector";
 
 import { useActivity } from "#hooks/useActivity";
-import { useFilters } from "#hooks/useFilters";
+import { filterKey, useFilters } from "#hooks/useFilters";
 import { ACTIVITY, JOB, OUTPUT, useWorkspace } from "#hooks/useWorkspace";
 
 import { locale, serverMessage, subscribeLanguage, t } from "#i18n";
@@ -141,9 +141,12 @@ export function App({ token }) {
         />
       )}
       {!route.resource && route.view === "map" && (
-        <main className="mapPage">
-          <ResourceMap workspace={workspace} inspect={inspect} />
-        </main>
+        <ResourceMap
+          key={filterKey(data)}
+          selection={selection}
+          workspace={workspace}
+          inspect={inspect}
+        />
       )}
       {!route.resource && route.view === "list" && (
         <ResourceList

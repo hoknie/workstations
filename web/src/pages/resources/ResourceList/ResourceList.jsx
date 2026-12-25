@@ -1,6 +1,7 @@
 import React from "react";
 import { CircleAlert, Search, SlidersHorizontal, X } from "lucide-react";
 
+import { ActiveFilters } from "#pages/resources/ActiveFilters";
 import { GroupActions } from "#pages/resources/GroupActions";
 import { ResourceTable } from "#pages/resources/ResourceTable";
 import { Sidebar } from "#pages/resources/Sidebar";
@@ -12,18 +13,15 @@ import {
   filterChoices,
   groups,
   matchesResource,
-  tagInfo,
   tagMenu,
 } from "#model/workspace";
 
-import "#pages/resources/tags.css";
 import "./ResourceList.css";
 
 export function ResourceList({ workspace, selection, inspect }) {
   const { data, error } = workspace;
   const {
     picks,
-    pick,
     query,
     setQuery,
     filter,
@@ -32,8 +30,6 @@ export function ResourceList({ workspace, selection, inspect }) {
     scope,
     tag,
     tags,
-    setCategory,
-    setScope,
     checked,
     setChecked,
     reset,
@@ -112,41 +108,13 @@ export function ResourceList({ workspace, selection, inspect }) {
             {serverMessage(error || data.error)}
           </p>
         )}
-        {(picks.length > 0 || group || scope || filter !== "All" || query) && (
-          <div className="activeTags">
-            {selected.map((o) => (
-              <button key={o.key} onClick={() => pick(o.key)}>
-                {o.color && (
-                  <span
-                    className="tagDot"
-                    style={{ backgroundColor: o.color }}
-                  />
-                )}
-                {o.name || t(groups[o.kind])}
-                <X />
-              </button>
-            ))}
-            {group && (
-              <button onClick={() => setCategory()}>
-                {tags.length
-                  ? "#" + tagInfo(data, group, tags[0]).name
-                  : tagLabel || t(groups[group])}
-                <X />
-              </button>
-            )}
-            {scope && (
-              <button onClick={() => setScope("")}>
-                {scopeName(scope)}
-                <X />
-              </button>
-            )}
-            {!!visible.length && (
-              <button className="link" onClick={reset}>
-                {t("Reset filters")}
-              </button>
-            )}
-          </div>
-        )}
+        <ActiveFilters
+          workspace={workspace}
+          selection={selection}
+          selected={selected}
+          tagLabel={tagLabel}
+          showReset={visible.length > 0}
+        />
         <div className="toolbar">
           <div className="filters">
             {Object.entries(filters).map(([key, test]) => (

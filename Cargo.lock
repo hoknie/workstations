@@ -291,7 +291,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "config"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "jsonschema",
@@ -728,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "infrastructure"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "config",
@@ -1823,7 +1823,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "workspaces"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "serde",
@@ -1832,7 +1832,7 @@ dependencies = [
 
 [[package]]
 name = "workstation"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "axum",

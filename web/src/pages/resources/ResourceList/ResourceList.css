@@ -5,12 +5,6 @@
   align-items: center;
   gap: var(--space-8);
 }
-.layout {
-  display: grid;
-  grid-template-columns: 244px minmax(0, 1fr);
-  max-width: 1700px;
-  margin: auto;
-}
 .intro,
 .toolbar {
   justify-content: space-between;
@@ -61,16 +55,6 @@
 }
 .toolbar .search {
   color: var(--sub);
-}
-@media (max-width: 1180px) {
-  .layout {
-    grid-template-columns: 216px minmax(0, 1fr);
-  }
-}
-@media (max-width: 1030px) {
-  .layout {
-    display: block;
-  }
 }
 @media (max-width: 780px) {
   .intro,

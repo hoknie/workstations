@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+No notable changes.
+
+## v0.1.6
+
 ### Features
 
+- Updated profile select (11eb551)
 - Updated logs output and profile select (0211d83)
 - Added details for services and infra (6989600)
 

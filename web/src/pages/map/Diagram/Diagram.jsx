@@ -5,9 +5,6 @@ import { Box, Layers, Maximize, Minus, Plus, Workflow } from "lucide-react";
 import { MapInspector } from "#pages/map/MapInspector";
 import { ResourceNode } from "#pages/map/ResourceNode";
 
-import { EnvironmentPicker } from "#features/resources/EnvironmentPicker";
-import { ProfileSelector } from "#features/resources/ProfileSelector";
-
 import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
@@ -20,18 +17,7 @@ import "./Diagram.css";
 const fit = { padding: "4%", maxZoom: 1.1 };
 const nodeTypes = { resource: ResourceNode };
 
-export function Diagram({ storageKey, workspace, inspect }) {
-  const { data } = workspace;
-  const [scope, setScope] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem(storageKey);
-      return data.scopes?.some((s) => s.id === saved) ? saved : "";
-    } catch {
-      return "";
-    }
-  });
-  const rows = data.services.filter((row) => !scope || row.scope === scope);
-
+export function Diagram({ rows, workspace, inspect, children }) {
   const flow = useRef(null);
   const canvas = useRef(null);
   const autoFit = useRef(true);
@@ -168,31 +154,7 @@ export function Diagram({ storageKey, workspace, inspect }) {
       <p>
         {t("Resources")} - {nodes.length} - {t("Links")} - {edges.length}
       </p>
-      <div className="mapFilters">
-        <div className="mapProfile">
-          {t("Profile")}
-          <ProfileSelector workspace={workspace} />
-        </div>
-        <div className="mapEnvironment">
-          {t("Environment")}
-          <EnvironmentPicker
-            data={data}
-            value={scope}
-            onSelect={(next) => {
-              setScope(next);
-              setPicked("");
-              try {
-                if (next) sessionStorage.setItem(storageKey, next);
-                else sessionStorage.removeItem(storageKey);
-              } catch {
-                // Keep filtering even when tab storage is unavailable.
-              }
-              setFocus("");
-              setHover(null);
-            }}
-          />
-        </div>
-      </div>
+      {children}
       <div className="mapToolbar">
         <Select
           icon={Workflow}

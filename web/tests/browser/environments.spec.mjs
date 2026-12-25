@@ -606,9 +606,7 @@ for (const width of [390, 652, 810, 1280]) {
               await page
                 .getByRole("button", { name: "Map", exact: true })
                 .click();
-            await expect(
-              page.locator(".mapFilters .profileTrigger"),
-            ).toBeVisible();
+            await expect(page.locator("nav .profileTrigger")).toBeVisible();
           }
           await expect(trigger).toHaveJSProperty("value", initial);
           await trigger.click();
@@ -639,7 +637,7 @@ for (const width of [390, 652, 810, 1280]) {
           if (view === "map") {
             await expect(page.locator(".mapCanvas .mapCard")).toHaveCount(1);
             await expect(
-              page.locator(".mapEnvironment .pickerTrigger"),
+              page.locator(".navbody .pickerTrigger"),
             ).toHaveJSProperty("value", "");
           }
         }

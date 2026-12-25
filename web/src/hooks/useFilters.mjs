@@ -76,6 +76,13 @@ export function filterReducer(state, action) {
   switch (action.type) {
     case "restore":
       return { ...action.saved, key: action.key };
+    case "resetShared":
+      return {
+        ...initial,
+        key: state.key,
+        query: state.query,
+        filter: state.filter,
+      };
     case "reset":
       return { ...initial, key: state?.key };
     case "pick": {
@@ -132,6 +139,7 @@ export function useFilters() {
       dispatch({ type: "restore", key, saved: restoreFilters(key, data) });
     },
     reset: () => dispatch({ type: "reset" }),
+    resetShared: () => dispatch({ type: "resetShared" }),
     setQuery: setter("query"),
     setFilter: setter("filter"),
     setScope: setter("scope"),

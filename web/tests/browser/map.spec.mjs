@@ -18,6 +18,11 @@ import {
 const workspace = `
 version: 1
 name: Map tests
+tags:
+  groups:
+    core: {name: Core}
+  services:
+    backend: {name: Backend tag}
 scopes:
   default: east
   registry:
@@ -38,14 +43,17 @@ profiles:
 services:
   db:
     name: Database
+    tags: [core, backend]
     control: {local: {read_only: false, run: 'echo $$ >> db.pids && exec sleep 180'}}
   api:
     name: Backend
+    tags: [core, backend]
     source_dir: src/api
     dependencies: [db]
     control: {local: {read_only: false, run: 'echo $$ >> api.pids && exec sleep 180'}}
   web:
     name: Website
+    tags: [core]
     dependencies: [api, db]
     control: {local: {read_only: false, run: 'exec sleep 180'}}
   jobs:
@@ -54,6 +62,7 @@ services:
     control: {command: 'true'}
   solo:
     name: Standalone
+    tags: [backend]
     control: {local: {read_only: false, run: 'echo $$ >> solo.pids && exec sleep 180'}}
 infrastructure:
   queue:
@@ -91,8 +100,8 @@ const links = [
   ["jobs", "i:queue"],
 ];
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const scope = (page) => page.locator(".mapEnvironment .pickerTrigger");
-const profile = (page) => page.locator(".mapFilters .profileTrigger");
+const scope = (page) => page.locator(".navbody .pickerTrigger");
+const profile = (page) => page.locator("nav .profileTrigger");
 const picker = (page) => page.locator(".mapToolbar select");
 const canvas = (page) => page.locator(".mapCanvas");
 const card = (page, id) => button(page, "Details - " + id);
@@ -148,11 +157,14 @@ async function graph(page, env = "", ids = groups[env]) {
     );
   }
 }
-async function chooseEnvironment(page, env) {
+async function openEnvironment(page) {
+  if (!(await scope(page).isVisible()))
+    await page.locator("nav .mobile").click();
   await scope(page).click();
-  await page
-    .locator('.mapEnvironment [role=option][data-id="' + env + '"]')
-    .click();
+}
+async function chooseEnvironment(page, env) {
+  await openEnvironment(page);
+  await page.locator('.navbody [role=option][data-id="' + env + '"]').click();
 }
 async function select(page, env) {
   await chooseEnvironment(page, env);
@@ -173,8 +185,8 @@ for (const from of Object.keys(groups))
         await map(page);
         await select(page, from);
         await select(page, to);
-        await scope(page).click();
-        const options = page.locator(".mapEnvironment [role=option]");
+        await openEnvironment(page);
+        const options = page.locator(".navbody [role=option]");
         await expect(options.locator("strong")).toHaveText([
           "All environments",
           "East",
@@ -467,7 +479,7 @@ for (const mode of ["online", "offline", "offline-reload"]) {
   }
 }
 
-test("map, list and profiles keep independent environment filters", async ({
+test("list and map share environment filters within each profile", async ({
   stack,
 }) => {
   const { page } = await stack.open();
@@ -486,6 +498,7 @@ test("map, list and profiles keep independent environment filters", async ({
   await expect(profile(page)).toHaveJSProperty("value", "test");
   await graph(page, "east");
   await button(page, "Resources").click();
+  await expect(scope(page)).toHaveJSProperty("value", "east");
   await expect(
     page.getByRole("searchbox", { name: "Find resource" }),
   ).toHaveValue("Database");
@@ -708,15 +721,13 @@ for (const width of [390, 652, 1280]) {
       const search = page.getByRole("combobox", {
         name: "Search by environment name or ID",
       });
-      const options = page.locator(".mapEnvironment [role=option]");
+      const options = page.locator(".navbody [role=option]");
       const nodes = canvas(page).locator(".mapCard");
       await expect(nodes).toHaveCount(2);
-      await scope(page).click();
+      await openEnvironment(page);
       await expect(search).toBeFocused();
       await expect(options).toHaveCount(31);
-      const menu = await page
-        .locator(".mapEnvironment .pickerMenu")
-        .boundingBox();
+      const menu = await page.locator(".navbody .pickerMenu").boundingBox();
       expect(menu.x).toBeGreaterThanOrEqual(0);
       expect(menu.x + menu.width).toBeLessThanOrEqual(width);
       await search.fill("  gION 27 ");
@@ -724,13 +735,13 @@ for (const width of [390, 652, 1280]) {
       await options.click();
       await expect(nodes).toHaveCount(1);
       await expect(card(page, "web")).toBeVisible();
-      await scope(page).click();
+      await openEnvironment(page);
       await expect(search).toHaveValue("");
       await search.fill("missing");
       await expect(page.getByText("No matches", { exact: true })).toBeVisible();
       await search.press("Escape");
       await expect(scope(page)).toHaveJSProperty("value", "zone-27");
-      await scope(page).click();
+      await openEnvironment(page);
       await search.fill("Region 29");
       await expect(options).toHaveCount(2);
       await search.fill("ZONE-29");
@@ -748,3 +759,83 @@ for (const width of [390, 652, 1280]) {
     });
   });
 }
+
+for (const width of [532, 1280]) {
+  test(
+    "map intersects group, tag and environment at " + width,
+    async ({ stack }) => {
+      const { page } = await stack.open();
+      await map(page);
+      await page.setViewportSize({ width, height: 764 });
+      if (width === 532) await button(page, "Filters").click();
+      const nav = page.locator("nav");
+      await nav.getByRole("button", { name: "Core 3" }).click();
+      await graph(page, "", ["api", "db", "web"]);
+      await nav.locator("summary").filter({ hasText: "Services" }).click();
+      await nav.getByRole("button", { name: "Backend tag 3" }).click();
+      await graph(page, "", ["api", "db"]);
+      await chooseEnvironment(page, "west");
+      await graph(page, "west", []);
+      await page.reload();
+      await graph(page, "west", []);
+      await page
+        .locator(".activeTags")
+        .getByText("Backend tag", { exact: true })
+        .click();
+      await graph(page, "west", ["web"]);
+      await button(page, "Reset filters").click();
+      await graph(page);
+      expect(
+        await page.evaluate(
+          () => globalThis.document.documentElement.scrollWidth,
+        ),
+      ).toBeLessThanOrEqual(width);
+    },
+  );
+}
+
+test("list and map share only common filters across navigation, reset and reload", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  const search = page.getByRole("searchbox", { name: "Find resource" });
+  const running = page
+    .locator(".filters button")
+    .filter({ hasText: "Running" });
+  const nav = page.locator("nav");
+  await search.fill("Database");
+  await running.click();
+  await nav.getByRole("button", { name: "Core 3" }).click();
+  await nav.locator("summary").filter({ hasText: "Services" }).click();
+  await nav.getByRole("button", { name: "Backend tag 3" }).click();
+  await chooseEnvironment(page, "east");
+  await map(page);
+  await graph(page, "east", ["api", "db"]);
+  await page
+    .locator(".activeTags")
+    .getByText("Backend tag", { exact: true })
+    .click();
+  await chooseEnvironment(page, "west");
+  await graph(page, "west", ["web"]);
+  await button(page, "Resources").click();
+  await expect(search).toHaveValue("Database");
+  await expect(running).toHaveAttribute("aria-pressed", "true");
+  await expect(scope(page)).toHaveJSProperty("value", "west");
+  await expect(nav.getByRole("button", { name: "Core 3" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("[data-resource]")).toHaveCount(0);
+  await map(page);
+  await page.reload();
+  await graph(page, "west", ["web"]);
+  await button(page, "Reset filters").click();
+  await graph(page);
+  await expect(page.locator(".activeTags")).toHaveCount(0);
+  await button(page, "Resources").click();
+  await page.reload();
+  await expect(search).toHaveValue("Database");
+  await expect(running).toHaveAttribute("aria-pressed", "true");
+  await expect(scope(page)).toHaveJSProperty("value", "");
+  await expect(page.locator("[data-resource]")).toHaveCount(1);
+});
