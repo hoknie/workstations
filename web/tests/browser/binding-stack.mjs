@@ -62,12 +62,7 @@ const methods = { command: "Command", local: "Process" };
 const manual = { scope: "north", control: "command" };
 const profile = (page) => page.locator("nav .profile select");
 const target = (page, id = "worker") =>
-  page
-    .locator(".row")
-    .filter({
-      has: page.locator(".resourceMeta").getByText(id, { exact: true }),
-    })
-    .locator(".target");
+  page.locator('[data-resource="' + id + '"]').locator(".target");
 const form = (page) => page.locator(".binding");
 const environment = (page) =>
   form(page).getByLabel("Environment", { exact: true });

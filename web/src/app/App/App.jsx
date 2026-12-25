@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useSyncExternalStore } from "react";
+import React, { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { RefreshCw, Waypoints } from "lucide-react";
 
 import { PageMenu, usePage } from "#app/PageMenu";
@@ -42,6 +42,8 @@ export function App({ token }) {
   useLayoutEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+  // A job already in progress on reload remains accessible in Activity history.
+  const [resumedId] = useState(() => sessionStorage.getItem("ws.resumeJob"));
   const selection = useFilters();
   const workspace = useWorkspace(token, selection);
   const {
@@ -70,7 +72,6 @@ export function App({ token }) {
   if (!data)
     return (
       <main className="loading">
-        {bar()}
         <div role="status">
           <Waypoints />
           {serverMessage(error) || t("Connecting to Workstation...")}
@@ -120,7 +121,7 @@ export function App({ token }) {
           </button>
         </div>
       </header>
-      {bar(openJob)}
+      {job?.id !== resumedId && bar(openJob)}
       {route.resource && !selected && (
         <main className="empty">
           {t("Resource not found")}
@@ -173,6 +174,7 @@ export function App({ token }) {
         <Drawer wide title={t("Activity history")} close={() => setPanel(null)}>
           {bar(openJob)}
           <ActivityList
+            workspace={workspace}
             items={historyItems}
             logs={(name) => run("logs", [name])}
             canRead={(name) =>

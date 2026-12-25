@@ -29,7 +29,7 @@ pub(super) fn execute_locked(
         "status" | "down" | "profile" | "inspect" | "placement" => {
             ensure!(names.is_empty(), Diagnostic::unexpected_resources())
         }
-        "logs" | "action" | "bind" | "variables" => {
+        "logs" | "action" | "bind" | "variables" | "runtime" => {
             ensure!(names.len() == 1, Diagnostic::expected_resource())
         }
         "up" | "restart" | "stop" => {}
@@ -85,7 +85,7 @@ pub(super) fn execute_locked(
             }
         }
     }
-    if action == "variables" {
+    if matches!(action, "variables" | "runtime") {
         ensure!(
             !station.preview && profile == station.profile,
             Diagnostic::access_denied()
@@ -230,6 +230,14 @@ pub(super) fn execute_locked(
         station,
         public,
     };
+    if action == "runtime" {
+        let resource = ws.get(&names[0])?;
+        ensure!(
+            matches!(resource.placement.method.as_str(), "local" | "compose"),
+            Diagnostic::access_denied()
+        );
+        return context.runtime(resource)?.details();
+    }
     if action == "variables" {
         return context.variables(ws.get(&names[0])?, task);
     }

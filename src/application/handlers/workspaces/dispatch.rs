@@ -91,7 +91,7 @@ pub(in crate::handlers) async fn read(app: &App, mut input: Input) -> Result<Val
     ensure!(
         matches!(
             input.action.as_str(),
-            "observe" | "logs" | "inspect" | "placement" | "variables"
+            "observe" | "logs" | "inspect" | "placement" | "variables" | "runtime"
         ),
         Diagnostic::unsupported_read()
     );
@@ -135,12 +135,20 @@ pub(in crate::handlers) async fn dispatch(
                 Diagnostic::invalid_admin_request()
             );
             let task = input.task.context(Diagnostic::missing_admin_task())?;
+            ensure!(
+                input.token_name.is_none() || task == "generate",
+                Diagnostic::access_denied()
+            );
             let station = app.station.lock().await.clone();
             let live = app.live.clone();
             let mut result = tokio::task::spawn_blocking(move || {
                 let mut status = crate::cases::servers::admin(
                     &station,
-                    &task,
+                    if input.token_name.is_some() {
+                        "issue"
+                    } else {
+                        &task
+                    },
                     input.token_name.as_deref(),
                     input.grants,
                     input.ttl_seconds,
@@ -162,7 +170,7 @@ pub(in crate::handlers) async fn dispatch(
             }
             return Ok(result);
         }
-        "variables" => {
+        "variables" | "runtime" => {
             ensure!(
                 app.host
                     .parse::<std::net::SocketAddr>()

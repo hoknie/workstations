@@ -27,7 +27,7 @@ async function history(page, titles) {
   const labels = titles.map((title) => title + " - worker");
   const latest = page.locator(".activityButton");
   await expect(latest).toHaveAccessibleName("Activity history");
-  await expect(latest).toHaveText(labels.length ? String(labels.length) : "");
+  await expect(latest).toHaveText("");
   await open(page);
   await expect(names(page)).toHaveText(labels);
   await expect(dialog(page).locator(".activityDetails")).toHaveCount(0);
@@ -40,11 +40,12 @@ async function record(page, index, status, restored = false) {
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
   await expect(dialog(page).locator(".activityDetails")).toHaveCount(1);
-  await expect(dialog(page).getByText(summary)).toHaveCount(restored ? 1 : 0);
+  await expect(dialog(page).locator("button.stepFilter")).toHaveCount(1);
+  await expect(dialog(page).getByText(summary)).toHaveCount(0);
   await expect(dialog(page).locator(".stepFilter")).toHaveText("worker");
   if (restored) {
     await expect(dialog(page).locator("pre")).toHaveCount(0);
-    await expect(dialog(page)).not.toContainText("action-");
+    await expect(dialog(page).locator(".logRow").first()).toBeVisible();
   }
 }
 
@@ -101,8 +102,8 @@ test.describe("history window", () => {
               .locator("time")
               .getAttribute("datetime");
             expect(Date.parse(timestamp)).toBe(entries[index].finishedAt);
+            await logs(page, ["report-" + (i - index)]);
             if (!restored) {
-              await logs(page, ["report-" + (i - index)]);
               await expect(dialog(page).locator("pre")).toHaveText(
                 "action-report-" + (i - index),
               );
@@ -244,7 +245,7 @@ for (const reload of [false, true]) {
       await close(page);
       await history(page, ["Quick check"]);
       await record(page, 0, "Done", reload);
-      if (!reload) await logs(page, ["quick"]);
+      await logs(page, ["quick"]);
       expect(await saved(page)).toEqual(snapshot);
     },
   );
@@ -405,30 +406,24 @@ for (const status of ["Done", "Cancelled", "Error"]) {
         );
         await rows(page).first().click();
         const steps = dialog(page).locator(".step");
-        await expect(steps).toHaveCount(2);
+        await expect(steps.locator("button.stepFilter")).toHaveCount(2);
         for (const [i, name] of ["alpha", "beta"].entries()) {
           await expect(steps.filter({ hasText: name })).toContainText(
             stages[i],
           );
         }
-        if (restored) {
-          await expect(dialog(page)).toContainText(summary);
-          await expect(dialog(page)).not.toContainText("checkpoint-start-beta");
-          await expect(dialog(page).locator("pre")).toHaveCount(0);
-        } else {
-          const markers = dialog(page)
-            .locator(".logMessage")
-            .filter({ hasText: "checkpoint-start-beta" });
-          await expect(markers).toHaveCount(1);
-          await button(page, "alpha").click();
-          await expect(markers).toHaveCount(0);
-          await button(page, "beta").click();
-          await expect(markers).toHaveCount(1);
-          await button(page, "Show all resources").click();
-          if (status === "Done") {
-            await expect(dialog(page).locator("pre")).toContainText("alpha");
-            await expect(dialog(page).locator("pre")).toContainText("beta");
-          }
+        const markers = dialog(page)
+          .locator(".logMessage")
+          .filter({ hasText: "checkpoint-start-beta" });
+        await expect(markers).toHaveCount(1);
+        await button(dialog(page), "alpha").click();
+        await expect(markers).toHaveCount(0);
+        await button(dialog(page), "beta").click();
+        await expect(markers).toHaveCount(1);
+        await button(page, "Show all resources").click();
+        if (!restored && status === "Done") {
+          await expect(dialog(page).locator("pre")).toContainText("alpha");
+          await expect(dialog(page).locator("pre")).toContainText("beta");
         }
       }
     },

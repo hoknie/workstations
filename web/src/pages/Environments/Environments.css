@@ -56,7 +56,10 @@
   background: var(--success-bg);
 }
 .scopeHeading {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-6);
   padding: var(--space-4) var(--space-2);
 }

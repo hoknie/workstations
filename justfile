@@ -1,59 +1,95 @@
 set positional-arguments
 
+[private]
 default:
     @just --list
 
-# Run the Rust CLI
-ws *args:
-    @./ws "$@"
-
-# Start the local dashboard
-ui *args:
-    @./ws ui "$@"
-
-# Rebuild CHANGELOG.md or print notes for one existing tag
-changelog tag="":
-    @if [ -n "$1" ]; then bash scripts/changelog.sh section "$1"; else bash scripts/changelog.sh rebuild; fi
-
 alias build := release
 
-# Build and select the dashboard with strict CSP
-release:
-    @cargo build --locked --release
-    @ln -sfn release/ws "${CARGO_TARGET_DIR:-target}/ws-selected"
-    @if [ ! -e ./ws ] && [ ! -L ./ws ]; then ln -s "${CARGO_TARGET_DIR:-target}/ws-selected" ./ws; fi
-
 # Build and select the dashboard with inline styles for annotations
+[group('build')]
 dev:
     @cargo build --locked --bin ws
     @ln -sfn debug/ws "${CARGO_TARGET_DIR:-target}/ws-selected"
     @if [ ! -e ./ws ] && [ ! -L ./ws ]; then ln -s "${CARGO_TARGET_DIR:-target}/ws-selected" ./ws; fi
 
+# Build and select the dashboard with strict CSP
+[group('build')]
+release:
+    @cargo build --locked --release
+    @ln -sfn release/ws "${CARGO_TARGET_DIR:-target}/ws-selected"
+    @if [ ! -e ./ws ] && [ ! -L ./ws ]; then ln -s "${CARGO_TARGET_DIR:-target}/ws-selected" ./ws; fi
+
+# Run the Rust CLI
+[group('run')]
+ws *args:
+    @./ws "$@"
+
+# Start the local dashboard
+[group('run')]
+ui *args:
+    @./ws ui "$@"
+
+# Verify sources, fixtures, libraries and documented CLI examples without invoking ws
+[group('quality')]
+check:
+    @node scripts/test-run.mjs check
+
+# Validate local documentation links and YAML schema paths offline
+[group('quality')]
+docs-check:
+    @node scripts/test-run.mjs docs-check
+
+# Check dashboard imports, visible text, translation keys and formatting
+[group('quality')]
+web-check:
+    @node scripts/test-run.mjs web-check
+
 # Fix dashboard imports and formatting
+[group('quality')]
 web-fix:
     @npm --prefix web run fix
 
-# Check dashboard imports, visible text, translation keys and formatting
-web-check:
-    @node scripts/test-run.mjs web-check
+# Test the CLI and dashboard API in isolated workspaces
+[group('tests')]
+api-check:
+    @node scripts/test-run.mjs api-check
+
+# Test the installer with local release fixtures
+[group('tests')]
+installer-check:
+    @node scripts/test-run.mjs installer-check
+
+# Run every Chromium scenario or forward Playwright options
+[group('tests')]
+browser-check *args:
+    @node scripts/test-run.mjs browser-check "$@"
+
+# Run the small Chromium suite used by CI and releases
+[group('tests')]
+golden-check:
+    @just browser-check --grep @golden
+
+# Run all integration checks, including the full browser matrix
+[group('tests')]
+integration-check:
+    @node scripts/test-run.mjs integration-check
+
+# Run the complete nightly suite on one snapshot
+[group('tests')]
+nightly-check:
+    @PLAYWRIGHT_WORKERS="${PLAYWRIGHT_WORKERS:-4}" node scripts/test-run.mjs nightly-check
+
+# Rebuild CHANGELOG.md or print notes for one existing tag
+[group('release')]
+changelog tag="":
+    @if [ -n "$1" ]; then bash scripts/changelog.sh section "$1"; else bash scripts/changelog.sh rebuild; fi
 
 _web-check:
     @npm --prefix web run check
 
-# Validate local documentation links and YAML schema paths offline
-docs-check:
-    @node scripts/test-run.mjs docs-check
-
 _docs-check:
     @node web/tooling/docs.mjs
-
-# Run the small Chromium suite used by CI and releases
-golden-check:
-    @just browser-check --grep @golden
-
-# Run every Chromium scenario or forward Playwright options
-browser-check *args:
-    @node scripts/test-run.mjs browser-check "$@"
 
 _browser-check *args:
     @cargo build --locked --bin ws
@@ -61,35 +97,15 @@ _browser-check *args:
         cd web && ./node_modules/.bin/playwright test tests/browser \
         --fully-parallel --workers="${PLAYWRIGHT_WORKERS:-1}" --reporter=list "$@"
 
-# Test the CLI and dashboard API in isolated workspaces
-api-check:
-    @node scripts/test-run.mjs api-check
-
 _api-check:
     @cargo test --locked --test workstation --test dashboard
-
-# Test the installer with local release fixtures
-installer-check:
-    @node scripts/test-run.mjs installer-check
 
 _installer-check:
     @sh tests/install.sh
 
-# Run all integration checks, including the full browser matrix
-integration-check:
-    @node scripts/test-run.mjs integration-check
-
 _integration-check: _api-check _installer-check _browser-check
 
-# Run the complete nightly suite on one snapshot
-nightly-check:
-    @PLAYWRIGHT_WORKERS="${PLAYWRIGHT_WORKERS:-4}" node scripts/test-run.mjs nightly-check
-
 _nightly-check: _check _integration-check
-
-# Verify sources, fixtures, libraries and documented CLI examples without invoking ws
-check:
-    @node scripts/test-run.mjs check
 
 _check:
     @cargo fmt --all --check

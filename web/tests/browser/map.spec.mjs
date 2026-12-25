@@ -639,7 +639,7 @@ test("@golden inspect both directions and manage a resource without leaving the 
   await card(page, "api").click();
   await button(page, "Open resource details").click();
   const settings = page.locator(
-    ".identity > details.launchSettings:last-child",
+    ".launchPanel > details.launchSettings:last-child",
   );
   await expect(settings.locator("dl")).toBeHidden();
   await settings.locator("summary").click();

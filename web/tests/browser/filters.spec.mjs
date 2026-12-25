@@ -85,7 +85,13 @@ async function verify(page, filters) {
     "aria-pressed",
     "true",
   );
-  await expect(page.locator(".resourceMeta small")).toHaveText(filters.rows);
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-resource]")
+        .evaluateAll((rows) => rows.map((row) => row.dataset.resource)),
+    )
+    .toEqual(filters.rows);
   await expect(page.locator("main .empty")).toHaveCount(
     filters.rows.length ? 0 : 1,
   );

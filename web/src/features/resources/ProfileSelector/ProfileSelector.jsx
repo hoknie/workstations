@@ -7,7 +7,7 @@ import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
-export function ProfileSelector({ workspace }) {
+export function ProfileSelector({ workspace, apply, disabled = false }) {
   const { data, pending, activeJob, online, refresh } = workspace;
   const [choice, setChoice] = useState(null);
   const profileName = (id) =>
@@ -51,21 +51,38 @@ export function ProfileSelector({ workspace }) {
           </Drawer>,
           document.body,
         )}
-      <Select
-        icon={Layers}
-        aria-label={t("Profile")}
-        disabled={!!pending || activeJob || !online}
-        value={data.profile}
-        onChange={(e) => selectProfile(e.target.value)}
-      >
-        {!data.default_profile && <option value="">{t("Default")}</option>}
-        {data.profiles.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name || p.id}
-            {p.id === data.default_profile ? " - " + t("Default") : ""}
-          </option>
-        ))}
-      </Select>
+      {apply !== undefined ? (
+        <button
+          className="primary"
+          disabled={
+            disabled ||
+            !!pending ||
+            activeJob ||
+            !online ||
+            apply === data.profile
+          }
+          onClick={() => selectProfile(apply)}
+        >
+          <Layers />
+          {t("Apply profile")}
+        </button>
+      ) : (
+        <Select
+          icon={Layers}
+          aria-label={t("Profile")}
+          disabled={!!pending || activeJob || !online}
+          value={data.profile}
+          onChange={(e) => selectProfile(e.target.value)}
+        >
+          {!data.default_profile && <option value="">{t("Default")}</option>}
+          {data.profiles.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name || p.id}
+              {p.id === data.default_profile ? " - " + t("Default") : ""}
+            </option>
+          ))}
+        </Select>
+      )}
     </>
   );
 }

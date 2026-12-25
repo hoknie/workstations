@@ -1,20 +1,12 @@
 import React, { useState } from "react";
-import { KeyRound, Trash2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 
+import { Expiry } from "#pages/Admin/Expiry";
 import { Lifetime } from "#pages/Admin/Lifetime";
 
 import { t } from "#i18n";
 
-export function GrantEditor({
-  titles,
-  id,
-  item,
-  state,
-  locked,
-  send,
-  close,
-  revoke,
-}) {
+export function GrantEditor({ titles, id, item, state, locked, send, close }) {
   const [ttl, setTtl] = useState("2592000");
   const [name, setName] = useState(id);
   const [grants, setGrants] = useState(() =>
@@ -70,12 +62,13 @@ export function GrantEditor({
             />
           </label>
         )}
-        <Lifetime
-          value={ttl}
-          change={setTtl}
-          locked={locked}
-          rotate={item?.issued}
-        />
+        {item?.issued ? (
+          <span>
+            <Expiry entry={item} /> · {t("Read only")}
+          </span>
+        ) : (
+          <Lifetime value={ttl} change={setTtl} locked={locked} />
+        )}
       </div>
       {item?.yaml && <p>{t("Permissions are managed in YAML.")}</p>}
       <div className="grantRows">
@@ -100,6 +93,7 @@ export function GrantEditor({
                     checked={checked}
                     disabled={
                       locked ||
+                      !!item?.issued ||
                       !!item?.yaml ||
                       (!checked && !state.resources?.[resource]?.includes(op))
                     }
@@ -112,35 +106,18 @@ export function GrantEditor({
           </div>
         ))}
       </div>
-      <div className="grantButtons">
-        {item?.issued && !item.yaml && (
+      {!item?.issued && (
+        <div className="grantButtons">
           <button
-            disabled={locked || !valid}
             className="primary"
-            onClick={async () => {
-              if (await send("update", name, grants)) close();
-            }}
-          >
-            {t("Save permissions")}
-          </button>
-        )}
-        {(!item?.issued || item.rotatable) && (
-          <button
-            className={item?.issued ? "" : "primary"}
             disabled={locked || !valid}
             onClick={issue}
           >
             <KeyRound />
-            {item?.issued ? t("Rotate key") : t("Issue token")}
+            {t("Issue token")}
           </button>
-        )}
-        {item?.issued && (
-          <button disabled={locked} className="tokenRevoke" onClick={revoke}>
-            <Trash2 />
-            {t("Revoke token")}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }

@@ -17,6 +17,7 @@ import { iconFor } from "#features/resources/icons";
 import { LaunchVariables } from "#features/resources/LaunchVariables";
 import { ProfileSelector } from "#features/resources/ProfileSelector";
 import { ResourceBadge } from "#features/resources/ResourceBadge";
+import { RuntimeDetails } from "#features/resources/RuntimeDetails";
 
 import { serverMessage, t } from "#i18n";
 
@@ -151,67 +152,6 @@ export function ResourceDetail({
         )}
         {selected.status && <p>{serverMessage(describe(selected.status))}</p>}
         {!data.preview && <Actions s={selected} workspace={workspace} full />}
-        <LaunchVariables
-          key={JSON.stringify([
-            selected.name,
-            data.profile,
-            selected.scope,
-            selected.control,
-            selected.connection,
-            workspace.online,
-          ])}
-          row={selected}
-          workspace={workspace}
-        />
-        {selected.launch && (
-          <details className="launchSettings" key={selected.name}>
-            <summary>{t("Launch settings")}</summary>
-            <small>
-              {t(
-                "Configured for the next launch. Running processes may differ.",
-              )}
-            </small>
-            <dl>
-              {[
-                ["source_dir", t("Source directory")],
-                ["workspace", t("Working directory")],
-                ["autostart", t("Start with stack")],
-                ["wait_healthy", t("Wait for health")],
-                ["signal", t("Stop signal")],
-                ["stop_timeout", t("Stop timeout")],
-                ["healthcheck", t("Health check")],
-                ["interval", t("Check interval")],
-                ["timeout", t("Check timeout")],
-                ["retries", t("Attempts")],
-              ].map(([key, label]) => {
-                const item = selected.launch[key];
-                if (!item) return null;
-                return (
-                  <div
-                    key={key}
-                    className={
-                      key === "source_dir" || key === "workspace"
-                        ? "launchPath"
-                        : undefined
-                    }
-                  >
-                    <dt>{label}</dt>
-                    <dd>
-                      {typeof item.value === "boolean"
-                        ? item.value
-                          ? t("Enabled")
-                          : t("Disabled")
-                        : item.value}
-                    </dd>
-                    <small>
-                      {item.configured ? t("Configured") : t("Default")}
-                    </small>
-                  </div>
-                );
-              })}
-            </dl>
-          </details>
-        )}
       </section>
       <div className="pageGrid">
         {!!selected.actions?.length && (
@@ -231,7 +171,8 @@ export function ResourceDetail({
             </div>
           </section>
         )}
-        <section>
+        <Addresses title={t("Endpoints")} values={selected.endpoints} />
+        <section className="dependenciesPanel">
           <h3>
             <Network />
             {t("Dependencies")}
@@ -252,13 +193,98 @@ export function ResourceDetail({
             {related(linked)}
           </section>
         )}
-        <Addresses title={t("Endpoints")} values={selected.endpoints} />
         <Addresses
           title={t("Web links")}
           values={selected.urls?.filter(
             (url) => !Object.values(selected.endpoints || {}).includes(url),
           )}
         />
+        {!data.preview && ["local", "compose"].includes(selected.control) && (
+          <RuntimeDetails
+            key={JSON.stringify([
+              selected.name,
+              data.profile,
+              selected.scope,
+              selected.control,
+              selected.connection,
+              selected.state,
+              workspace.bindingRevision,
+              workspace.online,
+              workspace.activeJob,
+            ])}
+            workspace={workspace}
+            row={selected}
+          />
+        )}
+        {selected.control !== "api" &&
+          (selected.launch ||
+            Object.keys(selected.variables ?? {}).length > 0 ||
+            !!selected.compose_services?.length) && (
+            <section className="launchPanel">
+              <h2>{t("Launch configuration")}</h2>
+              <LaunchVariables
+                key={JSON.stringify([
+                  selected.name,
+                  data.profile,
+                  selected.scope,
+                  selected.control,
+                  selected.connection,
+                  workspace.online,
+                ])}
+                row={selected}
+                workspace={workspace}
+              />
+              {selected.launch && (
+                <details className="launchSettings" key={selected.name}>
+                  <summary>{t("Launch settings")}</summary>
+                  <small>
+                    {t(
+                      "Configured for the next launch. Running processes may differ.",
+                    )}
+                  </small>
+                  <dl>
+                    {[
+                      ["source_dir", t("Source directory")],
+                      ["workspace", t("Working directory")],
+                      ["autostart", t("Start with stack")],
+                      ["wait_healthy", t("Wait for health")],
+                      ["signal", t("Stop signal")],
+                      ["stop_timeout", t("Stop timeout")],
+                      ["healthcheck", t("Health check")],
+                      ["interval", t("Check interval")],
+                      ["timeout", t("Check timeout")],
+                      ["retries", t("Attempts")],
+                    ].map(([key, label]) => {
+                      const item = selected.launch[key];
+                      if (!item) return null;
+                      return (
+                        <div
+                          key={key}
+                          className={
+                            key === "source_dir" || key === "workspace"
+                              ? "launchPath"
+                              : undefined
+                          }
+                        >
+                          <dt>{label}</dt>
+                          <dd>
+                            {typeof item.value === "boolean"
+                              ? item.value
+                                ? t("Enabled")
+                                : t("Disabled")
+                              : item.value}
+                          </dd>
+                          <small>
+                            {item.configured ? t("Configured") : t("Default")}
+                          </small>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </details>
+              )}
+            </section>
+          )}
       </div>
     </main>
   );

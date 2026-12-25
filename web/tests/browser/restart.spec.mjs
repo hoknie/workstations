@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "playwright/test";
@@ -39,10 +40,11 @@ function prepare(cwd) {
 case " $* " in
   *" ps "*)
     if test -f running; then
-      echo '[{"Service":"db","State":"running","Health":"healthy"}]'
+      echo '[{"Service":"db","ID":"abcdef123456","State":"running","Health":"healthy"}]'
     else
       echo '[]'
     fi ;;
+  *" inspect "*) echo '{"id":"${"abcdef123456" + "1".repeat(52)}","name":"/sample","hostname":"db","runtime":"runc","image":"example:1","status":"running","networks":{"test":{"IPAddress":"10.0.0.2"}},"ports":{"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},"mounts":[{"Source":"/data","Destination":"/db","RW":true}],"Env":"must-not-appear"}' ;;
   *" up "*) echo up >> trace; touch running ;;
   *" stop "*) echo stop >> trace; rm -f running ;;
   *) exit 1 ;;
@@ -99,5 +101,113 @@ test("start and restart reuse running dependencies and start a missing container
       expect(trace()).toEqual([...startup, ...startup]);
     },
     { prepare },
+  );
+});
+
+test("process and Compose details show live facts and commands", async ({
+  page,
+}) => {
+  await withStack(
+    config,
+    ["helper", "i:db"],
+    async ({ address, cwd }) => {
+      await page.goto(address);
+      await page
+        .getByRole("button", { name: "Details - helper", exact: true })
+        .click();
+      const panel = page.locator(".runtimePanel");
+      await expect(panel).toContainText(
+        String(readPids(join(cwd, "helper.pids"))[0]),
+      );
+      await expect(panel).toContainText("ws logs --follow");
+      await expect(panel).toContainText("Subprocesses");
+      await expect(
+        panel
+          .locator("dt")
+          .filter({ hasText: /^Memory$/ })
+          .locator("+ dd"),
+      ).toHaveText(/^[\d,.]+ (KB|MB|GB)$/);
+      await expect(
+        panel
+          .locator("dt")
+          .filter({ hasText: /^CPU usage$/ })
+          .locator("+ dd"),
+      ).toHaveText(/^[\d,]+\.\d%$/);
+      const group = execFileSync("id", ["-gn"], { encoding: "utf8" }).trim();
+      await expect(
+        panel
+          .locator("dt")
+          .filter({ hasText: /^User group$/ })
+          .locator("+ dd"),
+      ).toHaveText(group);
+      await page
+        .getByRole("button", { name: "Refresh runtime details" })
+        .click();
+      await expect(panel).toContainText("Log file");
+      await expect(page.locator(".launchPanel .launchSettings")).toHaveCount(1);
+      await page.goBack();
+      await page
+        .getByRole("button", { name: "Details - i:db", exact: true })
+        .click();
+      for (const value of [
+        "runc",
+        "example:1",
+        "10.0.0.2",
+        "127.0.0.1:8080",
+        "/data -> /db",
+        "docker exec -it",
+        "docker logs",
+      ])
+        await expect(panel).toContainText(value);
+      await expect(panel).not.toContainText("must-not-appear");
+    },
+    { prepare },
+  );
+});
+
+test("SSH Compose commands preserve host and port without exposing configuration", async ({
+  page,
+}) => {
+  const remote = config.replace(
+    "file: compose.yaml",
+    "workspace: ssh://operator@example.invalid:2222/app\n        file: compose.yaml",
+  );
+  await withStack(
+    remote,
+    null,
+    async ({ address }) => {
+      await page.goto(address);
+      await page
+        .getByRole("button", { name: "Details - i:db", exact: true })
+        .click();
+      const panel = page.locator(".runtimePanel");
+      await expect(panel).toContainText(
+        "ssh -t -p 2222 'operator@example.invalid' 'docker exec",
+      );
+      await expect(panel).toContainText(
+        "ssh -p 2222 'operator@example.invalid' 'docker logs",
+      );
+    },
+    {
+      path: (cwd) => cwd + ":" + process.env.PATH,
+      prepare(cwd) {
+        prepare(cwd);
+        writeFileSync(
+          join(cwd, "workspace.yaml"),
+          remote.replace("FAKE_BIN", cwd),
+        );
+        writeFileSync(
+          join(cwd, "ssh"),
+          `#!/bin/sh
+case "$(cat)" in
+ *"'ps'"*) echo '[{"Service":"db","ID":"abcdef123456","State":"running"}]' ;;
+ *"'inspect'"*) echo '{"id":"${"abcdef123456" + "1".repeat(52)}","name":"/sample","status":"running"}' ;;
+ *) exit 0 ;;
+esac
+`,
+          { mode: 0o700 },
+        );
+      },
+    },
   );
 });

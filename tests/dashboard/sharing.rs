@@ -57,6 +57,24 @@ fn snapshot_server_controls_share_private_state_with_cli() {
     let (host, key) = launch();
     let mut socket = connect(&host, &key);
     receive(&mut socket, |v| v["type"] == "ready");
+    for (task, allowed) in [
+        ("generate", true),
+        ("generate", false),
+        ("update", false),
+        ("revoke", false),
+    ] {
+        let mut req = json!({"id":"named","action":"admin","task":task,"token_name":"test"});
+        if task != "revoke" {
+            req["grants"] = json!({});
+        }
+        socket.send(Message::text(req.to_string())).unwrap();
+        let reply = receive(&mut socket, |v| v["id"] == "named");
+        assert_eq!(reply["data"]["token"].is_string(), allowed);
+        if !allowed {
+            assert_eq!(reply["error"]["code"], "access_denied");
+        }
+    }
+    assert!(cli(&["server", "token", "revoke", "test"]).status.success());
     let mut admin = |task: &str| {
         socket
             .send(Message::text(

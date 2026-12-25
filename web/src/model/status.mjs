@@ -1,4 +1,4 @@
-import { t } from "#i18n";
+import { locale, t } from "#i18n";
 import { states } from "#i18n/states";
 
 export const labels = {
@@ -33,3 +33,33 @@ export const filters = {
 export const running = (s) => active(s) || s.state === "restarting";
 export const describe = (key) =>
   Object.hasOwn(states, key) ? t(states[key]) : key;
+
+export function formatCpu(percent, language = locale) {
+  if (!Number.isFinite(percent) || percent < 0) return null;
+  return (percent / 100).toLocaleString(language, {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
+// ps reports resident memory in KiB.
+export function formatMemory(rss, language = locale) {
+  if (rss == null || String(rss).trim() === "") return null;
+  let value = Number(rss);
+  if (!Number.isFinite(value) || value < 0) return null;
+  const units =
+    language === "ru"
+      ? ["\u041a\u0411", "\u041c\u0411", "\u0413\u0411"]
+      : ["KB", "MB", "GB"];
+  let index = 0;
+  while (index < units.length - 1 && value >= 1024) {
+    value /= 1024;
+    index++;
+  }
+  return (
+    value.toLocaleString(language, { maximumFractionDigits: 1 }) +
+    " " +
+    units[index]
+  );
+}

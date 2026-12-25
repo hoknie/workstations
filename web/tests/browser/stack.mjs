@@ -55,13 +55,18 @@ export async function withStack(
   config,
   resources,
   use,
-  { peerKey = "", prepare } = {},
+  { peerKey = "", prepare, path } = {},
 ) {
   const cwd = mkdtempSync(join(tmpdir(), "ws-browser-"));
   const ws = (...args) =>
     execFileSync(process.env.WS_TEST_BIN, args, {
       cwd,
-      env: { ...process.env, HOME: cwd, WS_PEER_KEY: peerKey },
+      env: {
+        ...process.env,
+        HOME: cwd,
+        WS_PEER_KEY: peerKey,
+        PATH: path ? path(cwd) : process.env.PATH,
+      },
       encoding: "utf8",
       timeout: 15000,
     });

@@ -361,9 +361,10 @@ test("two tabs keep different searches and selections across shared preferences"
     await expect(
       page.getByRole("searchbox", { name: translate("ru", "Find resource") }),
     ).toHaveValue(ids[i]);
-    await expect(page.locator(".row .resourceMeta")).toHaveText([
-      new RegExp(ids[i]),
-    ]);
+    await expect(page.locator("[data-resource]")).toHaveAttribute(
+      "data-resource",
+      ids[i],
+    );
     const checkbox = page.locator(".row:not(.head) input[type=checkbox]");
     if (i === 0) await expect(checkbox).toBeChecked();
     else {
@@ -579,8 +580,9 @@ actionTest(
       );
       await expect(entry).toHaveAttribute("aria-expanded", "true");
       await expect(entry).toContainText("Inspect files - worker");
-      await expect(dialog).toContainText(
-        translate(code, "Summary without command output or logs"),
+      await expect(dialog).toContainText("action-failed");
+      await expect(dialog.locator(".logHeader")).toContainText(
+        translate(code, "Output"),
       );
     }
     await verify(stack, ["begin", "middle", "failed"]);

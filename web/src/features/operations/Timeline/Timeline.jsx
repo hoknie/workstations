@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Terminal } from "lucide-react";
+import { ChevronDown, Terminal } from "lucide-react";
 
 import { LogView } from "#features/logs/LogView";
 import { Stage } from "#features/operations/Stage";
@@ -50,6 +50,13 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
     ["running", "done", "stopped", "failed", "cancelled"].includes(e.stage),
   );
   const cancelled = job.cancelled;
+  const output =
+    showResult && job.events.length && job.summary
+      ? operationOutput({
+          ...job,
+          summary: job.summary.filter((entry) => entry.output),
+        })
+      : operationOutput(job);
   return (
     <>
       {showResult && job.complete && (
@@ -85,71 +92,76 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
         </div>
       )}
       {resources.length > 0 && (
-        <div className="jobSummary">
-          <strong>{t("Resources")}</strong>
-          {!job.complete && (
-            <progress
-              max={resources.length}
-              value={settled.length}
-              aria-label={t("Operation progress")}
-            />
-          )}
-          <span>
-            {job.complete
-              ? resources.length
-              : t("{count} of {total}", {
-                  count: settled.length,
-                  total: resources.length,
-                })}
-          </span>
-        </div>
-      )}
-      <div className="steps">
-        {Array.from(job.resources, ([resource, e]) => (
-          <div className="step" key={resource}>
-            {job.restored ? (
-              <span className="stepFilter">
-                {label?.(resource) ?? resource}
-              </span>
-            ) : (
-              <button
-                className="stepFilter"
-                aria-pressed={filter === resource}
-                onClick={() => setFilter(filter === resource ? "" : resource)}
-                title={t("Filter by resource")}
-              >
-                {label?.(resource) ?? resource}
-              </button>
+        <details className="jobResources" open>
+          <summary className="jobSummary">
+            <strong>{t("Resources")}</strong>
+            {!job.complete && (
+              <progress
+                max={resources.length}
+                value={settled.length}
+                aria-label={t("Operation progress")}
+              />
             )}
-            <Stage
-              stage={
-                job.complete &&
-                job.error &&
-                ["queued", "preparing"].includes(e.stage)
-                  ? "skipped"
-                  : e.stage
-              }
-            />
-            {canRead(resource) && (
-              <button
-                className="icon"
-                title={t("Logs") + " " + (label?.(resource) ?? resource)}
-                aria-label={t("Logs") + " " + (label?.(resource) ?? resource)}
-                onClick={() => logs(resource)}
-              >
-                <Terminal />
-              </button>
-            )}
+            <span>
+              {job.complete
+                ? resources.length
+                : t("{count} of {total}", {
+                    count: settled.length,
+                    total: resources.length,
+                  })}
+            </span>
+            <ChevronDown />
+          </summary>
+          <div className="steps">
+            {Array.from(job.resources, ([resource, e]) => (
+              <div className="step" key={resource}>
+                {job.restored ? (
+                  <span className="stepFilter">
+                    {label?.(resource) ?? resource}
+                  </span>
+                ) : (
+                  <button
+                    className="stepFilter"
+                    aria-pressed={filter === resource}
+                    onClick={() =>
+                      setFilter(filter === resource ? "" : resource)
+                    }
+                    title={t("Filter by resource")}
+                  >
+                    {label?.(resource) ?? resource}
+                  </button>
+                )}
+                <Stage
+                  stage={
+                    job.complete &&
+                    job.error &&
+                    ["queued", "preparing"].includes(e.stage)
+                      ? "skipped"
+                      : e.stage
+                  }
+                />
+                {canRead(resource) && (
+                  <button
+                    className="icon"
+                    title={t("Logs") + " " + (label?.(resource) ?? resource)}
+                    aria-label={
+                      t("Logs") + " " + (label?.(resource) ?? resource)
+                    }
+                    onClick={() => logs(resource)}
+                  >
+                    <Terminal />
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </details>
+      )}
       {filter && (
         <button onClick={() => setFilter("")}>{t("Show all resources")}</button>
       )}
       {rows.length > 0 && <LogView rows={rows} total={rows.length} />}
-      {(job.output || job.summary?.length > 0) && (
-        <pre>{operationOutput(job)}</pre>
-      )}
+      {output && <pre>{output}</pre>}
     </>
   );
 }

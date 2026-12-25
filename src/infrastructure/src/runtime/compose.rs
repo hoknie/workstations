@@ -33,7 +33,7 @@ impl Runtime<'_> {
         Ok(cmd)
     }
 
-    fn compose_rows(&self) -> Result<Vec<Value>> {
+    pub(super) fn compose_rows(&self) -> Result<Vec<Value>> {
         let raw = self.compose(&["ps", "--all", "--format", "json"], true)?;
         let rows: Vec<Value> = if raw.trim_start().starts_with('[') {
             serde_json::from_str(&raw)?

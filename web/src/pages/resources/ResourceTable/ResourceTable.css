@@ -104,9 +104,8 @@ button.target,
   justify-content: start;
   overflow-wrap: anywhere;
 }
-.name small {
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
+.resourceMeta:empty {
+  display: none;
 }
 .resourceMeta {
   display: flex;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { formatCpu, formatMemory } from "#model/status";
 import {
   can,
   filterLaunchVariables,
@@ -166,4 +167,43 @@ test("search includes SSH and individual Compose service names", () => {
   assert.equal(matchesResource(remote, { query: "ssh" }), true);
   assert.equal(matchesResource(remote, { query: "SCHEDULER" }), true);
   assert.equal(matchesResource(row, { query: "ssh" }), false);
+});
+
+test("group and resource filters intersect in both directions", () => {
+  for (const picks of [
+    ["group:database", "docker:queue"],
+    ["docker:queue", "group:database"],
+  ]) {
+    assert.equal(
+      matchesResource(
+        { ...row, tags: ["queue", "database:pg"] },
+        { query: "", picks },
+      ),
+      true,
+    );
+    for (const tags of [["queue"], ["database"]])
+      assert.equal(
+        matchesResource({ ...row, tags }, { query: "", picks }),
+        false,
+      );
+  }
+});
+
+test("CPU usage distinguishes idle and missing readings and supports multiple cores", () => {
+  assert.equal(formatCpu(0, "en"), "0.0%");
+  assert.equal(formatCpu(123.4, "en"), "123.4%");
+  assert.match(formatCpu(5.2, "ru"), /^5,2\s*%$/);
+  for (const missing of [null, undefined, -1, NaN])
+    assert.equal(formatCpu(missing), null);
+});
+
+test("process memory scales RSS and follows the dashboard language", () => {
+  assert.equal(formatMemory("0", "en"), "0 KB");
+  assert.equal(formatMemory("512", "ru"), "512 \u041a\u0411");
+  assert.equal(formatMemory("1024", "en"), "1 MB");
+  assert.equal(formatMemory("1536", "ru"), "1,5 \u041c\u0411");
+  assert.equal(formatMemory("1048576", "en"), "1 GB");
+  assert.equal(formatMemory("1572864", "ru"), "1,5 \u0413\u0411");
+  for (const missing of [null, "", "-", "-1"])
+    assert.equal(formatMemory(missing), null);
 });

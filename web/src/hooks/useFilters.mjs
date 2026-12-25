@@ -83,13 +83,14 @@ export function filterReducer(state, action) {
       const picks = state.picks.includes(key)
         ? state.picks.filter((k) => k !== key)
         : [...state.picks, key];
+      if (key.startsWith("group:")) return { ...next, menu: state.menu, picks };
       return { ...next, menu: state.menu, group: "", tag: "", tags: [], picks };
     }
     case "category":
       return {
         ...next,
         group: action.group,
-        picks: [],
+        picks: state.picks.filter((key) => key.startsWith("group:")),
         tag: action.tag,
         tags: action.tags,
       };

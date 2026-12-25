@@ -18,6 +18,7 @@ use tokio::{
     task::JoinSet,
     time::{Duration, sleep, timeout},
 };
+use uuid::Uuid;
 use workspaces::Diagnostic;
 
 pub(crate) async fn upgrade(
@@ -136,6 +137,10 @@ async fn connection(mut socket: WebSocket, app: App, resume: Option<String>) -> 
                 }
                 body.as_object_mut().unwrap().remove("id");
                 let result=match body["action"].as_str() {
+                    Some("activity")=>match body["operation"].as_str() {
+                        Some(key) if Uuid::try_parse(key).is_ok() => Ok(app.live.activity_events(key)),
+                        _ => Err(Diagnostic::invalid_request().into()),
+                    },
                     Some("cancel")=>app.live.cancel(Some(body["operation"].as_str().unwrap_or(""))).map(|_|json!({})),
                     Some("unwatch")=>{
                         if let Some(job)=logs.take(){tokio::task::AbortHandle::abort(&job);}

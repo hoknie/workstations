@@ -13,7 +13,14 @@ export function ResourceNode({ data }) {
   const Icon = row.kind === "app" ? Box : Layers;
   return (
     <>
-      {incoming && <Handle type="target" position={Position.Left} />}
+      {incoming.map((side) => (
+        <Handle
+          key={"in" + side}
+          id={"in" + side}
+          type="target"
+          position={Position[side]}
+        />
+      ))}
       <button
         className={"mapCard mapCard-" + row.kind}
         onClick={() => inspect(row.name)}
@@ -24,7 +31,14 @@ export function ResourceNode({ data }) {
         <strong>{row.title || row.name}</strong>
         <ResourceBadge s={row} />
       </button>
-      {outgoing && <Handle type="source" position={Position.Right} />}
+      {outgoing.map((side) => (
+        <Handle
+          key={"out" + side}
+          id={"out" + side}
+          type="source"
+          position={Position[side]}
+        />
+      ))}
     </>
   );
 }

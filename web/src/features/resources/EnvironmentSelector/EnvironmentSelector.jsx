@@ -4,7 +4,6 @@ import { ChevronDown } from "lucide-react";
 
 import { BindingPin } from "#features/resources/BindingPin";
 import { Bindings } from "#features/resources/Bindings";
-import { ProfileSelector } from "#features/resources/ProfileSelector";
 
 import { Drawer } from "#ui/Drawer";
 
@@ -44,10 +43,6 @@ export function EnvironmentSelector({ row, workspace, compact }) {
       {open &&
         createPortal(
           <Drawer title={row.title || row.name} close={() => setOpen(false)}>
-            <label className="bindingProfile">
-              {t("Workspace profile")}
-              <ProfileSelector workspace={workspace} />
-            </label>
             <Bindings
               key={data.profile}
               row={row}

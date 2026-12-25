@@ -29,7 +29,7 @@ pub fn admin(
     let time = now()?;
     if let Some(ttl) = ttl_seconds {
         ensure!(
-            task == "generate" && (1..=31_536_000).contains(&ttl),
+            matches!(task, "generate" | "issue") && (1..=31_536_000).contains(&ttl),
             Diagnostic::invalid_admin_request()
         );
     }
@@ -72,7 +72,12 @@ pub fn admin(
             );
         }
         match task {
-            "generate" => {
+            "generate" | "issue" => {
+                // Dashboard issuance must never replace a key created by another client.
+                ensure!(
+                    task != "issue" || !settings.tokens.contains_key(name),
+                    Diagnostic::access_denied()
+                );
                 ensure!(
                     yaml.is_some() || grants.is_some(),
                     Diagnostic::invalid_admin_request()

@@ -1,0 +1,60 @@
+.runtimePanel,
+.launchPanel {
+  grid-column: 1/-1;
+  display: grid;
+  gap: var(--space-14);
+}
+.runtimeHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.runtimePanel article {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-12);
+  border-top: var(--border);
+  padding-top: var(--space-14);
+}
+.runtimePanel strong,
+.runtimePanel dd {
+  color: var(--ink);
+}
+.runtimeFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: var(--space-12);
+}
+.runtimeFacts .wide {
+  grid-column: 1/-1;
+}
+.runtimeFacts dt {
+  font-size: var(--text-small);
+}
+.runtimeFacts dd {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.runtimeCommand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6);
+  background: var(--surface-muted);
+  padding: var(--space-10);
+  border-radius: var(--radius-control);
+}
+.runtimeCommand strong {
+  font-size: var(--text-small);
+}
+.runtimeCommand button {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.runtimeCommand code {
+  color: var(--secondary);
+  user-select: all;
+  overflow-wrap: anywhere;
+}

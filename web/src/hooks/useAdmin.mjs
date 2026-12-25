@@ -13,24 +13,13 @@ export function useAdmin(socket, online, preview, change) {
   const status = state?.status;
   async function send(task, token_name, grants, ttl_seconds) {
     if (
-      ((task === "revoke" && !token_name) ||
-        (task === "generate" &&
-          (token_name
-            ? status?.tokens?.[token_name]?.issued
-            : status?.has_token))) &&
+      !token_name &&
+      (task === "revoke" || (task === "generate" && status?.has_token)) &&
       !(await confirmation.ask({
         title: t(
           "The current token will stop working for all clients. Continue?",
         ),
-        label:
-          task === "revoke"
-            ? t("Revoke")
-            : token_name
-              ? t("Rotate key")
-              : t("Replace token"),
-        targets: token_name
-          ? [{ id: token_name, name: token_name }]
-          : undefined,
+        label: task === "revoke" ? t("Revoke") : t("Replace token"),
       }))
     )
       return;

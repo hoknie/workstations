@@ -42,9 +42,12 @@ export function ResourceList({ workspace, selection, inspect }) {
   const choices = filterChoices(data);
   const selected = choices.filter((o) => picks.includes(o.key));
   // Group operations always address the complete group, even in a filtered view.
-  const shared = picks.length === 1 && selected[0]?.key.startsWith("group:");
+  const groupPicks = picks.filter((k) => k.startsWith("group:"));
+  const shared = groupPicks.length === 1;
   const members = shared
-    ? all.filter((row) => matchesResource(row, { picks, query: "" }))
+    ? all.filter((row) =>
+        matchesResource(row, { picks: groupPicks, query: "" }),
+      )
     : all;
   const matches = all.filter((s) =>
     matchesResource(s, { kind: group, tag, tags, scope, query, picks }),
@@ -62,8 +65,10 @@ export function ResourceList({ workspace, selection, inspect }) {
         <div className="intro">
           <div>
             <h1>
-              {(selected.length === 1 &&
-                (selected[0].name || t(groups[selected[0].kind]))) ||
+              {(shared &&
+                selected.find((item) => item.key === groupPicks[0])?.name) ||
+                (selected.length === 1 &&
+                  (selected[0].name || t(groups[selected[0].kind]))) ||
                 (selected.length > 1 && t("Resources")) ||
                 tagLabel ||
                 t(groups[group]) ||

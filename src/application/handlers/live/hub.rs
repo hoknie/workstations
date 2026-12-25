@@ -1,12 +1,9 @@
 use crate::handlers::request::workspace::Input;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
-use std::{
-    collections::{BTreeMap, VecDeque},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
 };
 use tokio::sync::{broadcast, watch};
 use uuid::Uuid;
@@ -63,10 +60,24 @@ impl Hub {
             snapshot["result"] = result.clone();
             Some(snapshot)
         });
-        (
-            json!({"type":"ready","active":active,"completed":completed}),
-            self.events.subscribe(),
-        )
+        let mut ready = json!({"type":"ready"});
+        ready["active"] = active.unwrap_or(Value::Null);
+        ready["completed"] = completed.unwrap_or(Value::Null);
+        (ready, self.events.subscribe())
+    }
+
+    pub fn activity_events(&self, id: &str) -> Value {
+        let state = self.state.lock().unwrap();
+        if let Some((op, _)) = &state.completed
+            && op.id == id
+        {
+            return Value::Array(op.history.clone());
+        }
+        state
+            .earlier
+            .iter()
+            .find(|(key, _)| key == id)
+            .map_or(Value::Null, |(_, events)| Value::Array(events.clone()))
     }
 
     pub fn begin(
@@ -91,8 +102,7 @@ impl Hub {
         state.current = Some(Operation {
             id,
             start,
-            history: VecDeque::new(),
-            prior: BTreeMap::new(),
+            history: Vec::new(),
             cancel: cancel.clone(),
         });
         Ok(cancel)
@@ -127,14 +137,7 @@ impl Hub {
         let msg = message.into();
         let event = json!({"type":"progress","id":op.id,"resource":resource,"stage":stage,"message":msg,
                 "time":infrastructure::log_capture::utc_time()});
-        if op.history.len() >= 400
-            && let Some(old) = op.history.pop_front()
-            && old["stage"] != "log"
-        {
-            op.prior
-                .insert(old["resource"].as_str().unwrap_or_default().to_owned(), old);
-        }
-        op.history.push_back(event.clone());
+        op.history.push(event.clone());
 
         let _ = self.events.send(event);
     }
@@ -147,7 +150,11 @@ impl Hub {
                 Ok(data) => event["data"] = data.clone(),
                 Err(e) => event["error"] = json!(Diagnostic::from_error(e)),
             }
-            state.completed = Some((op, event.clone()));
+            // Match the dashboard's 15 entries. Only the newest needs a resume result.
+            if let Some((previous, _)) = state.completed.replace((op, event.clone())) {
+                state.earlier.push_front((previous.id, previous.history));
+                state.earlier.truncate(14);
+            }
             let _ = self.events.send(event);
         }
     }
@@ -156,6 +163,30 @@ impl Hub {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_only_returns_events_for_recent_completed_ids() {
+        let hub = Hub::default();
+        let input: Input = serde_json::from_value(json!({"action":"up","names":["api"]})).unwrap();
+        let mut ids = Vec::new();
+        for index in 0..16 {
+            hub.begin(&input, "", None).unwrap();
+            let id = hub.subscribe(None).0["active"]["id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            hub.progress("api", "log", format!("run {index}"));
+            assert!(hub.activity_events(&id).is_null());
+            hub.finish(&Ok(json!({"output":"result only"})));
+            ids.push(id);
+        }
+        assert!(hub.activity_events(&ids[0]).is_null());
+        for (index, id) in ids.iter().enumerate().skip(1) {
+            let events = hub.activity_events(id);
+            assert_eq!(events[0]["message"], format!("run {index}"));
+            assert!(events[0].get("output").is_none());
+        }
+    }
 
     #[test]
     fn reconnect_retains_switch_destination_and_cancel_target() {

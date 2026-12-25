@@ -37,7 +37,7 @@ test("progress preserves earlier snapshots and ignores log lines for resource st
   assert.equal(next.events.length, 4);
 });
 
-test("the event window stays bounded without losing resource state", () => {
+test("long operations retain their first event and every subsequent log entry", () => {
   const job = operation({
     action: "up",
     events: [{ resource: "service", stage: "running" }],
@@ -46,7 +46,9 @@ test("the event window stays bounded without losing resource state", () => {
     job,
     Array.from({ length: 401 }, (_, index) => ({ stage: "log", index })),
   );
-  assert.equal(next.events.length, 400);
-  assert.equal(next.events[0].index, 1);
+  assert.equal(next.events.length, 402);
+  assert.equal(next.events[0], job.events[0]);
+  assert.equal(next.events[1].index, 0);
+  assert.equal(next.events.at(-1).index, 400);
   assert.equal(next.resources.get("service").stage, "running");
 });

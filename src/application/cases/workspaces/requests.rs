@@ -16,8 +16,10 @@ pub fn execute(
     log_offset: u16,
 ) -> Result<Value> {
     let _lock = if action == "observe"
-        || matches!(action, "logs" | "inspect" | "placement" | "variables")
-    {
+        || matches!(
+            action,
+            "logs" | "inspect" | "placement" | "variables" | "runtime"
+        ) {
         None
     } else {
         station.lock()?

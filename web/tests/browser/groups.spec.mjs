@@ -58,7 +58,7 @@ test("@golden group filters, links and force stop", async ({ page }) => {
     ws("stop", "i:trace");
     await page.goto(address);
     const nav = page.locator("nav");
-    const rows = page.locator(".resourceMeta small");
+    const rows = page.locator("[data-resource]");
     await expect(nav.locator("details")).toHaveCount(2);
     await expect(nav.locator("details[open]")).toHaveCount(0);
     await expect(page.getByText("#Queue", { exact: true })).toBeVisible();
@@ -67,7 +67,11 @@ test("@golden group filters, links and force stop", async ({ page }) => {
       "rgb(124, 58, 237)",
     );
     await nav.getByText("First", { exact: true }).click();
-    await expect(rows).toHaveText(["app", "i:bus"]);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.locator(".name")).toHaveText([
+      "Client#First#backend",
+      "Broker#First#Queue",
+    ]);
     await nav.getByText("Second", { exact: true }).click();
     await expect(rows).toHaveCount(3);
     await nav.locator("summary").last().click();
@@ -79,7 +83,11 @@ test("@golden group filters, links and force stop", async ({ page }) => {
     await expect(nav.getByText("other", { exact: true })).toHaveCount(0);
     await nav.getByText("backend", { exact: true }).click();
     await nav.getByText("First", { exact: true }).click();
-    await expect(rows).toHaveText(["app", "other", "i:bus"]);
+    await expect(rows).toHaveCount(0);
+    await nav.getByText("First", { exact: true }).click();
+    await expect(rows).toHaveCount(2);
+    await nav.getByText("Queue", { exact: true }).click();
+    await expect(rows).toHaveAttribute("data-resource", "app");
     await page.getByRole("button", { name: "Reset filters" }).click();
     await page.getByRole("button", { name: "Map", exact: true }).click();
     await expect(
@@ -121,7 +129,7 @@ services:
     const group = page.getByRole("button", { name: "First 0", exact: true });
     await expect(group).toBeVisible();
     await expect(group).toBeDisabled();
-    await expect(page.locator(".resourceMeta small")).toHaveCount(1);
+    await expect(page.locator("[data-resource]")).toHaveCount(1);
   });
 });
 
@@ -142,7 +150,10 @@ test("group commands include filtered members and leave other groups alone", asy
       page.getByRole("button", { name: /^Start stack/ }),
     ).toHaveCount(0);
     await page.getByRole("searchbox").fill("Client");
-    await expect(page.locator(".resourceMeta small")).toHaveText(["app"]);
+    await expect(page.locator("[data-resource]")).toHaveAttribute(
+      "data-resource",
+      "app",
+    );
     const states = () =>
       Object.fromEntries(
         JSON.parse(ws("status", "--json")).services.map((r) => [
@@ -288,7 +299,10 @@ test("start group skips running members and disables when all are running", asyn
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("First 2").click();
     await page.getByRole("searchbox").fill("Broker");
-    await expect(page.locator(".resourceMeta small")).toHaveText(["i:bus"]);
+    await expect(page.locator("[data-resource]")).toHaveAttribute(
+      "data-resource",
+      "i:bus",
+    );
     await button("Start group (1)").click();
     const targets = page.locator(".confirmationTargets li");
     await expect(targets).toHaveCount(1);
@@ -312,7 +326,10 @@ test("stop group skips stopped members and disables when none are running", asyn
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("First 2").click();
     await page.getByRole("searchbox").fill("Client");
-    await expect(page.locator(".resourceMeta small")).toHaveText(["app"]);
+    await expect(page.locator("[data-resource]")).toHaveAttribute(
+      "data-resource",
+      "app",
+    );
     await button("Stop group (1)").click();
     const targets = page.locator(".confirmationTargets li");
     await expect(targets).toHaveCount(1);
@@ -354,5 +371,67 @@ test("restart group leaves a stopped dependency in the group stopped", async ({
         .services.filter((r) => r.state === "running")
         .map((r) => r.name),
     ).toEqual(["app", "other"]);
+  });
+});
+
+test("resource pairs and the operation log tail fit the drawer", async ({
+  page,
+}) => {
+  const services = Array.from(
+    { length: 13 },
+    (_, index) => `
+  worker${index}:
+    name: Test worker ${index}
+    endpoints: {http: {url: 'http://127.0.0.1:${18000 + index}/health'}}
+    control:
+      local:
+        read_only: false
+        run: 'exec sleep 90'
+        actions:
+          inspect: {name: Inspect, command: 'echo inspected'}
+`,
+  ).join("");
+  const fixture = config.split("tags:")[0] + "services:" + services;
+  await withStack(fixture, null, async ({ address }) => {
+    await page.setViewportSize({ width: 794, height: 854 });
+    await page.goto(address);
+    await page
+      .getByRole("button", { name: "Details - worker0", exact: true })
+      .click();
+    const panels = page.locator(".pageGrid > section");
+    await expect(panels.locator("h2, h3")).toHaveText([
+      "Actions",
+      "Endpoints",
+      "Dependencies",
+      "Used by",
+      "Process",
+      "Launch configuration",
+    ]);
+    const tops = await panels.evaluateAll((items) =>
+      items.map((el) => el.offsetTop),
+    );
+    expect(tops[0]).toBe(tops[1]);
+    expect(tops[2]).toBe(tops[3]);
+    await page.goto(address);
+    await page.getByRole("button", { name: "Start stack (13)" }).click();
+    await page.locator(".confirmation .primary").click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("status")).toHaveText("Done", {
+      timeout: 15000,
+    });
+    await expect(panel.locator(".step")).toHaveCount(13);
+    await expect(panel.locator("pre")).toHaveCount(0);
+    const tail = panel.locator(".logRow").last();
+    await expect(tail).toBeInViewport({ ratio: 1 });
+    const body = panel.locator(".logBody");
+    const height = await body.evaluate((el) => el.clientHeight);
+    expect(height).toBeGreaterThan(400);
+    await panel.locator(".jobSummary").click();
+    expect(await body.evaluate((el) => el.clientHeight)).toBeGreaterThan(
+      height,
+    );
+    await panel.locator(".jobSummary").click();
+    await page.setViewportSize({ width: 390, height: 700 });
+    await expect(tail).toBeInViewport({ ratio: 1 });
   });
 });

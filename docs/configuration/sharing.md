@@ -34,7 +34,7 @@ For compatibility, the process environment variable `WS_PEER_KEY` overrides the 
 
 ## Grant resource access
 
-In **Admin > Resource permissions**, choose **New token**, name it and select actions. Select an existing token to edit it. Use **Revoke** beside its name to permanently invalidate it.
+In **Admin > Resource permissions**, choose **New token**, name it and select actions. Existing named tokens are read-only in Admin. Select one to review its grants and expiration. Use the CLI below to update, rotate or revoke it.
 Admin defaults to 30 days. Choose a lifetime at issuance or rotation (up to 365 days or no expiration). Existing keys and CLI keys without a TTL remain valid until revoked. Permission edits preserve expiry. Copy the secret once. Save changes to permissions without changing the key.
 The CLI equivalent uses full IDs and replaces the entire grant list on update.
 

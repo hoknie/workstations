@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, ChevronRight, Layers } from "lucide-react";
+import { Box, Info, Layers } from "lucide-react";
 
 import { Selection } from "#pages/resources/Selection";
 
@@ -55,6 +55,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
               return (
                 <div
                   key={s.name}
+                  data-resource={s.name}
                   className={
                     "row " + (checked.includes(s.name) ? "chosen" : "")
                   }
@@ -79,9 +80,8 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                         <Icon />
                       </b>
                       <span>
-                        {s.title || s.name}
+                        {s.title || s.name.replace(/^i:/, "")}
                         <span className="resourceMeta">
-                          <small>{s.name}</small>
                           {rowTags(data, s).map((tag) => {
                             const info = tagInfo(data, s.kind, tag);
                             return (
@@ -121,9 +121,14 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                     <button
                       className="icon"
                       onClick={() => inspect(s.name)}
+                      title={
+                        ["local", "compose"].includes(s.control)
+                          ? t("Runtime details and commands")
+                          : t("Details")
+                      }
                       aria-label={t("Details") + " - " + s.name}
                     >
-                      <ChevronRight />
+                      <Info />
                     </button>
                   </div>
                 </div>

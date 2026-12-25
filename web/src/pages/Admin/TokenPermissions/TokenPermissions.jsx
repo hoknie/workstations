@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ChevronRight, KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronRight, KeyRound, ShieldCheck } from "lucide-react";
 
 import { Expiry } from "#pages/Admin/Expiry";
 import { GrantEditor } from "#pages/Admin/GrantEditor";
@@ -13,11 +13,11 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
   const tokens = state.tokens ?? {};
   const id = dialog?.id ?? "";
   const item = Object.hasOwn(tokens, id) ? tokens[id] : null;
-  const revoke = dialog?.revoke;
+
   const close = () => setDialog(null);
   useEffect(() => {
-    if ((id && !item) || (revoke && !item?.issued)) close();
-  }, [id, item, revoke]);
+    if (id && !item) close();
+  }, [id, item]);
   return (
     <section className="tokenPermissions">
       <h2>
@@ -74,19 +74,6 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
               </small>
               <ChevronRight />
             </button>
-            {entry.issued && (
-              <button
-                className="tokenRevoke"
-                aria-haspopup="dialog"
-                aria-label={t("Revoke token") + " - " + id}
-                title={t("Revoke token") + " - " + id}
-                disabled={locked}
-                onClick={() => setDialog({ id, revoke: true })}
-              >
-                <Trash2 />
-                {t("Revoke")}
-              </button>
-            )}
           </div>
         ))}
       </div>
@@ -94,50 +81,19 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
         <Drawer
           centered
           close={close}
-          title={
-            revoke
-              ? t("Revoke token")
-              : id
-                ? t("Resource permissions")
-                : t("New token")
-          }
+          title={id ? t("Resource permissions") : t("New token")}
         >
           {error && <p role="alert">{serverMessage(error)}</p>}
-          {revoke ? (
-            <>
-              <strong>{id}</strong>
-              <p>
-                {t(
-                  "The current token will stop working for all clients. Continue?",
-                )}
-              </p>
-              <div className="grantButtons">
-                <button onClick={close}>{t("Cancel")}</button>
-                <button
-                  className="confirmRevoke"
-                  disabled={locked || !item.issued}
-                  onClick={async () => {
-                    if (await send("revoke", id)) close();
-                  }}
-                >
-                  <Trash2 />
-                  {t("Revoke token")}
-                </button>
-              </div>
-            </>
-          ) : (
-            <GrantEditor
-              titles={titles}
-              key={JSON.stringify([id, item])}
-              id={id}
-              item={item}
-              state={state}
-              locked={locked}
-              send={send}
-              close={close}
-              revoke={() => setDialog({ id, revoke: true })}
-            />
-          )}
+          <GrantEditor
+            titles={titles}
+            key={JSON.stringify([id, item])}
+            id={id}
+            item={item}
+            state={state}
+            locked={locked}
+            send={send}
+            close={close}
+          />
         </Drawer>
       )}
     </section>

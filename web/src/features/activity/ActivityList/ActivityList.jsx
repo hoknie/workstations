@@ -4,6 +4,8 @@ import { ChevronRight, History } from "lucide-react";
 import { ActivityResult } from "#features/activity/ActivityResult";
 import { Timeline } from "#features/operations/Timeline";
 
+import { useActivityLog } from "#hooks/useActivityLog";
+
 import { locale, t } from "#i18n";
 
 import { activityLimit } from "#model/activity";
@@ -12,7 +14,7 @@ import { formatTitle } from "#model/operation";
 import "#features/activity/heading.css";
 import "./ActivityList.css";
 
-export function ActivityList({ items, logs, canRead }) {
+export function ActivityList({ items, logs, canRead, workspace }) {
   const timestamp = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -26,6 +28,10 @@ export function ActivityList({ items, logs, canRead }) {
   );
 
   const [expanded, setExpanded] = useState(null);
+  const { job, loading } = useActivityLog(
+    items.find((item) => item.id === expanded),
+    workspace,
+  );
   if (!items.length)
     return (
       <div className="activityEmpty">
@@ -40,7 +46,7 @@ export function ActivityList({ items, logs, canRead }) {
     <>
       <p>
         {t(
-          "Last {count} actions in this tab. Summaries and errors survive a reload.",
+          "Last {count} actions in this tab. Logs are available until the dashboard server restarts or newer actions replace them.",
           { count: activityLimit },
         )}
       </p>
@@ -68,11 +74,15 @@ export function ActivityList({ items, logs, canRead }) {
               </button>
               {open && (
                 <div className="activityDetails">
-                  {item.restored && (
-                    <p>{t("Summary without command output or logs")}</p>
+                  {loading ? (
+                    <p>{t("Loading...")}</p>
+                  ) : (
+                    job.restored && (
+                      <p>{t("Summary without command output or logs")}</p>
+                    )
                   )}
                   <Timeline
-                    job={item}
+                    job={job}
                     logs={logs}
                     canRead={canRead}
                     showResult={false}

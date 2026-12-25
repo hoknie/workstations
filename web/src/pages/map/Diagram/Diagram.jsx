@@ -45,7 +45,7 @@ export function Diagram({ storageKey, workspace, inspect }) {
   const [focus, setFocus] = useState("");
   const [hover, setHover] = useState(null);
   const topology = JSON.stringify(
-    rows.map((r) => [r.name, r.dependencies ?? [], r.links ?? []]),
+    rows.map((r) => [r.name, r.dependencies ?? [], r.links ?? [], r.kind]),
   );
   const diagram = useMemo(() => buildDiagram(topology), [topology]);
   useEffect(() => {

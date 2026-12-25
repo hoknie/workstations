@@ -126,22 +126,6 @@
   border-color: var(--accent);
   background: var(--pale);
 }
-.tokenRevoke {
-  color: var(--danger);
-}
-.tokenRevoke:hover {
-  background: var(--danger-bg);
-}
-.confirmRevoke {
-  background: var(--danger-solid);
-  color: var(--on-solid);
-}
-.confirmRevoke:hover {
-  background: var(--danger-hover);
-}
-.tokenPermissions dialog:has(.confirmRevoke) {
-  width: min(440px, 100% - 2 * var(--space-12));
-}
 .tokenPermissions .grantButtons {
   justify-content: flex-end;
 }

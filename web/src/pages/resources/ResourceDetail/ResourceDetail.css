@@ -1,3 +1,12 @@
+.detailPage .pageGrid {
+  align-items: stretch;
+}
+.dependenciesPanel {
+  grid-column: 1;
+}
+.detailPage .pageGrid > section:first-child:has(+ .dependenciesPanel) {
+  grid-column: 1 / -1;
+}
 .identityTop,
 .identityTop b {
   display: flex;

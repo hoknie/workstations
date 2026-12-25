@@ -49,7 +49,7 @@ export function append(state, events) {
     ...state,
     latest,
     resources,
-    events: state.events.concat(events).slice(-400),
+    events: state.events.concat(events),
   };
 }
 

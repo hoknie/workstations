@@ -1,4 +1,5 @@
 mod compose;
+mod details;
 mod execution;
 mod health;
 mod identity;

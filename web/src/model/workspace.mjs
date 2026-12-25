@@ -85,15 +85,15 @@ export function matchesResource(
   row,
   { kind, tag, tags = [], scope, query, picks = [] },
 ) {
+  const groups = picks.filter((key) => key.startsWith("group:"));
+  const resources = picks.filter((key) => !key.startsWith("group:"));
+  const ids = row.tags.map((tag) => tag.split(":")[0]);
+  if (groups.length && !ids.some((id) => groups.includes("group:" + id)))
+    return false;
   if (
-    picks.length &&
-    !picks.includes("kind:" + row.kind) &&
-    !row.tags.some((value) => {
-      const id = value.split(":")[0];
-      return (
-        picks.includes("group:" + id) || picks.includes(row.kind + ":" + id)
-      );
-    })
+    resources.length &&
+    !resources.includes("kind:" + row.kind) &&
+    !ids.some((id) => resources.includes(row.kind + ":" + id))
   )
     return false;
   if ((kind && row.kind !== kind) || (scope && row.scope !== scope))

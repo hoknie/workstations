@@ -152,6 +152,7 @@ ${services}
             admin,
             main,
             logs,
+            ws,
             issue,
             emit,
             key,

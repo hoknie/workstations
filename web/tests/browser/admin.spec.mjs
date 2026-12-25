@@ -36,6 +36,7 @@ const test = base.extend({
     withStack(config(), [], async ({ address, ws }) => {
       await use({
         open: (onFrame) => open(context, address, onFrame),
+        ws,
         status: () => JSON.parse(ws("server", "status", "--json")),
         url: new URL("/api/v1/snapshot", address),
       });
@@ -589,9 +590,12 @@ test("@golden named tokens sync permissions without broadcasting secrets", async
   expect((await resource(admin.url, token, "restart")).status).toBe(403);
   await other.interrupt();
   await page.locator(".tokenEdit").filter({ hasText: "reader" }).click();
-  await page.getByLabel("Restart - sample").check();
-  await page.getByLabel("Logs - sample").uncheck();
-  await button(page, "Save permissions").click();
+  await expect(page.getByLabel("Restart - sample")).toBeDisabled();
+  await expect(page.getByLabel("Logs - sample")).toBeDisabled();
+  await expect(
+    page.locator(".grantButtons button,.tokenFields select,.tokenRevoke"),
+  ).toHaveCount(0);
+  admin.ws("server", "token", "update", "reader", "--grant", "sample=restart");
   await expect
     .poll(() => admin.status().tokens.reader.grants.sample)
     .toEqual(["restart"]);
@@ -600,12 +604,8 @@ test("@golden named tokens sync permissions without broadcasting secrets", async
   expect((await resource(admin.url, token, "logs")).status).toBe(403);
   expect((await resource(admin.url, token, "restart")).status).toBe(200);
   expect(admin.status().tokens.reader.expires_at).toBe(expiry);
-  await button(other.page, "Revoke token").click();
-  await expect(other.page.getByRole("dialog")).toContainText("reader");
-  await button(other.page, "Cancel").click();
   await access(admin.url, token, true);
-  await button(other.page, "Revoke token - reader").click();
-  await button(other.page, "Revoke token").click();
+  admin.ws("server", "token", "revoke", "reader");
   await expect(reader).toHaveCount(0);
   await expect(box(page)).toHaveCount(0);
   await access(admin.url, token, false);

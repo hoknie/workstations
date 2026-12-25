@@ -49,14 +49,16 @@ async function checkLogs(logs, state, reopened) {
   else await expect(messages).toHaveCount(0);
 }
 
-async function permissions(admin, enabled) {
-  await row(admin).click();
-  for (const op of ["Logs", "Start", "Stop", "Restart"])
-    await admin
-      .getByLabel(op + " - worker", { exact: true })
-      .setChecked(enabled);
-  await button(admin, "Save permissions").click();
-  await expect(admin.getByRole("dialog")).toHaveCount(0);
+function permissions(ws, enabled) {
+  ws(
+    "server",
+    "token",
+    "update",
+    "operator",
+    "--grant",
+    "spare=start",
+    ...(enabled ? ["--grant", "worker=logs,start,stop,restart"] : []),
+  );
 }
 
 async function disconnect(peer, outage, expectedPhase) {
@@ -123,29 +125,19 @@ async function restoreFirst(peer, outage, counts, state) {
   else await expect(page.locator("nav .profile select")).toBeDisabled();
 }
 
-async function restrict({ admin, api, key }, scenario) {
+async function restrict({ admin, api, key, ws, issue }, scenario) {
   let next = key;
   const partial = scenario === "permissions";
-  if (partial) await permissions(admin, false);
+  if (partial) permissions(ws, false);
   if (scenario === "revocation") {
-    await button(admin, "Revoke token - operator").click();
-    await button(admin, "Revoke token").click();
+    ws("server", "token", "revoke", "operator");
     await expect(row(admin)).toHaveCount(0);
   }
   if (scenario === "expiry") {
     await expect(row(admin)).toContainText("Active");
     await expect(row(admin)).toContainText("Expired", { timeout: 22000 });
   }
-  if (scenario === "rotation") {
-    await row(admin).click();
-    await admin.locator("dialog .tokenFields select").selectOption("");
-    await button(admin, "Rotate key").click();
-    const modal = admin.getByRole("dialog", {
-      name: /stop working for all clients/,
-    });
-    await button(modal, "Rotate key").click();
-    next = (await admin.locator(".tokenBox code").innerText()).trim();
-  }
+  if (scenario === "rotation") next = issue();
   await expect.poll(() => api(key)).toBe(partial ? "200" : "403");
   for (const action of ["logs", "start", "stop", "restart"])
     expect(api(key, action)).toBe("403");
@@ -204,7 +196,7 @@ for (const scenario of ["permissions", "revocation", "expiry", "rotation"]) {
       async ({ context }) => {
         test.setTimeout(90000);
         await withPeer(context, scenario === "expiry", async (peer) => {
-          const { admin, logs, key, api, connect, issue } = peer;
+          const { logs, key, api, connect, issue } = peer;
           await button(logs.page, "Logs worker").click();
           await checkResources(peer.main.page, "active");
           await checkLogs(logs, "active", false);
@@ -232,7 +224,7 @@ for (const scenario of ["permissions", "revocation", "expiry", "rotation"]) {
               );
           }
 
-          if (partial) await permissions(admin, true);
+          if (partial) permissions(peer.ws, true);
           else {
             if (scenario !== "rotation") next = issue();
             expect(next !== key).toBe(true);

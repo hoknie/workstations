@@ -155,28 +155,57 @@ test("@golden cancel from the live bar kills the child process and leaves the se
   await verify(stack, []);
 });
 
-test("reconnect twice at the 400 event limit without duplicating output", async ({
+test("reload keeps a background operation in history without the page banner", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  await page.setViewportSize({ width: 652, height: 854 });
+  await details(page);
+  await run(page, "Wait for child");
+  await logs(page, ["child"]);
+  await button(page, "Close").click();
+  await expect(page.locator(".liveBar")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Restart worker")).toBeDisabled();
+  await expect(page.locator(".liveBar")).toHaveCount(0);
+  await page.locator(".activityButton").click();
+  await dialog(page).locator(".jobTitle").click();
+  await logs(page, ["child"]);
+  await cancel(page).click();
+  await finish(page, "Cancelled");
+  await verify(stack, []);
+});
+
+test("reconnect twice without losing or duplicating long operation output", async ({
   stack,
 }) => {
   const tab = await stack.open();
   const { page } = tab;
   await details(page);
   await run(page, "Long report");
-  const tail = Array.from({ length: 400 }, (_, i) => "line-" + (26 + i));
-  await logs(page, tail);
+  const lines = Array.from({ length: 425 }, (_, i) => "line-" + (i + 1));
+  await logs(page, lines);
   for (let i = 0; i < 2; i++) {
     await disrupt(tab, "offline");
     await tab.reconnect();
-    await logs(page, tail);
+    await logs(page, lines);
     await expect(cancel(page)).toBeEnabled();
   }
   stack.release();
   await phase(page, "Done");
-  await logs(page, tail.slice(1));
+  await logs(page, lines);
+  const fullLog = await dialog(page).locator(".logRow").allTextContents();
   await expect(dialog(page).locator("pre")).toHaveText(
     Array.from({ length: 425 }, (_, i) => "action-line-" + (i + 1)).join("\n"),
   );
   await finish(page);
+  await page.reload();
+  await page.locator(".activityButton").click();
+  await dialog(page).locator(".activityRow").click();
+  await logs(page, lines);
+  expect(await dialog(page).locator(".logRow").allTextContents()).toEqual(
+    fullLog,
+  );
 });
 
 for (const status of ["Done", "Error", "Cancelled"]) {
@@ -211,12 +240,7 @@ for (const status of ["Done", "Error", "Cancelled"]) {
           await expect(item).toContainText("Inspect files - worker");
           await expect(item).toContainText(status);
           await item.click();
-          if (restored) {
-            await expect(dialog(page)).toContainText(
-              "Summary without command output or logs",
-            );
-            await expect(dialog(page)).not.toContainText("action-begin");
-          } else await logs(page, steps);
+          await logs(page, steps);
           expect(
             await page.evaluate(() =>
               JSON.stringify([

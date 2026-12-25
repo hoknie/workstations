@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { iconFor } from "#features/resources/icons";
+import { ProfileSelector } from "#features/resources/ProfileSelector";
 
 import { serverMessage, t } from "#i18n";
 
@@ -98,11 +99,20 @@ export function Environments({ workspace, inspect }) {
         </section>
         <div className="scopeList" aria-live="polite">
           <div className="scopeHeading">
-            <h2>{selected?.name || profile}</h2>
-            <small>
-              {t("Profile scope")} ·{" "}
-              {scopeName(active ? data.target : selected?.scope)}
-            </small>
+            <div>
+              <h2>{selected?.name || profile}</h2>
+              <small>
+                {t("Profile scope")} ·{" "}
+                {scopeName(active ? data.target : selected?.scope)}
+              </small>
+            </div>
+            {!active && (
+              <ProfileSelector
+                workspace={workspace}
+                apply={profile}
+                disabled={!resources}
+              />
+            )}
           </div>
           {!active && (
             <p>{t("Resource details open in the active profile.")}</p>

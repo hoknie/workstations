@@ -18,9 +18,3 @@
   gap: var(--space-8);
   overflow-wrap: anywhere;
 }
-.bindingProfile {
-  display: grid;
-  gap: var(--space-8);
-  font-size: var(--text-body);
-  font-weight: var(--weight-medium);
-}

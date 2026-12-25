@@ -296,15 +296,17 @@ test("service and infrastructure bindings survive independent resets", async ({
   await expect(target(a, "i:cache")).toContainText("East");
 });
 
-test("switching profiles from the drawer discards the draft and retains saved overrides", async ({
+test("switching profiles after closing the drawer discards the draft and retains saved overrides", async ({
   stack,
 }) => {
   const { page } = await stack.open();
   await change(page, manual);
   await target(page).click();
   await environment(page).selectOption("west");
-  await page.locator(".bindingProfile select").selectOption("green");
-  await page.getByRole("button", { name: "Without restart" }).click();
+  await expect(page.locator("dialog .bindingProfile")).toHaveCount(0);
+  await close(page);
+  await selectProfile(page, "green");
+  await target(page).click();
   await verifyForm(page, null, "green");
   await close(page);
   await selectProfile(page, "blue");

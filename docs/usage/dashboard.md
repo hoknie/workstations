@@ -33,6 +33,9 @@ regardless of search or status filters. Start respects the resolved autostart
 settings. Restart and stop include manually started resources. Command-only
 resources are excluded from stack controls.
 
+Select a group and a resource filter in either order to see their intersection.
+Multiple choices within each category match any of the selected options.
+
 Select one entry under **Groups**. The header switches from stack controls to
 **Start group**, **Restart group** and **Stop group**. Review the target list
 before confirming. Search, environment and status filters only change the list
@@ -74,19 +77,30 @@ and stops newly started resources in reverse order where supported. Existing
 dependencies and partially running Compose groups stay up. Completed data
 changes remain. Check remote SSH processes separately.
 
-After reload or reconnect the panel restores up to 400 recent events for the
+After reload or reconnect the panel restores the full event log for the
 active operation. The last result remains available until another operation
 finishes or the panel restarts. Each tab keeps 15 completed summaries across
-reloads. Save needed command output separately.
+reloads. Expand an entry in **Activity history** to fetch its full log.
+The dashboard server holds logs for its last 15 completed operations in
+memory. Restarting it clears the logs. Save needed command output separately.
 
 ## Choose where resources run
 
-- Compare profiles in **Environments** without activating them.
+- Compare profiles in **Environments**. Choose **Apply profile** to switch.
 - When switching, **Stop and start** replaces the running stack.
   **Without restart** changes the selection for future launches.
 - To move one resource, stop it first. Select its environment, choose
   **Manual binding**, then **Apply**. **Reset binding** restores both
   [profile settings](../configuration/README.md#choose-a-profile-or-override-one-resource).
+
+## Inspect a resource
+
+Open the resource name or its information button. **Process** shows the managed
+PID, owner, memory and descendants. **Containers** lists each Compose container,
+its networks, ports and mounts. Refresh the panel after external changes.
+Copy the log command from the workspace directory or use **Logs** in the UI.
+For a running container with shell access, copy **Shell** into a terminal.
+SSH commands include the configured host and port. The image must provide sh.
 
 ## Inspect launch variables
 

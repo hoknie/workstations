@@ -467,3 +467,13 @@ services:
     );
   }
 }
+
+test("apply a preview without leaving environments", async ({ stack }) => {
+  const { page } = await stack.open();
+  await open(page);
+  await pick(page, "green");
+  await page.getByRole("button", { name: "Apply profile" }).click();
+  await page.getByRole("button", { name: "Without restart" }).click();
+  await overview(page, "green", "green");
+  await expect(page).toHaveURL(/view=environments/);
+});

@@ -21,6 +21,14 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
       anchor.current = null;
     } else if (follow.current) el.scrollTop = el.scrollHeight;
   }, [rows, query, level, pages]);
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
     <div className="logView">
       <div className="logHeader">
