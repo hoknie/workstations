@@ -26,4 +26,4 @@ In a directory with a trusted `workspace.yaml`, run `ws config check`, then `ws 
 Choose **Start** for one service or **Start stack** for the selected profile.
 For a new project, [run your first service](docs/getting-started/first-service.md).
 
-[Guides](docs/README.md) | [CLI](docs/usage/cli.md) | [Dashboard](docs/usage/dashboard.md) | [Configuration](docs/configuration/README.md) | [Development](docs/development.md) | [Changelog](CHANGELOG.md)
+[Guides](docs/README.md) | [CLI](docs/usage/cli.md) | [Dashboard](docs/usage/dashboard.md) | [Configuration](docs/configuration/README.md) | [Development](docs/development.md) | [Roadmap](ROADMAP.md) | [Changelog](CHANGELOG.md)
