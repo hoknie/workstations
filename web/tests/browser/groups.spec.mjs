@@ -420,6 +420,10 @@ test("resource pairs and the operation log tail fit the drawer", async ({
       timeout: 15000,
     });
     await expect(panel.locator(".step")).toHaveCount(13);
+    await expect(panel.locator(".jobResources")).toHaveJSProperty(
+      "open",
+      false,
+    );
     await expect(panel.locator("pre")).toHaveCount(0);
     const tail = panel.locator(".logRow").last();
     await expect(tail).toBeInViewport({ ratio: 1 });
@@ -427,9 +431,8 @@ test("resource pairs and the operation log tail fit the drawer", async ({
     const height = await body.evaluate((el) => el.clientHeight);
     expect(height).toBeGreaterThan(400);
     await panel.locator(".jobSummary").click();
-    expect(await body.evaluate((el) => el.clientHeight)).toBeGreaterThan(
-      height,
-    );
+    await expect(panel.locator(".step").first()).toBeVisible();
+    expect(await body.evaluate((el) => el.clientHeight)).toBeLessThan(height);
     await panel.locator(".jobSummary").click();
     await page.setViewportSize({ width: 390, height: 700 });
     await expect(tail).toBeInViewport({ ratio: 1 });

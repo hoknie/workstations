@@ -265,6 +265,11 @@ for (const status of ["Done", "Error", "Cancelled"]) {
       await details(page);
       await run(page);
       await progress(page, ["begin"]);
+      await expect(dialog(page).locator(".jobResources")).toHaveJSProperty(
+        "open",
+        false,
+      );
+      await dialog(page).locator(".jobSummary").click();
       await dialog(page).locator(".stepFilter").click();
       await button(page, "Show all resources").click();
       await dialog(page).getByRole("button", { name: "Logs worker" }).click();
