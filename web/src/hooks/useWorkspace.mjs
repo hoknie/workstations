@@ -42,6 +42,7 @@ export function useWorkspace(token, { restore, setChecked }) {
   const [job, setJob] = useState(null);
   const [online, setOnline] = useState(false);
   const activeJob = job && !job.complete;
+  const [activity, setActivity] = useState([]);
   const [recovered, setRecovered] = useState(null);
   const selectionRequest = useRef(null);
   useEffect(() => {
@@ -102,6 +103,7 @@ export function useWorkspace(token, { restore, setChecked }) {
       switch (event.type) {
         case "ready": {
           flush();
+          setActivity(event.activity ?? []);
           setOnline(true);
           setAdminChange({});
           setError("");
@@ -164,6 +166,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           break;
         case "finished":
           flush();
+          setActivity(event.activity ?? []);
           setRecovered(null);
           if (event.action === "switch") refresh(true, null);
           else if (!busy.current) refresh();
@@ -360,6 +363,7 @@ export function useWorkspace(token, { restore, setChecked }) {
     loadEarlier,
     socket,
     job: useNamedJob(job, data),
+    activity,
     recovered: useNamedJob(recovered, data),
     online,
     activeJob,

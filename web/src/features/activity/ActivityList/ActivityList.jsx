@@ -46,7 +46,7 @@ export function ActivityList({ items, logs, canRead, workspace }) {
     <>
       <p>
         {t(
-          "Last {count} actions in this tab. Logs are available until the dashboard server restarts or newer actions replace them.",
+          "Last {count} operations in this workspace. History and logs are shared across dashboard sessions.",
           { count: activityLimit },
         )}
       </p>
@@ -57,15 +57,18 @@ export function ActivityList({ items, logs, canRead, workspace }) {
             <li key={item.id}>
               <button
                 className="activityRow"
+                data-operation={item.id}
                 aria-expanded={open}
                 onClick={() => setExpanded(open ? null : item.id)}
               >
                 <span className="activityHeading">
                   <strong>{formatTitle(item.title)}</strong>
                   <span>
-                    <time dateTime={new Date(item.finishedAt).toISOString()}>
-                      {timestamp.format(item.finishedAt)}
-                    </time>
+                    {item.finishedAt != null && (
+                      <time dateTime={new Date(item.finishedAt).toISOString()}>
+                        {timestamp.format(item.finishedAt)}
+                      </time>
+                    )}
                     {item.profile && " - " + item.profile}
                   </span>
                 </span>

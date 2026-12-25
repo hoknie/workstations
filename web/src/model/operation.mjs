@@ -64,7 +64,9 @@ export function namedOperation(job, titles) {
     const params = { ...error.params };
     for (const key of ["consumer", "context", "resource", "dependency"])
       if (params[key]) params[key] = label(params[key]);
-    return { ...error, params, cause: diagnostic(error.cause) };
+    const mapped = { ...error, params };
+    if (error.cause) mapped.cause = diagnostic(error.cause);
+    return mapped;
   }
   return {
     ...job,
@@ -84,4 +86,16 @@ export function operationOutput(job) {
         (message ? serverMessage(message) : cleanOutput(output)),
     )
     .join("\n");
+}
+
+export function taskTitle(job, data) {
+  // A resumed operation can arrive before the first workspace snapshot.
+  return job?.action === "action" &&
+    job.task &&
+    data &&
+    data.profile === job.profile
+    ? data.services
+        .find((s) => s.name === job.names[0])
+        ?.actions?.find((task) => task.id === job.task)?.name
+    : null;
 }

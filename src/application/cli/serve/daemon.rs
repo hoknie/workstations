@@ -91,7 +91,9 @@ pub async fn start(
         host,
         auth: format!("Bearer {token}"),
         station: Arc::new(Mutex::new(station)),
-        live: Default::default(),
+        live: crate::handlers::live::Hub::with_store(
+            infrastructure::storage::server::ActivityStore(socket.with_extension("activity.json")),
+        ),
         publication: Default::default(),
     };
     crate::kernel::publication::reconcile(&app).await?;

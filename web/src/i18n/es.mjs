@@ -195,8 +195,8 @@ export default {
   "Interface {host} - port {port}": "Interfaz {host} - puerto {port}",
   "Invalid request": "Solicitud no v\u00e1lida",
   "Language": "Idioma",
-  "Last {count} actions in this tab. Logs are available until the dashboard server restarts or newer actions replace them.":
-    "\u00daltimas {count} acciones de esta pesta\u00f1a. Los registros est\u00e1n disponibles hasta que se reinicie el servidor del panel o los sustituyan acciones m\u00e1s recientes.",
+  "Last {count} operations in this workspace. History and logs are shared across dashboard sessions.":
+    "\u00daltimas {count} operaciones de este espacio de trabajo. El historial y los registros se comparten entre sesiones del panel.",
   "Launch variables": "Variables de inicio",
   "Lines": "L\u00edneas",
   "Links": "Conexiones",
@@ -292,7 +292,9 @@ export default {
   "SSH local processes unsupported": "No se admiten procesos locales por SSH",
   "Scope": "Entorno",
   "Scopes": "Entornos",
+  "Search by environment name or ID": "Buscar por nombre o ID del entorno",
   "Search by name or visible value": "Buscar por nombre o valor visible",
+  "Search by profile name or ID": "Buscar por nombre o ID del perfil",
   "Search log lines": "Buscar en los registros",
   "Sections": "Secciones",
   "See {count} more in resource details":

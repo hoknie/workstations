@@ -91,9 +91,9 @@ async function reloadTabs(peer, { offline, reload }, counts) {
           .poll(() => peer.connections[tab], { timeout })
           .toBe(previous + 1);
         await peer[tab].restore(counts[tab]);
-        await expect(peer[tab].page.locator("nav .profile select")).toHaveValue(
-          "remote",
-        );
+        await expect(
+          peer[tab].page.locator("nav .profileTrigger"),
+        ).toHaveJSProperty("value", "remote");
       }
       await expect(peer[tab].page.locator(".logRow")).toHaveCount(0);
     }),
@@ -103,7 +103,10 @@ async function reloadTabs(peer, { offline, reload }, counts) {
 async function reconnect({ main, logs }, counts) {
   await Promise.all([main.restore(counts.main), logs.restore(counts.logs)]);
   for (const { page } of [main, logs])
-    await expect(page.locator("nav .profile select")).toHaveValue("remote");
+    await expect(page.locator("nav .profileTrigger")).toHaveJSProperty(
+      "value",
+      "remote",
+    );
 }
 
 // Keep the second socket gated until the first tab renders the current policy.
@@ -113,16 +116,16 @@ async function restoreFirst(peer, outage, counts, state) {
   const second = first === "main" ? "logs" : "main";
   const sessions = peer.connections[second];
   await peer[first].restore(counts[first]);
-  await expect(peer[first].page.locator("nav .profile select")).toHaveValue(
-    "remote",
-  );
+  await expect(
+    peer[first].page.locator("nav .profileTrigger"),
+  ).toHaveJSProperty("value", "remote");
   if (first === "main") await checkResources(peer.main.page, state);
   else await checkLogs(peer.logs, state, counts.logs > 0);
   expect(peer.connections[second]).toBe(sessions);
   const page = peer[second].page;
   if (outage.reload.includes(second))
     await expect(page.locator("main.loading")).toBeVisible();
-  else await expect(page.locator("nav .profile select")).toBeDisabled();
+  else await expect(page.locator("nav .profileTrigger")).toBeDisabled();
 }
 
 async function restrict({ admin, api, key, ws, issue }, scenario) {

@@ -27,7 +27,7 @@ async function bundlePages() {
 
         export { locale, switchLanguage, subscribeLanguage } from "#i18n";
         export { formatTitle, operation } from "#model/operation";
-        export { serializeActivity, restoreActivity } from "#model/activity";
+        export { activityItems } from "#model/activity";
       `,
       resolveDir: fileURLToPath(new URL(".", import.meta.url)),
     },
@@ -162,7 +162,9 @@ test("language changes update existing views and summaries without navigation", 
     names: ["worker"],
     finishedAt: 42,
   });
-  const [summary] = ui.restoreActivity(ui.serializeActivity([job]));
+  const [summary] = ui.activityItems([
+    { ...job, events: job.events.filter((e) => e.stage !== "log") },
+  ]);
   const selected = {
     name: "worker",
     kind: "app",
@@ -262,7 +264,9 @@ test("status hints, history and expanded progress translate at render time", () 
     },
   });
   const timeline = createElement(ui.Timeline, { job, canRead: () => true });
-  const items = ui.restoreActivity(ui.serializeActivity([job]));
+  const items = ui.activityItems([
+    { ...job, events: job.events.filter((e) => e.stage !== "log") },
+  ]);
   const history = createElement(ui.ActivityList, { items });
   const restored = createElement(ui.Timeline, {
     job: items[0],

@@ -233,8 +233,11 @@ pub(in crate::handlers) async fn dispatch(
             }
             Err(e) => Err(e),
         };
-        app.live.finish(&result);
-        result
+        tokio::task::spawn_blocking(move || {
+            app.live.finish(&result);
+            result
+        })
+        .await?
     })
     .await?
 }

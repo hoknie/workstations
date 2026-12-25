@@ -18,7 +18,7 @@ import ru from "#i18n/ru";
 import { states } from "#i18n/states";
 import zh from "#i18n/zh";
 
-import { restoreActivity, serializeActivity } from "#model/activity";
+import { activityItems } from "#model/activity";
 import { actions, formatTitle, operationOutput } from "#model/operation";
 import { filters, labels } from "#model/status";
 import { groups, methods } from "#model/workspace";
@@ -148,10 +148,8 @@ test("all server codes have dashboard translations and matching parameters", () 
     );
     if (code === "operation_denied") params.operation = "start";
     const error = { code, params };
-    const raw = serializeActivity([
-      { id: "one", title: "test", finishedAt: 1, error, resources: new Map() },
-    ]);
-    assert.deepEqual(restoreActivity(raw)[0].error, error);
+    const [item] = activityItems([{ id: "one", action: "up", error }]);
+    assert.deepEqual(item.error, error);
     for (const lang of Object.keys(languages)) {
       try {
         switchLanguage(lang);

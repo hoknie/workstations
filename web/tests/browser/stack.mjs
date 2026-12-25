@@ -138,10 +138,8 @@ export async function openTab(context, address, profileId = "test", onFrame) {
     disconnect = () => Promise.all([client.close(), server.close()]);
   });
   await page.goto(address);
-  const profile = page.locator(
-    'nav .profile select, .detailPage select[aria-label="Profile"], .mapFilters select[aria-label="Profile"]',
-  );
-  await expect(profile).toHaveValue(profileId);
+  const profile = page.locator(".profileSwitcher .profileTrigger");
+  await expect(profile).toHaveJSProperty("value", profileId);
   return {
     page,
     // Delay one real reply while other frames continue to reach the page.
@@ -181,4 +179,11 @@ export async function openTab(context, address, profileId = "test", onFrame) {
       expect(loads).toBe(1 + Number(reloads));
     },
   };
+}
+
+export async function chooseProfile(page, id) {
+  await page.locator(".profileSwitcher .profileTrigger").click();
+  await page
+    .locator('.profileSwitcher [role=option][data-id="' + id + '"]')
+    .click();
 }

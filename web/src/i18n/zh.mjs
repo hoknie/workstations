@@ -205,8 +205,8 @@ export default {
   "Interface {host} - port {port}": "\u63a5\u53e3 {host} - \u7aef\u53e3 {port}",
   "Invalid request": "\u8bf7\u6c42\u65e0\u6548",
   "Language": "\u8bed\u8a00",
-  "Last {count} actions in this tab. Logs are available until the dashboard server restarts or newer actions replace them.":
-    "\u672c\u6807\u7b7e\u9875\u6700\u8fd1\u7684 {count} \u6b21\u64cd\u4f5c\u3002\u65e5\u5fd7\u4f1a\u4fdd\u7559\u5230\u9762\u677f\u670d\u52a1\u5668\u91cd\u542f\u6216\u88ab\u65b0\u64cd\u4f5c\u66ff\u6362\u3002",
+  "Last {count} operations in this workspace. History and logs are shared across dashboard sessions.":
+    "\u6b64\u5de5\u4f5c\u533a\u6700\u8fd1\u7684 {count} \u6b21\u64cd\u4f5c\u3002\u6240\u6709\u9762\u677f\u4f1a\u8bdd\u5171\u4eab\u5386\u53f2\u8bb0\u5f55\u548c\u65e5\u5fd7\u3002",
   "Launch variables": "\u542f\u52a8\u53d8\u91cf",
   "Lines": "\u884c\u6570",
   "Links": "\u5173\u8054",
@@ -312,8 +312,12 @@ export default {
     "\u4e0d\u652f\u6301\u901a\u8fc7 SSH \u8fd0\u884c\u672c\u5730\u8fdb\u7a0b",
   "Scope": "\u73af\u5883",
   "Scopes": "\u73af\u5883",
+  "Search by environment name or ID":
+    "\u6309\u73af\u5883\u540d\u79f0\u6216 ID \u641c\u7d22",
   "Search by name or visible value":
     "\u6309\u540d\u79f0\u6216\u53ef\u89c1\u503c\u641c\u7d22",
+  "Search by profile name or ID":
+    "\u6309\u914d\u7f6e\u540d\u79f0\u6216 ID \u641c\u7d22",
   "Search log lines": "\u641c\u7d22\u65e5\u5fd7",
   "Sections": "\u680f\u76ee",
   "See {count} more in resource details":

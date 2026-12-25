@@ -15,6 +15,7 @@ import { ResourceNode } from "#pages/map/ResourceNode";
 
 import { ProfileSelector } from "#features/resources/ProfileSelector";
 
+import { SearchPicker } from "#ui/SearchPicker";
 import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
@@ -176,18 +177,32 @@ export function Diagram({ storageKey, workspace, inspect }) {
         {t("Resources")} - {nodes.length} - {t("Links")} - {edges.length}
       </p>
       <div className="mapFilters">
-        <label>
+        <div className="mapProfile">
           {t("Profile")}
           <ProfileSelector workspace={workspace} />
-        </label>
-        <label>
+        </div>
+        <div className="mapEnvironment">
           {t("Environment")}
-          <Select
+          <SearchPicker
             icon={Globe}
-            aria-label={t("Environment")}
+            label={t("Environment")}
+            searchLabel={t("Search by environment name or ID")}
             value={scope}
-            onChange={(e) => {
-              const next = e.target.value;
+            items={[
+              { id: "", name: t("All environments") },
+              ...(data.scopes ?? []).map(({ id, name }) => ({
+                id,
+                name,
+                count: data.services.filter((row) => row.scope === id).length,
+              })),
+            ]}
+            formatValue={({ id, name, count }) =>
+              id ? (name || id) + " (" + count + ")" : name
+            }
+            renderMeta={({ count }) =>
+              count != null && <small>({count})</small>
+            }
+            onSelect={(next) => {
               setScope(next);
               setPicked("");
               try {
@@ -199,16 +214,8 @@ export function Diagram({ storageKey, workspace, inspect }) {
               setFocus("");
               setHover(null);
             }}
-          >
-            <option value="">{t("All environments")}</option>
-            {data.scopes?.map((s) => (
-              <option value={s.id} key={s.id}>
-                {s.name || s.id} (
-                {data.services.filter((r) => r.scope === s.id).length})
-              </option>
-            ))}
-          </Select>
-        </label>
+          />
+        </div>
       </div>
       <div className="mapToolbar">
         <Select

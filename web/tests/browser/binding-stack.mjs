@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test as base } from "playwright/test";
 
+import { chooseProfile } from "./stack.mjs";
 import { openTab, readPids, waitForStart, withStack } from "./stack.mjs";
 
 const workspace = `
@@ -60,7 +61,7 @@ const defaults = {
 const names = { east: "East", west: "West", north: "North" };
 const methods = { command: "Command", local: "Process" };
 const manual = { scope: "north", control: "command" };
-const profile = (page) => page.locator("nav .profile select");
+const profile = (page) => page.locator("nav .profileTrigger");
 const target = (page, id = "worker") =>
   page.locator('[data-resource="' + id + '"]').locator(".target");
 const form = (page) => page.locator(".binding");
@@ -74,7 +75,7 @@ const close = (page) =>
 
 async function verify(page, binding, id = "blue") {
   const effective = { ...defaults[id], ...binding };
-  await expect(profile(page)).toHaveValue(id);
+  await expect(profile(page)).toHaveJSProperty("value", id);
   await expect(target(page).locator(":scope > span")).toContainText(
     names[effective.scope],
   );
@@ -118,9 +119,9 @@ async function change(page, binding) {
   await close(page);
 }
 async function selectProfile(page, id) {
-  await profile(page).selectOption(id);
+  await chooseProfile(page, id);
   await page.getByRole("button", { name: "Without restart" }).click();
-  await expect(profile(page)).toHaveValue(id);
+  await expect(profile(page)).toHaveJSProperty("value", id);
 }
 
 export {

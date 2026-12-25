@@ -109,14 +109,14 @@
   overflow-wrap: anywhere;
   padding: var(--compact-padding);
 }
-.facts .selectField select {
+.facts .profileTrigger {
   font-size: var(--text-body);
   min-height: var(--control-sm);
   line-height: var(--control-inner-sm);
 }
 
 @media (max-width: 520px) {
-  .facts > div:has(.selectField) {
+  .facts > div:has(.profileTrigger) {
     grid-column: 1 / -1;
   }
 }

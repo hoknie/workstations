@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base } from "playwright/test";
 
+import { chooseProfile } from "./stack.mjs";
 import { openTab, withStack } from "./stack.mjs";
 
 const workspace = `
@@ -80,12 +81,12 @@ const test = base.extend({
     }),
 });
 
-const profile = (page) => page.locator("nav .profile select");
+const profile = (page) => page.locator("nav .profileTrigger");
 const dialog = (page) => page.getByRole("dialog");
 const cancel = (page) => dialog(page).locator(".cancelJob");
 
 async function begin(page, id = "green") {
-  await profile(page).selectOption(id);
+  await chooseProfile(page, id);
   await dialog(page).getByRole("button", { name: "Stop and start" }).click();
 }
 
@@ -133,7 +134,7 @@ async function verifyResult(stack, pages, abort) {
     );
     await expect(current.locator(".liveBar")).toHaveCount(0);
     await logs(current, abort ? 2 : 3);
-    await expect(profile(current)).toHaveValue("green");
+    await expect(profile(current)).toHaveJSProperty("value", "green");
     await expect(profile(current)).toBeEnabled();
   }
   const status = stack.status();
@@ -228,12 +229,12 @@ test("dismiss or select without restarting running processes", async ({
   stack,
 }) => {
   const { page } = await stack.open();
-  await profile(page).selectOption("green");
+  await chooseProfile(page, "green");
   await dialog(page).getByRole("button", { name: "Close" }).click();
-  await expect(profile(page)).toHaveValue("blue");
-  await profile(page).selectOption("green");
+  await expect(profile(page)).toHaveJSProperty("value", "blue");
+  await chooseProfile(page, "green");
   await dialog(page).getByRole("button", { name: "Without restart" }).click();
-  await expect(profile(page)).toHaveValue("green");
+  await expect(profile(page)).toHaveJSProperty("value", "green");
   expect(stack.trace()).toEqual(["start-blue", "worker-blue"]);
   expect(stack.status().services.map((s) => s.state)).toEqual([
     "running",
@@ -254,7 +255,7 @@ test("@golden switch back and remember the source profile after reload", async (
   await begin(page, "blue");
   await expect(dialog(page).locator(".phase")).toHaveText("Done");
   await page.reload();
-  await expect(profile(page)).toHaveValue("blue");
+  await expect(profile(page)).toHaveJSProperty("value", "blue");
   expect(stack.status().profile).toBe("blue");
   expect(stack.trace()).toEqual([
     ...start,
@@ -280,7 +281,7 @@ test("cancel during shutdown before the profile changes", async ({ stack }) => {
   ).toHaveCount(1);
   await cancel(page).click();
   await expect(dialog(page).locator(".phase")).toHaveText("Cancelled");
-  await expect(profile(page)).toHaveValue("blue");
+  await expect(profile(page)).toHaveJSProperty("value", "blue");
   expect(stack.trace()).toEqual(["start-blue", "worker-blue"]);
   expect(stack.status().services.map((s) => s.state)).toEqual([
     "running",

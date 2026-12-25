@@ -2,8 +2,9 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { Layers } from "lucide-react";
 
+import { ProfilePicker } from "#features/resources/ProfilePicker";
+
 import { Drawer } from "#ui/Drawer";
-import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
@@ -67,21 +68,19 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
           {t("Apply profile")}
         </button>
       ) : (
-        <Select
-          icon={Layers}
-          aria-label={t("Profile")}
-          disabled={!!pending || activeJob || !online}
+        <ProfilePicker
+          profiles={
+            data.default_profile
+              ? data.profiles
+              : [{ id: "", name: t("Default") }, ...data.profiles]
+          }
           value={data.profile}
-          onChange={(e) => selectProfile(e.target.value)}
-        >
-          {!data.default_profile && <option value="">{t("Default")}</option>}
-          {data.profiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name || p.id}
-              {p.id === data.default_profile ? " - " + t("Default") : ""}
-            </option>
-          ))}
-        </Select>
+          active={data.profile}
+          defaultId={data.default_profile}
+          disabled={disabled || !!pending || activeJob || !online}
+          onSelect={selectProfile}
+          switcher
+        />
       )}
     </>
   );

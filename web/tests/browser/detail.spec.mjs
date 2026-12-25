@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test as base } from "playwright/test";
 
 import { close, save, target } from "./binding-stack.mjs";
+import { chooseProfile } from "./stack.mjs";
 import { openTab, withStack } from "./stack.mjs";
 
 const policy = "public: [DISPLAY, EMPTY, STAGE, LABEL, PIN]\n  private: [PIN]";
@@ -66,7 +67,7 @@ const row = (page, key) =>
     .locator("dl > div")
     .filter({ has: page.locator("dt code").getByText(key, { exact: true }) });
 const search = (page) => variables(page).getByRole("searchbox");
-const profile = (page) => page.locator(".facts select[aria-label=Profile]");
+const profile = (page) => page.locator(".facts .profileTrigger");
 const link = (page, id) => page.locator('.relatedResource[title="' + id + '"]');
 const follow = (page, id) => link(page, id).click();
 const delayedValue = (event) =>
@@ -149,7 +150,7 @@ test("identity, tags, endpoints, controls and variable sources", async ({
     /test/,
     "16401",
   ]);
-  await expect(profile(page)).toHaveValue("test");
+  await expect(profile(page)).toHaveJSProperty("value", "test");
   await expect(page.locator(".endpoint a")).toHaveText([
     "http://127.0.0.1:16401/health",
     "https://example.invalid/manual",
@@ -453,9 +454,9 @@ async function deliver(page, release) {
 }
 
 async function switchProfile(page, id) {
-  await profile(page).selectOption(id);
+  await chooseProfile(page, id);
   await button(page, "Without restart").click();
-  await expect(profile(page)).toHaveValue(id);
+  await expect(profile(page)).toHaveJSProperty("value", id);
 }
 for (const stage of ["list", "pending reveal", "revealed"]) {
   for (const exit of [

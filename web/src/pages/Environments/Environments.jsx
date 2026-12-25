@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { iconFor } from "#features/resources/icons";
+import { ProfilePicker } from "#features/resources/ProfilePicker";
 import { ProfileSelector } from "#features/resources/ProfileSelector";
 
 import { serverMessage, t } from "#i18n";
@@ -77,6 +78,13 @@ export function Environments({ workspace, inspect }) {
             {t("Profiles")}
             <small>{profiles.length}</small>
           </h2>
+          <ProfilePicker
+            profiles={profiles}
+            value={profile}
+            active={data.profile}
+            defaultId={data.default_profile}
+            onSelect={select}
+          />
           <div className="profileOptions">
             {profiles.map((item) => (
               <button
@@ -105,6 +113,9 @@ export function Environments({ workspace, inspect }) {
                 {t("Profile scope")} ·{" "}
                 {scopeName(active ? data.target : selected?.scope)}
               </small>
+              {!active && (
+                <p>{t("Resource details open in the active profile.")}</p>
+              )}
             </div>
             {!active && (
               <ProfileSelector
@@ -114,9 +125,6 @@ export function Environments({ workspace, inspect }) {
               />
             )}
           </div>
-          {!active && (
-            <p>{t("Resource details open in the active profile.")}</p>
-          )}
           {!online ? (
             <p role="status">{t("Disconnected")}</p>
           ) : (

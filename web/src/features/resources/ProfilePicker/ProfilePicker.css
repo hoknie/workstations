@@ -1,0 +1,18 @@
+.profileSwitcher {
+  width: 100%;
+}
+.profileSwitcher .profileTrigger {
+  background: var(--surface);
+  border: var(--border-width) solid var(--line-control);
+  gap: var(--space-8);
+  padding: 0 var(--space-10);
+}
+.profileSwitcher .pickerMenu {
+  min-width: min(320px, 90vw);
+  font-size: var(--text-body);
+  font-weight: var(--weight-normal);
+  overflow-wrap: anywhere;
+}
+.facts .pickerMenu {
+  min-width: min(320px, 80vw);
+}

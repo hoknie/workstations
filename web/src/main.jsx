@@ -18,10 +18,10 @@ const local = document.documentElement.hasAttribute("data-local-session");
 const token = local
   ? localSession
   : location.hash.slice(1) || sessionStorage.getItem("key");
-if (local) {
-  if (sessionStorage.getItem("key")) sessionStorage.removeItem("ws.activity");
-  sessionStorage.removeItem("key");
-} else if (location.hash) {
+sessionStorage.removeItem("ws.activity");
+if (local) sessionStorage.removeItem("key");
+else if (location.hash) sessionStorage.setItem("key", token);
+if (location.hash) {
   if (token !== sessionStorage.getItem("key"))
     sessionStorage.removeItem("ws.activity");
   sessionStorage.setItem("key", token);

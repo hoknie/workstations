@@ -79,10 +79,12 @@ changes remain. Check remote SSH processes separately.
 
 After reload or reconnect the panel restores the full event log for the
 active operation. The last result remains available until another operation
-finishes or the panel restarts. Each tab keeps 15 completed summaries across
-reloads. Expand an entry in **Activity history** to fetch its full log.
-The dashboard server holds logs for its last 15 completed operations in
-memory. Restarting it clears the logs. Save needed command output separately.
+finishes or the panel restarts. Open **Activity history** from any authenticated
+dashboard session for this workspace. Expand an entry to fetch its full log.
+The last 15 completed operations survive tab closure and dashboard restarts.
+Logs can contain sensitive output. The owner-only archive lives at
+`~/.ws-ui/<workspace-hash>.activity.json`. Stop the dashboard before deleting
+the archive to clear it. Save separate command results if needed.
 
 ## Choose where resources run
 

@@ -63,6 +63,20 @@
   gap: var(--space-6);
   padding: var(--space-4) var(--space-2);
 }
+.scopeHeading > div {
+  flex: 1 1 var(--placement-width);
+  min-width: 0;
+}
+.scopeHeading p {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-body);
+}
+.scopeList > p {
+  margin: 0;
+}
+.profileBrowser .profilePreview {
+  display: none;
+}
 .scopeTitle {
   display: flex;
   align-items: center;
@@ -133,17 +147,23 @@
   .environmentLayout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .profileOptions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .pageGrid .profileBrowser {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-12);
+    padding: var(--space-12) var(--space-16);
   }
-  .profileOptions button {
-    border-color: var(--line);
-    padding: var(--space-9);
-    align-content: start;
+  .profileBrowser .profilePreview {
+    display: block;
+  }
+  .profileOptions {
+    display: none;
   }
 }
 @media (max-width: 440px) {
-  .profileOptions {
+  .pageGrid .profileBrowser {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
   }
 }

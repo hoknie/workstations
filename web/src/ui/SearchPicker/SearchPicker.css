@@ -1,0 +1,65 @@
+.searchPicker {
+  position: relative;
+  min-width: 0;
+}
+.pickerTrigger {
+  width: 100%;
+  justify-content: space-between;
+  min-height: var(--select-height);
+  box-shadow: var(--shadow-control);
+  color: var(--ink);
+}
+.pickerTrigger span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pickerTrigger[aria-expanded="true"] svg:last-child {
+  rotate: 180deg;
+}
+.pickerMenu {
+  position: absolute;
+  inset: calc(100% + var(--space-5)) 0 auto;
+  z-index: 5;
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-10);
+  box-shadow: var(--shadow-popover);
+}
+.pickerMenu [role="listbox"] {
+  max-height: min(320px, 38dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: var(--space-8);
+}
+.pickerMenu [role="option"],
+.pickerMenu [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  padding: var(--space-10);
+  border-radius: var(--radius-badge);
+}
+.pickerMenu [role="option"] {
+  cursor: pointer;
+  color: var(--ink);
+}
+.pickerMenu [role="option"]:hover,
+.pickerMenu .highlighted {
+  background: var(--pale);
+  color: var(--accent);
+}
+.pickerMenu [role="option"] svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+
+.pickerTrigger > svg:first-child {
+  color: var(--accent);
+}
+.pickerTrigger span {
+  flex: 1;
+  text-align: left;
+}

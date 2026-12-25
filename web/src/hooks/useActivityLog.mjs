@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { useNamedJob } from "#hooks/useNamedJob";
-
 export function useActivityLog(item, workspace) {
   const [reply, setReply] = useState(null);
   const id = item?.restored ? item.id : null;
-  const { online, socket, data } = workspace ?? {};
+  const { online, socket } = workspace ?? {};
   useEffect(() => {
     if (!id || !online) return;
     let current = true;
@@ -29,7 +27,7 @@ export function useActivityLog(item, workspace) {
     [id, item, reply],
   );
   return {
-    job: useNamedJob(restored, data) ?? item,
+    job: restored ?? item,
     loading: id && online && reply?.id !== id,
   };
 }

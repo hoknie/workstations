@@ -17,8 +17,11 @@ const summary = "Summary without command output or logs";
 const close = (page) => button(page, "Close").click();
 const back = (page) => button(page, "Back to resources").click();
 const saved = (page) =>
-  page.evaluate(() =>
-    JSON.parse(globalThis.sessionStorage.getItem("ws.activity") || "[]"),
+  rows(page).evaluateAll((items) =>
+    items.map((el) => ({
+      id: el.dataset.operation,
+      finishedAt: Date.parse(el.querySelector("time").dateTime),
+    })),
   );
 const open = (page) => page.locator(".activityButton").click();
 const names = (page) => rows(page).locator("strong");
@@ -139,7 +142,7 @@ for (const status of ["Done", "Error", "Cancelled"]) {
           const a = await stack.open();
           await details(a.page);
           await invoke(a.page, "Quick check");
-          // The later tab must not inherit the earlier tab's private history.
+          // A late subscriber receives the same workspace history.
           const b = await stack.open();
           await run(a.page);
           await progress(a.page, ["begin"]);
@@ -147,7 +150,7 @@ for (const status of ["Done", "Error", "Cancelled"]) {
           await back(a.page);
           const tabs = [a, b];
           const pair = [first, second];
-          const prior = [["Quick check"], []];
+          const prior = [["Quick check"], ["Quick check"]];
           for (const [i, tab] of tabs.entries()) {
             await history(tab.page, prior[i]);
             if (i === 0) {
@@ -205,7 +208,11 @@ for (const status of ["Done", "Error", "Cancelled"]) {
             if (i === 0) await record(page, 1, "Done", reset);
             const entries = await saved(page);
             expect(entries).toHaveLength(titles.length);
-            expect(JSON.stringify(entries)).not.toContain("action-");
+            expect(
+              await page.evaluate(() =>
+                globalThis.sessionStorage.getItem("ws.activity"),
+              ),
+            ).toBeNull();
             await page.reload();
             await history(page, titles);
             await record(page, 0, status, true);
@@ -349,7 +356,7 @@ test("restored summaries and current output stay separate across multiple reload
   }
 });
 
-test("a closed tab leaves no history for a newly opened tab", async ({
+test("a newly opened tab keeps the workspace log after the original tab closes", async ({
   stack,
 }) => {
   const { page } = await stack.open();
@@ -357,8 +364,9 @@ test("a closed tab leaves no history for a newly opened tab", async ({
   await invoke(page, "Quick check");
   await page.close();
   const next = await stack.open();
-  await history(next.page, []);
-  expect(await saved(next.page)).toEqual([]);
+  await history(next.page, ["Quick check"]);
+  await record(next.page, 0, "Done", true);
+  await logs(next.page, ["quick"]);
 });
 
 test("malformed stored history does not block the next real completion", async ({

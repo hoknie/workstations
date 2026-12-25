@@ -1,5 +1,6 @@
 use crate::handlers::request::workspace::Input;
 use anyhow::{Context, Result, ensure};
+use infrastructure::storage::server::ActivityStore;
 use serde_json::{Value, json};
 use std::sync::{
     Arc, Mutex,
@@ -14,6 +15,7 @@ use super::{operation::Operation, state::State};
 #[derive(Clone)]
 pub(crate) struct Hub {
     state: Arc<Mutex<State>>,
+    store: Option<ActivityStore>,
     events: broadcast::Sender<Value>,
     bindings: watch::Sender<()>,
 }
@@ -22,6 +24,7 @@ impl Default for Hub {
     fn default() -> Self {
         Self {
             state: Default::default(),
+            store: None,
             events: broadcast::channel(512).0,
             bindings: watch::channel(()).0,
         }
@@ -29,6 +32,27 @@ impl Default for Hub {
 }
 
 impl Hub {
+    pub fn with_store(store: ActivityStore) -> Self {
+        let logs = store.load().unwrap_or_else(|err| {
+            eprintln!("Cannot restore activity logs: {err}");
+            Default::default()
+        });
+        Self {
+            store: Some(store),
+            state: Arc::new(Mutex::new(State {
+                logs: logs
+                    .into_iter()
+                    .map(|(mut summary, events)| {
+                        Operation::include_stages(&mut summary, &events);
+                        (summary, Arc::new(events))
+                    })
+                    .collect(),
+                ..Default::default()
+            })),
+            ..Default::default()
+        }
+    }
+
     pub fn watch_bindings(&self) -> watch::Receiver<()> {
         self.bindings.subscribe()
     }
@@ -61,6 +85,7 @@ impl Hub {
             Some(snapshot)
         });
         let mut ready = json!({"type":"ready"});
+        ready["activity"] = state.activity();
         ready["active"] = active.unwrap_or(Value::Null);
         ready["completed"] = completed.unwrap_or(Value::Null);
         (ready, self.events.subscribe())
@@ -68,16 +93,13 @@ impl Hub {
 
     pub fn activity_events(&self, id: &str) -> Value {
         let state = self.state.lock().unwrap();
-        if let Some((op, _)) = &state.completed
-            && op.id == id
-        {
-            return Value::Array(op.history.clone());
-        }
         state
-            .earlier
+            .logs
             .iter()
-            .find(|(key, _)| key == id)
-            .map_or(Value::Null, |(_, events)| Value::Array(events.clone()))
+            .find(|(summary, _)| summary["id"] == id)
+            .map_or(Value::Null, |(_, events)| {
+                Value::Array(events.as_ref().clone())
+            })
     }
 
     pub fn begin(
@@ -102,7 +124,7 @@ impl Hub {
         state.current = Some(Operation {
             id,
             start,
-            history: Vec::new(),
+            history: Arc::default(),
             cancel: cancel.clone(),
         });
         Ok(cancel)
@@ -137,12 +159,27 @@ impl Hub {
         let msg = message.into();
         let event = json!({"type":"progress","id":op.id,"resource":resource,"stage":stage,"message":msg,
                 "time":infrastructure::log_capture::utc_time()});
-        op.history.push(event.clone());
+        Arc::make_mut(&mut op.history).push(event.clone());
 
         let _ = self.events.send(event);
     }
 
     pub fn finish(&self, result: &Result<Value>) {
+        // Keep the operation busy until the archive is committed. No disk I/O
+        // under the hub lock. Keep the command result out of the archive.
+        let logs = {
+            let state = self.state.lock().unwrap();
+            let Some(op) = &state.current else { return };
+            let mut logs = state.logs.clone();
+            logs.push_front((op.summary(result), op.history.clone()));
+            logs.truncate(ActivityStore::LIMIT);
+            logs
+        };
+        if let Some(store) = &self.store
+            && let Err(err) = store.save(&logs)
+        {
+            eprintln!("Cannot save activity logs: {err}");
+        }
         let mut state = self.state.lock().unwrap();
         if let Some(op) = state.current.take() {
             let mut event = json!({"type":"finished","id":op.id,"action":op.start["action"],"cancelled":op.cancel.load(Ordering::Acquire) && result.is_err()});
@@ -150,11 +187,9 @@ impl Hub {
                 Ok(data) => event["data"] = data.clone(),
                 Err(e) => event["error"] = json!(Diagnostic::from_error(e)),
             }
-            // Match the dashboard's 15 entries. Only the newest needs a resume result.
-            if let Some((previous, _)) = state.completed.replace((op, event.clone())) {
-                state.earlier.push_front((previous.id, previous.history));
-                state.earlier.truncate(14);
-            }
+            state.logs = logs;
+            event["activity"] = state.activity();
+            state.completed = Some((op, event.clone()));
             let _ = self.events.send(event);
         }
     }
@@ -180,6 +215,13 @@ mod tests {
             hub.finish(&Ok(json!({"output":"result only"})));
             ids.push(id);
         }
+        let (ready, _) = hub.subscribe(None);
+        let history = ready["activity"].as_array().unwrap();
+        assert_eq!(history.len(), 15);
+        assert_eq!(history[0]["id"], ids[15]);
+        assert!(history[0]["finishedAt"].is_number());
+        assert!(!ready.to_string().contains("result only"));
+        assert!(!ready.to_string().contains("run 15"));
         assert!(hub.activity_events(&ids[0]).is_null());
         for (index, id) in ids.iter().enumerate().skip(1) {
             let events = hub.activity_events(id);

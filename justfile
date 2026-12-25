@@ -114,4 +114,4 @@ _check:
     @just _docs-check
     @just _web-check
     @node --test web/tests/*.test.mjs web/tooling/*.test.mjs
-    @node --test tests/release.test.mjs tests/vscode.test.mjs tests/test-run.test.mjs
+    @node --test tests/nightly.test.mjs tests/release.test.mjs tests/vscode.test.mjs tests/test-run.test.mjs

@@ -57,10 +57,10 @@ export function Sidebar({ workspace, selection, choices }) {
   return (
     <>
       <nav>
-        <label className="profile">
+        <div className="profile">
           {t("Profile")}
           <ProfileSelector workspace={workspace} />
-        </label>
+        </div>
         <button
           className="mobile"
           aria-expanded={menu}

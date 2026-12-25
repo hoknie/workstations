@@ -61,7 +61,7 @@ export function App({ token }) {
     run,
   } = workspace;
   const [route, visit] = usePage(setPanel);
-  const historyItems = useActivity(job, workspace.recovered);
+  const historyItems = useActivity(workspace);
   const bar = (open) => (
     <LiveBar job={job} open={open} cancel={cancel} online={online} />
   );

@@ -12,11 +12,19 @@ import {
   target,
   test,
 } from "./binding-stack.mjs";
+import { chooseProfile } from "./stack.mjs";
 import { openTab, withStack } from "./stack.mjs";
 
 const options = (page) => page.locator(".profileOptions button");
 const option = (page, id) => options(page).filter({ hasText: id });
-const pick = (page, id) => option(page, id).click();
+const picker = (page) => page.locator(".profileTrigger");
+async function pick(page, id) {
+  await expect(page.locator(".profileBrowser")).toBeVisible();
+  if (await picker(page).isVisible()) {
+    await picker(page).click();
+    await page.getByRole("option").filter({ hasText: id }).click();
+  } else await option(page, id).click();
+}
 const details = (page, id) =>
   page.getByRole("button", { name: "Details - " + id, exact: true });
 const back = (page) =>
@@ -49,9 +57,21 @@ async function overview(
   await expect(
     page.locator(".profileOptions button:has(.activeProfile) code"),
   ).toHaveText(active);
-  await expect(
-    option(page, "blue").getByText("Default", { exact: true }),
-  ).toBeVisible();
+  if (await picker(page).isVisible()) {
+    await expect(picker(page)).toContainText(selected);
+    await picker(page).click();
+    await expect(
+      page.getByRole("option").filter({ hasText: "blue" }),
+    ).toContainText("Default");
+    await expect(
+      page.getByRole("option").filter({ hasText: active }),
+    ).toContainText("Active profile");
+    await page.keyboard.press("Escape");
+  } else {
+    await expect(
+      option(page, "blue").getByText("Default", { exact: true }),
+    ).toBeVisible();
+  }
   await expect(page.locator(".scopeHeading h2")).toHaveText(selected);
   const { scope, control } = defaults[selected];
   await expect(page.locator(".scopeHeading small")).toContainText(names[scope]);
@@ -136,8 +156,8 @@ for (const selected of ["blue", "green"]) {
             " - " + id,
           );
           await expect(
-            page.locator(".detailPage select[aria-label=Profile]"),
-          ).toHaveValue("blue");
+            page.locator(".detailPage .profileTrigger"),
+          ).toHaveJSProperty("value", "blue");
           await expect(page.locator(".facts .environmentButton")).toContainText(
             "East",
           );
@@ -438,7 +458,7 @@ services:
               card(page, preview ? "west" : "east").locator("li"),
             ).toHaveCount(1);
             if (mode !== "live") await tab.interrupt();
-            await editor.locator("nav .profile select").selectOption("green");
+            await chooseProfile(editor, "green");
             await editor
               .getByRole("button", { name: "Stop and start" })
               .click();
@@ -477,3 +497,153 @@ test("apply a preview without leaving environments", async ({ stack }) => {
   await overview(page, "green", "green");
   await expect(page).toHaveURL(/view=environments/);
 });
+
+const profiles = Array.from(
+  { length: 30 },
+  (_, i) => `  p${i}: {scope: local, name: "Profile ${i}"}`,
+).join("\n");
+const manyProfiles = `
+version: 1
+scopes:
+  default: local
+  registry:
+    local: {type: local, read_only: false}
+default_profile: p0
+profiles:
+${profiles}
+services:
+  worker:
+    control: {local: {read_only: false, run: 'exec sleep 120'}}
+`;
+
+base(
+  "compact preview keeps 30 profiles above the resource list",
+  async ({ page }) => {
+    await withStack(manyProfiles, null, async ({ address }) => {
+      await page.setViewportSize({ width: 652, height: 854 });
+      await page.goto(address);
+      await expect(page.locator("header")).toBeVisible();
+      await open(page);
+      const search = page.getByRole("combobox", {
+        name: "Search by profile name or ID",
+      });
+      const results = page.getByRole("listbox").getByRole("option");
+      await picker(page).click();
+      await expect(results).toHaveCount(30);
+      await expect(search).toBeFocused();
+      await search.fill("  fILE 28 ");
+      await expect(results).toHaveCount(1);
+      await results.click();
+      await expect(page.locator(".scopeHeading h2")).toHaveText("Profile 28");
+      await picker(page).click();
+      await expect(search).toHaveValue("");
+      await search.fill("absent");
+      await expect(results).toHaveCount(0);
+      await expect(page.getByText("No matches", { exact: true })).toBeVisible();
+      await search.press("Escape");
+      await expect(picker(page)).toBeFocused();
+      await expect(picker(page)).toContainText("Profile 28");
+      await page.setViewportSize({ width: 390, height: 854 });
+      await picker(page).click();
+      await search.fill("P29");
+      await expect(results).toHaveCount(1);
+      await search.press("Enter");
+      await picker(page).click();
+      await expect(results).toHaveCount(30);
+      await expect(results.filter({ hasText: "Profile 29" })).toBeInViewport();
+      await search.press("ArrowUp");
+      await search.press("ArrowDown");
+      await search.press("Enter");
+      await expect(page.locator(".scopeHeading h2")).toHaveText("Profile 29");
+      await expect(
+        page.getByRole("button", { name: "Apply profile" }),
+      ).toBeEnabled();
+      for (const width of [652, 390]) {
+        await page.setViewportSize({ width, height: 854 });
+        await expect(picker(page)).toContainText("Profile 29 (p29)");
+        await expect(details(page, "worker")).toBeInViewport();
+        const heading = await page.locator(".scopeHeading").boundingBox();
+        const first = await page.locator(".scopeCard").boundingBox();
+        expect(first.y - heading.y - heading.height).toBeLessThanOrEqual(16);
+        expect(
+          await page.evaluate(
+            () => globalThis.document.documentElement.scrollWidth,
+          ),
+        ).toBe(width);
+      }
+      await page.setViewportSize({ width: 1200, height: 854 });
+      await expect(picker(page)).toBeHidden();
+      await expect(options(page)).toHaveCount(30);
+      await expect(
+        page.locator(".profileOptions [aria-pressed=true] code"),
+      ).toHaveText("p29");
+    });
+  },
+);
+
+for (const width of [390, 652, 810, 1280]) {
+  base(
+    "search 30 profiles from home, resource details and map at " + width,
+    async ({ page }) => {
+      await withStack(manyProfiles, null, async ({ address }) => {
+        await page.setViewportSize({ width, height: 854 });
+        await page.goto(address);
+        const trigger = page.locator(".profileSwitcher .profileTrigger");
+        const search = page.getByRole("combobox", {
+          name: "Search by profile name or ID",
+        });
+        const results = page.getByRole("listbox").getByRole("option");
+        for (const [view, initial, next] of [
+          ["home", "p0", "p29"],
+          ["detail", "p29", "p17"],
+          ["map", "p17", "p25"],
+        ]) {
+          if (view === "detail") await details(page, "worker").click();
+          if (view === "map") {
+            const menu = page.getByRole("combobox", { name: "Sections" });
+            if (await menu.isVisible()) await menu.selectOption("map");
+            else
+              await page
+                .getByRole("button", { name: "Map", exact: true })
+                .click();
+            await expect(
+              page.locator(".mapFilters .profileTrigger"),
+            ).toBeVisible();
+          }
+          await expect(trigger).toHaveJSProperty("value", initial);
+          await trigger.click();
+          await expect(search).toBeFocused();
+          await expect(results).toHaveCount(30);
+          const menu = await page
+            .locator(".profileSwitcher .pickerMenu")
+            .boundingBox();
+          expect(menu.x).toBeGreaterThanOrEqual(0);
+          expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+          await search.fill("  FiLe 28 ");
+          await expect(results).toHaveCount(1);
+          await results.click();
+          const dialog = page.getByRole("dialog");
+          await expect(dialog).toContainText("Profile 28");
+          await page.keyboard.press("Escape");
+          await expect(trigger).toHaveJSProperty("value", initial);
+          await trigger.click();
+          await expect(search).toHaveValue("");
+          await search.fill(next.toUpperCase());
+          await expect(results).toHaveCount(1);
+          await search.press("Enter");
+          await dialog.getByRole("button", { name: "Without restart" }).click();
+          await expect(trigger).toHaveJSProperty("value", next);
+          await expect(
+            page.locator(".profileSwitcher .pickerMenu"),
+          ).toHaveCount(0);
+          if (view === "map") {
+            await expect(page.locator(".mapCanvas .mapCard")).toHaveCount(1);
+            await expect(
+              page.locator(".mapEnvironment .pickerTrigger"),
+            ).toHaveJSProperty("value", "");
+          }
+        }
+      });
+    },
+  );
+}

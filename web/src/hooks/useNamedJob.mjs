@@ -1,15 +1,9 @@
 import { useMemo } from "react";
 
-import { namedOperation } from "#model/operation";
+import { namedOperation, taskTitle } from "#model/operation";
 
 export function useNamedJob(job, data) {
-  // A resumed operation can arrive before the first workspace snapshot.
-  const taskName =
-    job?.action === "action" && job.task && data?.profile === job.profile
-      ? data.services
-          .find((s) => s.name === job.names[0])
-          ?.actions?.find((task) => task.id === job.task)?.name
-      : null;
+  const taskName = taskTitle(job, data);
   const titles = JSON.stringify(
     Object.fromEntries(
       (data?.services || [])
