@@ -22,6 +22,11 @@
   color: var(--accent);
   box-shadow: var(--shadow-tab);
 }
+@media (1200px < width <= 1440px) {
+  .pageMenu button {
+    padding-inline: var(--space-6);
+  }
+}
 @media (max-width: 1200px) {
   .pageMenu {
     order: 2;

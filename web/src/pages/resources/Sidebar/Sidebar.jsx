@@ -3,7 +3,6 @@ import {
   Boxes,
   Check,
   ChevronRight,
-  Filter,
   LayoutGrid,
   Server,
   Tag,
@@ -12,6 +11,8 @@ import {
 import { EnvironmentPicker } from "#features/resources/EnvironmentPicker";
 import { iconFor } from "#features/resources/icons";
 import { ProfileSelector } from "#features/resources/ProfileSelector";
+
+import { FilterPanel } from "#ui/FilterPanel";
 
 import { t } from "#i18n";
 
@@ -61,15 +62,11 @@ export function Sidebar({ workspace, selection, choices }) {
           {t("common.profile")}
           <ProfileSelector workspace={workspace} />
         </div>
-        <button
-          className="mobile"
-          aria-expanded={menu}
-          onClick={() => setMenu(!menu)}
+        <FilterPanel
+          open={menu}
+          onChange={setMenu}
+          label={t("resources.filters")}
         >
-          <Filter />
-          {t("resources.filters")}
-        </button>
-        <div className={"navbody " + (menu ? "open" : "")}>
           {navItem(
             LayoutGrid,
             t("common.allResources"),
@@ -113,7 +110,7 @@ export function Sidebar({ workspace, selection, choices }) {
               />
             </>
           )}
-        </div>
+        </FilterPanel>
       </nav>
     </>
   );

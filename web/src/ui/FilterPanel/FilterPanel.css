@@ -1,0 +1,33 @@
+.mobile {
+  display: none;
+}
+@media (max-width: 1030px) {
+  .uiNav:has(> .mobile) {
+    position: relative;
+    z-index: 6;
+  }
+  .mobile {
+    display: flex;
+    width: auto;
+    border: var(--border);
+    align-self: end;
+  }
+  .navbody {
+    display: none;
+  }
+  .navbody.open {
+    display: block;
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: 64dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-12) var(--page-gutter);
+    background: var(--surface);
+    box-shadow: var(--shadow-popover);
+  }
+  .navbody.open .pickerMenu {
+    position: static;
+    min-width: 0;
+  }
+}

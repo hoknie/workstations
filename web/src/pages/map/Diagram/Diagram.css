@@ -37,10 +37,6 @@
   flex-direction: column;
   height: 100%;
 }
-.resourceMap .activeTags {
-  max-height: 14dvh;
-  overflow: auto;
-}
 .resourceMap .mapStage {
   min-height: 0;
   flex: 1;
@@ -49,21 +45,6 @@
   .layout:has(.mapPage) {
     display: flex;
     flex-direction: column;
-  }
-  .layout:has(.mapPage) nav {
-    position: relative;
-    overflow: visible;
-    z-index: 3;
-  }
-  .layout:has(.mapPage) .navbody.open {
-    position: absolute;
-    inset: 100% 0 auto;
-    padding: var(--space-12) var(--page-gutter);
-    max-height: 64dvh;
-    overflow: auto;
-    overscroll-behavior: contain;
-    background: var(--surface);
-    box-shadow: var(--shadow-popover);
   }
   .mapPage {
     flex: 1;

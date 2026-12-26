@@ -6,6 +6,7 @@ import { WorkspaceCard } from "#portal/WorkspaceCard";
 
 import { SearchField } from "#ui/SearchField";
 import { Select } from "#ui/Select";
+import { SelectionBar } from "#ui/SelectionBar";
 
 import { t } from "#i18n";
 
@@ -169,30 +170,6 @@ export function Directory({ ctx }) {
           <option value={SortOrder.Issues}>{t("common.problems")}</option>
         </Select>
       </div>
-      {targets.length > 0 && (
-        <div className="controls uiCard">
-          <strong>
-            {t("common.selected")} · {targets.length}
-          </strong>
-          {[Op.Start, Op.Stop, Op.Restart].map((action, i) => (
-            <button
-              key={action}
-              disabled={targets.some(
-                (e) =>
-                  e.offline ||
-                  e.organization_id ||
-                  e.bulk === false ||
-                  e.criticality === Risk.High ||
-                  !e.data?.allowed?.includes(action),
-              )}
-              onClick={() => show({ type: DrawerKind.Bulk, targets, action })}
-            >
-              {[t("common.start"), t("common.stop"), t("common.restart")][i]}
-            </button>
-          ))}
-          <button onClick={() => select([])}>{t("portal.clear")}</button>
-        </div>
-      )}
       {inventory
         ? [...servers].map(([id, rows]) => {
             const e = rows[0];
@@ -278,6 +255,24 @@ export function Directory({ ctx }) {
       {!shown.length && (
         <p className="empty">{t("portal.noMatchingWorkspaces")}</p>
       )}
+      <SelectionBar count={targets.length} clear={() => select([])}>
+        {[Op.Start, Op.Stop, Op.Restart].map((action, i) => (
+          <button
+            key={action}
+            disabled={targets.some(
+              (e) =>
+                e.offline ||
+                e.organization_id ||
+                e.bulk === false ||
+                e.criticality === Risk.High ||
+                !e.data?.allowed?.includes(action),
+            )}
+            onClick={() => show({ type: DrawerKind.Bulk, targets, action })}
+          >
+            {[t("common.start"), t("common.stop"), t("common.restart")][i]}
+          </button>
+        ))}
+      </SelectionBar>
     </main>
   );
 }

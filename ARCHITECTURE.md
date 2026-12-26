@@ -96,7 +96,7 @@ Give each component and page a directory named after its exported component. Kee
 
 Import local styles from the component. Keep media queries with the rules they adapt and put styles shared by siblings in their nearest common directory. Omit the stylesheet if the component has no styles of its own.
 
-The CSS cascade is global. The [esbuild command](web/package.json) injects [global.mjs](web/src/ui/styles/global.mjs) before the component tree. It loads [tokens.css](web/src/ui/styles/tokens.css), `base.css`, `shared.css`, `layout.css`, `forms.css` and `page-sheet.css` in that order. Cargo embeds the resulting `app.css`. Node rendering tests skip CSS, so check layout changes in the browser.
+The CSS cascade is global. The [esbuild command](web/package.json) injects [global.mjs](web/src/ui/styles/global.mjs) before the component tree. It loads [tokens.css](web/src/ui/styles/tokens.css), `base.css`, `shared.css`, `layout.css`, `forms.css`, `filters.css` and `page-sheet.css` in that order. Cargo embeds the resulting `app.css`. Node rendering tests skip CSS, so check layout changes in the browser.
 
 #### CSS custom properties
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { CircleAlert, SlidersHorizontal, X } from "lucide-react";
+import { CircleAlert, SlidersHorizontal } from "lucide-react";
 
 import { ActiveFilters } from "#pages/resources/ActiveFilters";
 import { GroupActions } from "#pages/resources/GroupActions";
@@ -7,6 +7,7 @@ import { ResourceTable } from "#pages/resources/ResourceTable";
 import { Sidebar } from "#pages/resources/Sidebar";
 
 import { SearchField } from "#ui/SearchField";
+import { SelectionBar } from "#ui/SelectionBar";
 
 import { serverMessage, t } from "#i18n";
 
@@ -132,21 +133,6 @@ export function ResourceList({ workspace, selection, inspect }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {chosen.length > 0 && (
-          <div className="batch controls">
-            <strong>
-              {t("common.selected")} - {chosen.length}
-            </strong>
-            <GroupActions workspace={workspace} members={chosen} />
-            <button
-              aria-label={t("resources.clearSelection")}
-              onClick={() => setChecked([])}
-            >
-              <X />
-            </button>
-          </div>
-        )}
-
         <ResourceTable
           workspace={workspace}
           selection={selection}
@@ -156,6 +142,9 @@ export function ResourceList({ workspace, selection, inspect }) {
         {!visible.length && (
           <div className="empty">{t("resources.noResourcesFound")}</div>
         )}
+        <SelectionBar count={chosen.length} clear={() => setChecked([])}>
+          <GroupActions workspace={workspace} members={chosen} />
+        </SelectionBar>
       </main>
     </div>
   );

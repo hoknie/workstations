@@ -16,20 +16,6 @@
 .intro p span {
   margin: 0 var(--space-5);
 }
-.batch {
-  border-radius: var(--radius-tile);
-  margin: 0 0 var(--space-12);
-  padding: var(--space-12) var(--space-15);
-  line-height: var(--leading-body);
-  font-size: var(--text-body);
-  gap: var(--space-10);
-  background: var(--surface);
-  border: var(--border);
-  width: 100%;
-  justify-content: start;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
 .resourceList > .activeTags + .toolbar {
   margin-top: var(--space-14);
 }
@@ -42,14 +28,19 @@
   flex-wrap: wrap;
 }
 .filters button {
+  font-weight: var(--weight-semibold);
   background: transparent;
   border: 0;
   color: var(--sub);
   padding: 0 var(--space-10);
   min-height: var(--control-sm);
 }
+.filters small {
+  min-width: 2.5ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 .filters [aria-pressed="true"] {
-  font-weight: var(--weight-semibold);
   background: var(--surface);
   box-shadow:
     0 0 0 var(--border-width) var(--line),
@@ -86,9 +77,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-5);
-  }
-  .batch strong {
-    width: 100%;
   }
 }
 .resourceList {

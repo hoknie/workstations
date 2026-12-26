@@ -988,3 +988,21 @@ test("Portal keeps pickers in view and revokes only pending join tokens", async 
     await expect(ticket).toHaveCount(0);
     expect(pending).toHaveLength(0);
   }));
+
+test("Portal selection keeps cards in place", async ({ page }) =>
+  portalFixture(page, async (choose) => {
+    await choose("Workspaces");
+    const card = page.locator(".pt-card").filter({ hasText: "Alpha" });
+    const checkbox = card.getByRole("checkbox");
+    await expect(checkbox).toBeEnabled();
+    await card.evaluate((el) => el.ownerDocument.fonts.ready);
+    for (const width of [390, 652, 901, 1280]) {
+      await page.setViewportSize({ width, height: 854 });
+      const before = await card.boundingBox();
+      await checkbox.check();
+      await expect(page.locator(".batch")).toBeInViewport();
+      expect(await card.boundingBox()).toEqual(before);
+      await page.getByRole("button", { name: "Clear selection" }).click();
+      await expect(checkbox).not.toBeChecked();
+    }
+  }));

@@ -1,6 +1,10 @@
 header.uiHeader {
-  flex-wrap: wrap;
-  gap: var(--space-16);
+  gap: var(--space-10);
+}
+header .brand,
+header .headerTools,
+header .pageMenu {
+  flex: none;
 }
 .project,
 .live,
@@ -16,11 +20,12 @@ header.uiHeader {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.project span {
+.project span:first-child {
   color: var(--separator);
 }
 .live {
   margin-left: auto;
+  min-width: 0;
   font-size: var(--text-small);
   overflow-wrap: anywhere;
   color: var(--sub);
@@ -48,7 +53,7 @@ header.uiHeader {
     display: none;
   }
   header.uiHeader {
-    gap: var(--space-10);
+    flex-wrap: wrap;
     min-height: 54px;
   }
   header .headerTools {

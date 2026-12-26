@@ -202,8 +202,25 @@ test("status filters stay in place with and without matches", async ({
   const running = button(page, status, "Running");
   await expect(running).toBeVisible();
   await running.evaluate((el) => el.ownerDocument.fonts.ready);
-  const top = () => running.evaluate((el) => el.getBoundingClientRect().top);
-  const before = await top();
+  const positions = () =>
+    page.locator(status).evaluateAll((items) =>
+      items.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height];
+      }),
+    );
+  const before = await positions();
+  const search = page.getByRole("searchbox", { name: "Find resource" });
+  await search.fill("no-such-resource");
+  expect(await positions()).toEqual(before);
+  await search.clear();
+  const toggle = page.locator("nav .mobile");
+  await toggle.click();
+  await expect(page.locator(".navbody")).toBeVisible();
+  expect(await positions()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(page.locator(".navbody")).toBeHidden();
   const reset = page.getByRole("button", {
     name: "Reset filters",
     exact: true,
@@ -215,8 +232,25 @@ test("status filters stay in place with and without matches", async ({
     const item = button(page, status, label);
     await item.click();
     await expect(item).toHaveAttribute("aria-pressed", "true");
-    expect(await top()).toBe(before);
+    expect(await positions()).toEqual(before);
     await expect(reset).toBeEnabled({ enabled: label !== "All" });
     expect(await reset.boundingBox()).toEqual(position);
+  }
+});
+
+test("wide header keeps navigation and actions in one row", async ({
+  context,
+  dashboard,
+}) => {
+  const { page } = await openTab(context, dashboard);
+  const tools = page.locator(".headerTools");
+  await expect(tools).toBeVisible();
+  await tools.evaluate((el) => el.ownerDocument.fonts.ready);
+  for (const width of [1201, 1280, 1321, 1440]) {
+    await page.setViewportSize({ width, height: 854 });
+    const a = await tools.boundingBox();
+    const b = await page.locator(".pageMenu").boundingBox();
+    expect(Math.abs(a.y + a.height / 2 - b.y - b.height / 2)).toBeLessThan(1);
+    expect(a.x + a.width).toBeLessThanOrEqual(width);
   }
 });

@@ -768,6 +768,12 @@ for (const width of [532, 1280]) {
       const { page } = await stack.open();
       await map(page);
       await page.setViewportSize({ width, height: 764 });
+      const reset = button(page, "Reset filters");
+      await expect(reset).toBeVisible();
+      await expect(reset).toBeDisabled();
+      const canvas = page.locator(".mapCanvas");
+      await expect(canvas).toBeVisible();
+      const initial = await canvas.boundingBox();
       if (width === 532) await button(page, "Filters").click();
       const nav = page.locator("nav");
       await nav.getByRole("button", { name: "Core 3" }).click();
@@ -777,6 +783,8 @@ for (const width of [532, 1280]) {
       await graph(page, "", ["api", "db"]);
       await chooseEnvironment(page, "west");
       await graph(page, "west", []);
+      await expect(reset).toBeEnabled();
+      expect(await canvas.boundingBox()).toEqual(initial);
       await page.reload();
       await graph(page, "west", []);
       await page
@@ -784,8 +792,10 @@ for (const width of [532, 1280]) {
         .getByText("Backend tag", { exact: true })
         .click();
       await graph(page, "west", ["web"]);
-      await button(page, "Reset filters").click();
+      await reset.click();
       await graph(page);
+      await expect(reset).toBeDisabled();
+      expect(await canvas.boundingBox()).toEqual(initial);
       expect(
         await page.evaluate(
           () => globalThis.document.documentElement.scrollWidth,
@@ -840,7 +850,7 @@ test("list and map share only common filters across navigation, reset and reload
   await graph(page, "west", ["web"]);
   await button(page, "Reset filters").click();
   await graph(page);
-  await expect(page.locator(".activeTags")).toHaveCount(0);
+  await expect(button(page, "Reset filters")).toBeDisabled();
   await button(page, "Resources").click();
   await page.reload();
   await expect(search).toHaveValue("Database");

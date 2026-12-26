@@ -55,9 +55,6 @@ nav h3 {
   letter-spacing: 0.8px;
   color: var(--sub);
 }
-.mobile {
-  display: none;
-}
 @media (max-width: 1180px) {
   .layout {
     grid-template-columns: 216px minmax(0, 1fr);
@@ -87,25 +84,10 @@ nav h3 {
     min-width: 0;
     flex: 1;
   }
-  .mobile {
-    display: flex;
-    width: auto;
-    border: var(--border);
-  }
-  .navbody {
-    display: none;
-  }
-  .navbody.open {
-    display: block;
-    width: 100%;
-  }
 }
 @media (max-width: 520px) {
   .profile {
     display: grid;
-  }
-  .mobile {
-    align-self: end;
   }
 }
 nav .uiDisclosure > summary {

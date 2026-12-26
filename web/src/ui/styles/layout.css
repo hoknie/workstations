@@ -5,7 +5,13 @@
   gap: var(--space-8);
   min-width: 0;
 }
+.uiHeader .headerText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .uiHeader {
+  font-variant-numeric: tabular-nums;
   background: var(--surface);
   border-bottom: var(--border);
   padding: var(--space-12) var(--page-gutter);

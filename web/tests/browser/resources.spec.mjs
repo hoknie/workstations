@@ -389,3 +389,24 @@ test("observer offline for the entire operation catches up without replay", asyn
     ["start-alpha", "start-beta", "stop-beta", "stop-alpha"],
   );
 });
+
+test("resource selection keeps rows in place", async ({ stack }) => {
+  const { page } = await stack.open();
+  const checkbox = choose(page, "alpha");
+  await expect(checkbox).toBeVisible();
+  await checkbox.evaluate((el) => el.ownerDocument.fonts.ready);
+  const position = () =>
+    checkbox.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top + el.ownerDocument.defaultView.scrollY,
+    );
+  for (const width of [390, 652, 1030, 1280]) {
+    await page.setViewportSize({ width, height: 854 });
+    const before = await position();
+    await checkbox.check();
+    await expect(page.locator(".batch")).toBeInViewport();
+    expect(await position()).toBe(before);
+    await page.getByRole("button", { name: "Clear selection" }).click();
+    await expect(checkbox).not.toBeChecked();
+  }
+});

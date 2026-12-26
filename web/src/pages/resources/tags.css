@@ -1,29 +1,3 @@
-.activeTags,
-.activeTags button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-}
-.activeTags {
-  flex-wrap: wrap;
-  margin-top: var(--space-14);
-}
-.activeTags button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  border: var(--border);
-  border-radius: var(--radius-control);
-  font-size: var(--text-small);
-  min-height: var(--control-xs);
-  width: auto;
-  padding: var(--space-5) var(--space-9);
-  background: var(--pale);
-  color: var(--accent);
-  border-color: var(--accent-line);
-}
-.activeTags svg {
-  width: var(--icon-tag);
-}
 .tagDot {
   display: inline-block;
   width: 10px;

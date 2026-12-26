@@ -106,7 +106,9 @@ export function App({ token, portal }) {
         />
         <div className="project">
           <span>/</span>
-          {data.workspace || data.target}
+          <span className="headerText" title={data.workspace || data.target}>
+            {data.workspace || data.target}
+          </span>
         </div>
         {data.mode && <small className="mode">{t(data.mode)}</small>}
         {data.preview && <span className="demo">{t("common.preview")}</span>}
@@ -114,12 +116,14 @@ export function App({ token, portal }) {
           <i
             className={error ? Tone.Red : pending ? Tone.Orange : Tone.Green}
           />
-          {error
-            ? t("common.disconnected")
-            : pending ||
-              t("common.updatedAt") +
-                " " +
-                data.time.toLocaleTimeString(language)}
+          <span className="headerText">
+            {error
+              ? t("common.disconnected")
+              : pending ||
+                t("common.updatedAt") +
+                  " " +
+                  data.time.toLocaleTimeString(language)}
+          </span>
         </div>
         {!portal && (
           <div className="headerTools">
