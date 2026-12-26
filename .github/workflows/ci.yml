@@ -41,3 +41,10 @@ jobs:
         env:
           PLAYWRIGHT_WORKERS: "4"
         run: just golden-check
+      # Release tags can restore main's cache, but not each other's.
+      - name: Warm macOS SDK cache
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: ./.github/actions/macos-sdk
+        with:
+          warm-only: "true"

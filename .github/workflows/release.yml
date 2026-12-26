@@ -108,12 +108,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y musl-tools rpm
           cargo build --locked --release --bin ws --target "$TARGET"
+      - name: Prepare macOS SDK
+        if: matrix.target == 'aarch64-apple-darwin'
+        uses: ./.github/actions/macos-sdk
       - name: Cross-compile for Apple Silicon
         if: matrix.target == 'aarch64-apple-darwin'
         run: |
           python3 -m venv "$RUNNER_TEMP/zigbuild"
           source "$RUNNER_TEMP/zigbuild/bin/activate"
           pip install cargo-zigbuild==0.25.1 ziglang==0.15.2
+          export MACOSX_DEPLOYMENT_TARGET=11.0
+          # Keep Zig for native dependencies. Use Rust's Mach-O linker for SDK stubs.
+          export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C linker=rust-lld -C linker-flavor=ld64.lld"
           cargo zigbuild --locked --release --bin ws --target "$TARGET"
       - name: Verify and package binary
         run: bash scripts/package.sh "target/$TARGET/release/ws" "$VERSION" dist "$TARGET"

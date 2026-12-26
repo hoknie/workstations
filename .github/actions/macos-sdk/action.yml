@@ -1,0 +1,39 @@
+name: Prepare macOS SDK
+description: Warm the shared SDK cache on main or unpack the verified SDK for a release.
+inputs:
+  warm-only:
+    description: Skip downloading an existing cache and skip extraction.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: sdk
+      shell: bash
+      run: |
+        echo "version=26.1" >> "$GITHUB_OUTPUT"
+        echo "sha256=beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/sdk.tar.xz
+        key: macos-sdk-${{ steps.sdk.outputs.version }}-${{ steps.sdk.outputs.sha256 }}
+        lookup-only: ${{ inputs.warm-only }}
+    - name: Verify SDK archive
+      if: inputs.warm-only != 'true' || steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SDK_VERSION: ${{ steps.sdk.outputs.version }}
+        SDK_SHA256: ${{ steps.sdk.outputs.sha256 }}
+      run: |
+        archive="$RUNNER_TEMP/sdk.tar.xz"
+        if [[ ! -f "$archive" ]]; then
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/joseluisq/macosx-sdks/releases/download/$SDK_VERSION/MacOSX$SDK_VERSION.sdk.tar.xz"
+        fi
+        echo "$SDK_SHA256  $archive" | sha256sum -c
+    - name: Extract macOS SDK
+      if: inputs.warm-only != 'true'
+      shell: bash
+      run: |
+        tar -xJf "$RUNNER_TEMP/sdk.tar.xz" -C "$RUNNER_TEMP"
+        echo "SDKROOT=$RUNNER_TEMP/MacOSX${{ steps.sdk.outputs.version }}.sdk" >> "$GITHUB_ENV"
