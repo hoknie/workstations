@@ -7,6 +7,7 @@ import { Select } from "#ui/Select";
 
 import { serverMessage, t } from "#i18n";
 
+import { Control, ScopeType } from "#model/resources";
 import { methods } from "#model/workspace";
 
 import "./Bindings.css";
@@ -22,8 +23,8 @@ export function Bindings({ data, row, bind, disabled }) {
     ? data.scopes.find((s) => s.id === scope)
     : profileScope;
   const profileControl =
-    environment?.type && environment.type !== "local"
-      ? "api"
+    environment?.type && environment.type !== ScopeType.Local
+      ? Control.Api
       : row.profile_control;
   const profileLabel = (value) =>
     value

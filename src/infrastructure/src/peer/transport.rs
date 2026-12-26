@@ -8,9 +8,14 @@ use std::{
 use workspaces::Diagnostic;
 use workspaces::{Resource, text};
 
-pub fn operate(env: &ContextEnv<'_>, r: &Resource, action: &str, offset: u16) -> Result<Value> {
+pub fn operate(
+    env: &ContextEnv<'_>,
+    r: &Resource,
+    action: workspaces::Operation,
+    offset: u16,
+) -> Result<Value> {
     let data = fetch(env, &r.placement.scope, Some((&r.name, action, offset)))?;
-    if action == "logs" {
+    if action == workspaces::Operation::Logs {
         ensure!(
             data["output"].is_string() && data["has_more"].is_boolean(),
             Diagnostic::peer_unavailable()
@@ -27,7 +32,7 @@ pub fn operate(env: &ContextEnv<'_>, r: &Resource, action: &str, offset: u16) ->
 pub(super) fn fetch(
     env: &ContextEnv<'_>,
     scope: &str,
-    request: Option<(&str, &str, u16)>,
+    request: Option<(&str, workspaces::Operation, u16)>,
 ) -> Result<Value> {
     let vars = env.global()?;
     let location = &env.doc["scopes"]["registry"][scope];
@@ -72,7 +77,7 @@ pub(super) fn fetch(
             "--proto",
             "=https",
             "--max-time",
-            if request.is_some_and(|(_, action, _)| action != "logs") {
+            if request.is_some_and(|(_, action, _)| action != workspaces::Operation::Logs) {
                 "300"
             } else {
                 "6"
@@ -101,7 +106,7 @@ pub(super) fn fetch(
             b"403" | b"401" => anyhow::bail!(Diagnostic::access_denied()),
             b"409" => {
                 if let Ok(body) = serde_json::from_slice::<Value>(&out.stdout[..cut])
-                    && body["error"]["code"] == "resource_in_use"
+                    && body["error"]["code"] == workspaces::DiagnosticCode::resource_in_use.as_ref()
                     && let Some(id) = body["error"]["params"]["consumer"].as_str()
                     && !id.is_empty()
                     && id.len() <= 256

@@ -3,6 +3,7 @@ use super::{
 };
 use crate::portal::now;
 use anyhow::Result;
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 
 #[tokio::test]
@@ -10,18 +11,25 @@ async fn polling_preserves_idle_deadline_and_unprofiled_peers_respect_every_deny
     let cfg = json!({"oidc":{"issuer":"https://issuer.test","client_id":"demo"}});
     let (p, dir) = fixture(cfg, true).await?;
     let user = json!({"id":"member","roles":["operator"],"grants":[{"workspace":"w","profile":"prod","resource":"api","deny":["restart"]}]});
-    p.db.put("users", "member", &user).await?;
+    p.db.put(RecordKind::Users, "member", &user).await?;
     let token = session::issue(&p, &p.cfg, &user, &Value::Null, now(), None).await?;
     let id = hash(&token);
     let last = now() - 7100;
-    p.db.put("touch", &id, &json!({"last_used":last})).await?;
+    p.db.put(RecordKind::Touch, &id, &json!({"last_used":last}))
+        .await?;
     let a = authenticate_passive(&p, &token).await?;
-    assert_eq!(p.db.get("touch", &id).await?.unwrap()["last_used"], last);
+    assert_eq!(
+        p.db.get(RecordKind::Touch, &id).await?.unwrap()["last_used"],
+        last
+    );
     assert!(!a.allowed_unprofiled("w", "api", "restart"));
     assert!(a.allowed_unprofiled("w", "worker", "restart"));
     assert!(a.allowed("w", "dev", "api", "restart"));
     authenticate(&p, &token).await?;
-    assert_ne!(p.db.get("touch", &id).await?.unwrap()["last_used"], last);
+    assert_ne!(
+        p.db.get(RecordKind::Touch, &id).await?.unwrap()["last_used"],
+        last
+    );
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
@@ -31,7 +39,7 @@ async fn administrators_cannot_delegate_owner_powers_or_bypass_revocation() -> R
     let cfg = json!({"oidc":{"issuer":"https://issuer.test","client_id":"demo"}});
     let (p, dir) = fixture(cfg, true).await?;
     let user = json!({"id":"admin","roles":["admin"]});
-    p.db.put("users", "admin", &user).await?;
+    p.db.put(RecordKind::Users, "admin", &user).await?;
     let token = session::issue(&p, &p.cfg, &user, &Value::Null, now(), None).await?;
     let a = authenticate(&p, &token).await?;
     let save = json!({"kind":"users","action":"save","value":{"id":"new","roles":["viewer"]}});
@@ -63,11 +71,11 @@ async fn pairing_uses_only_granted_entries_and_clears_cache_on_revocation() -> R
     let (mut team, dir) = fixture(cfg, true).await?;
     let (personal, local) = fixture(json!({}), false).await?;
     let user = json!({"id":"member","grants":[{"workspace":"shared","allow":["view"]}]});
-    team.db.put("users", "member", &user).await?;
+    team.db.put(RecordKind::Users, "member", &user).await?;
     for id in ["shared", "hidden"] {
         team.db
             .put(
-                "workspace",
+                RecordKind::Workspace,
                 id,
                 &json!({"id":id,"name":id,"url":"https://example.test","token":"secret"}),
             )
@@ -96,7 +104,12 @@ async fn pairing_uses_only_granted_entries_and_clears_cache_on_revocation() -> R
             .is_err()
     );
     let mut rows = vec![];
-    organizations::merge(&personal, &mut rows, "workspaces").await;
+    organizations::merge(
+        &personal,
+        &mut rows,
+        crate::portal::RemoteCollection::Workspaces,
+    )
+    .await;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["id"], format!("{id}~shared"));
     assert_eq!(
@@ -104,13 +117,18 @@ async fn pairing_uses_only_granted_entries_and_clears_cache_on_revocation() -> R
         authenticate(&team, &token).await?.id
     );
     assert!(rows[0].get("token").is_none());
-    assert_eq!(personal.db.list("org_catalog").await?.len(), 1);
-    team.db.remove("sessions", &hash(&token)).await?;
+    assert_eq!(personal.db.list(RecordKind::OrgCatalog).await?.len(), 1);
+    team.db.remove(RecordKind::Sessions, &hash(&token)).await?;
     rows.clear();
-    organizations::merge(&personal, &mut rows, "workspaces").await;
+    organizations::merge(
+        &personal,
+        &mut rows,
+        crate::portal::RemoteCollection::Workspaces,
+    )
+    .await;
     assert!(rows.is_empty());
-    assert!(personal.db.list("org_catalog").await?.is_empty());
-    assert!(personal.db.list("org_session").await?.is_empty());
+    assert!(personal.db.list(RecordKind::OrgCatalog).await?.is_empty());
+    assert!(personal.db.list(RecordKind::OrgSession).await?.is_empty());
     assert!(authenticate(&personal, &personal.token).await.is_ok());
     task.abort();
     std::fs::remove_dir_all(dir)?;
@@ -152,7 +170,7 @@ async fn stale_admin_gets_a_login_challenge_only_for_permitted_sensitive_request
     let (p, dir) = fixture(cfg, true).await?;
     for role in ["admin", "viewer"] {
         let user = json!({"id":role,"roles":[role]});
-        p.db.put("users", role, &user).await?;
+        p.db.put(RecordKind::Users, role, &user).await?;
         let token = session::issue(&p, &p.cfg, &user, &Value::Null, now() - 901, None).await?;
         let mut headers = HeaderMap::new();
         headers.insert(header::AUTHORIZATION, format!("Bearer {token}").parse()?);

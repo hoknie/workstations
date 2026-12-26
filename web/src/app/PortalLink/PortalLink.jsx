@@ -5,6 +5,8 @@ import { Drawer } from "#ui/Drawer";
 
 import { t } from "#i18n";
 
+import { Op, PortalTask } from "#model/operations";
+
 const command = "ws portal";
 export function PortalLink({ socket, online }) {
   const [info, set] = useState(null);
@@ -12,9 +14,9 @@ export function PortalLink({ socket, online }) {
     set({ pending: true });
     try {
       const result = await socket.current.request({
-        action: "portal",
+        action: Op.Portal,
         names: [],
-        ...(register ? { task: "register" } : {}),
+        ...(register ? { task: PortalTask.Register } : {}),
       });
       const url = new URL(result.url);
       if (

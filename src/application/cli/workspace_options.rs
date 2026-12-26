@@ -13,8 +13,8 @@ pub(super) struct WorkspaceOptions {
     #[arg(short, long, global = true)]
     pub(super) profile: Option<String>,
     /// Restrict controls by runtime mode
-    #[arg(long,global=true,default_value="development",value_parser=["development","production"])]
-    pub(super) mode: String,
+    #[arg(long,global=true,default_value_t=workspaces::RunMode::Development)]
+    pub(super) mode: workspaces::RunMode,
     /// Override a variable (repeatable)
     #[arg(long="set",global=true,value_name="KEY=VALUE",value_parser=parse_var)]
     pub(super) vars: Vec<(String, String)>,

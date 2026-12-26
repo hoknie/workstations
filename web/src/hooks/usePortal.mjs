@@ -11,6 +11,7 @@ import {
   readSaved,
   save,
 } from "#model/portal";
+import { PortalPage } from "#model/portalTypes";
 
 import { refreshSocket } from "#api/portal";
 
@@ -31,7 +32,7 @@ export function usePortal(api, me, token, route) {
   const bump = useRef(() => {});
   const reload = useRef(() => {});
   const cfg = me.intervals || {};
-  const active = route.page === "w" ? route.id : null;
+  const active = route.page === PortalPage.Workspace ? route.id : null;
   const activeId = useRef(active);
   activeId.current = active;
   const refresh = () => {

@@ -5,6 +5,8 @@ import { SearchPicker } from "#ui/SearchPicker";
 
 import { t } from "#i18n";
 
+import { ScopeType } from "#model/resources";
+
 export function EnvironmentPicker({
   data,
   value,
@@ -28,7 +30,7 @@ export function EnvironmentPicker({
   function meta(item) {
     if (!bindingRow) return "(" + (counts.get(item.id) || 0) + ")";
     return [
-      (item.read_only || item.type !== "local") && t("common.readOnly"),
+      (item.read_only || item.type !== ScopeType.Local) && t("common.readOnly"),
       item.id === bindingRow.scope && t("common.current"),
     ]
       .filter(Boolean)

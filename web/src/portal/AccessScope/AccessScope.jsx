@@ -4,14 +4,16 @@ import { SearchPicker } from "#ui/SearchPicker";
 
 import { t } from "#i18n";
 
+import { GrantKey } from "#model/accessTypes";
+
 export function AccessScope({ choices, value, onChange, rule = false }) {
   const fallback = rule
     ? { id: "*", name: t("common.all") + " (*)" }
     : { id: "", name: t("portal.notSpecified") };
   const labels = {
-    workspace: t("common.workspace"),
-    profile: t("common.profile"),
-    resource: t("portal.resource"),
+    [GrantKey.Workspace]: t("common.workspace"),
+    [GrantKey.Profile]: t("common.profile"),
+    [GrantKey.Resource]: t("portal.resource"),
   };
   return (
     <div className="pt-fields">

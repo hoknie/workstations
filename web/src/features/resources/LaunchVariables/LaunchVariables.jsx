@@ -3,6 +3,9 @@ import { Check, Copy, Eye, EyeOff, Search } from "lucide-react";
 
 import { t } from "#i18n";
 
+import { PermissionAction } from "#model/accessTypes";
+import { Op } from "#model/operations";
+import { Control } from "#model/resources";
 import { filterLaunchVariables, formatDotenv } from "#model/workspace";
 
 import "./LaunchVariables.css";
@@ -17,8 +20,9 @@ export function LaunchVariables({ row, workspace }) {
   const { socket, online, data } = workspace;
   const profile = data.profile;
   const name = row.name;
-  const canReveal = !data.portalScope || row.allowed.includes("reveal");
-  const active = open && online && !data.preview && row.control !== "api";
+  const canReveal =
+    !data.portalScope || row.allowed.includes(PermissionAction.Reveal);
+  const active = open && online && !data.preview && row.control !== Control.Api;
   const key = revealed?.key;
 
   useEffect(() => {
@@ -26,7 +30,7 @@ export function LaunchVariables({ row, workspace }) {
     let cancelled = false;
     let timer;
     socket.current
-      .request({ action: "variables", names: [name], profile, task: key })
+      .request({ action: Op.Variables, names: [name], profile, task: key })
       .then((response) => {
         if (cancelled) return;
         if (key) {
@@ -71,7 +75,7 @@ export function LaunchVariables({ row, workspace }) {
     setFailed(false);
   }
 
-  if (row.control === "api") return null;
+  if (row.control === Control.Api) return null;
   const vars = Object.entries(row.variables || {});
   if (!vars.length && !row.compose_services?.length) return null;
   const matches = filterLaunchVariables(
@@ -98,7 +102,7 @@ export function LaunchVariables({ row, workspace }) {
         <p>Compose - {row.compose_services.join(", ")}</p>
       )}
       <p>
-        {row.control === "compose"
+        {row.control === Control.Compose
           ? t("resources.composeVariables")
           : t("profiles.nextLaunch")}
       </p>

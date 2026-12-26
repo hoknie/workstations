@@ -139,7 +139,7 @@ mod tests {
                 ApplicationState::load(
                     "config/config.example.yaml".as_ref(),
                     None,
-                    "development".into(),
+                    workspaces::RunMode::Development,
                     Default::default(),
                 )
                 .unwrap(),

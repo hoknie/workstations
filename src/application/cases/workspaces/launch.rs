@@ -3,6 +3,7 @@ use anyhow::{Context, Result, ensure};
 use infrastructure::{environment::expand, runtime::Runtime};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use workspaces::ControlMethod;
 use workspaces::Diagnostic;
 use workspaces::{Resource, fields, strings};
 
@@ -90,11 +91,13 @@ impl<'a> Session<'a> {
                 launch["source_dir"] = json!({"value":path,"configured":true});
             }
         }
-        if r.placement.method == "local" || r.placement.method == "compose" {
+        if r.placement.method == ControlMethod::Local
+            || r.placement.method == ControlMethod::Compose
+        {
             launch["autostart"] = setting(&r.raw["autostart"], json!(true));
             launch["wait_healthy"] = setting(&control["wait_healthy"], json!(false));
         }
-        if r.placement.method == "local" {
+        if r.placement.method == ControlMethod::Local {
             launch["signal"] = setting(&control["stop"]["signal"], json!("SIGTERM"));
             launch["stop_timeout"] = setting(&control["stop"]["timeout"], json!("10s"));
         }

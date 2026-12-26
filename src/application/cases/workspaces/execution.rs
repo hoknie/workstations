@@ -6,6 +6,7 @@ use infrastructure::{
     providers::application_state::ApplicationState,
 };
 use serde_json::{Value, json};
+use workspaces::ControlMethod;
 
 use workspaces::{Diagnostic, Operation as Op};
 use workspaces::{Workspace, fields, storage::selection::SelectionStore, strings, text};
@@ -13,7 +14,7 @@ use workspaces::{Workspace, fields, storage::selection::SelectionStore, strings,
 pub(crate) fn execute_locked(
     station: &mut ApplicationState,
     profile: &str,
-    action: &str,
+    requested: Op,
     names: &[String],
     task: Option<&str>,
     access: Access<'_>,
@@ -24,9 +25,6 @@ pub(crate) fn execute_locked(
         Access::Peer(instance) => (None, Some(instance), None),
         Access::Portal(binding, permitted) => (binding, None, Some(permitted)),
     };
-    let requested = action
-        .parse::<Op>()
-        .map_err(|_| Diagnostic::unknown_action())?;
     let observing = requested == Op::Observe;
     let action = if observing { Op::Status } else { requested };
     match action {
@@ -54,11 +52,11 @@ pub(crate) fn execute_locked(
     let mut selection = station.store.load()?;
     let doc = &station.config;
     if let Some(binding) = binding {
-        let base = Workspace::resolve(doc, profile, &station.mode)?;
+        let base = Workspace::resolve(doc, profile, station.mode)?;
         let name = base.get(&names[0])?.name.clone();
         selection.bind(profile, name, binding);
     }
-    let mut ws = Workspace::selected(doc, profile, &station.mode, &selection)?;
+    let mut ws = Workspace::selected(doc, profile, station.mode, &selection)?;
     if !observing && let Some(startable) = startable {
         // An operator may use an existing prerequisite without permission to start it.
         // Compose must never start unapproved dependencies on the operator's behalf.
@@ -66,7 +64,7 @@ pub(crate) fn execute_locked(
             if !names.contains(&r.name) && !startable.contains(&r.name) {
                 r.placement.readonly = true;
             }
-            if r.placement.method == "compose" {
+            if r.placement.method == ControlMethod::Compose {
                 r.placement.control["include_dependencies"] = json!(false);
             }
         }
@@ -79,7 +77,7 @@ pub(crate) fn execute_locked(
                 .get_mut(&id)
                 .context(Diagnostic::expected_resource())?;
             ensure!(!resource.placement.remote, Diagnostic::access_denied());
-            if resource.placement.method == "compose" {
+            if resource.placement.method == ControlMethod::Compose {
                 resource.placement.control["include_dependencies"] = json!(false);
             }
         }
@@ -88,15 +86,15 @@ pub(crate) fn execute_locked(
         let id = &names[0];
         ensure!(
             ws.resources.get(id).is_some_and(|r| !r.placement.remote
-                && r.placement.method != "command"
-                && r.permits(action.permission().as_ref())),
+                && r.placement.method != ControlMethod::Command
+                && r.permits(action.permission())),
             Diagnostic::access_denied()
         );
         // A grant covers one resource only. Dependencies must already be running.
         for r in ws.resources.values_mut() {
             if r.name != *id {
                 r.placement.readonly = true;
-            } else if r.placement.method == "compose" {
+            } else if r.placement.method == ControlMethod::Compose {
                 r.placement.control["include_dependencies"] = json!(false);
             }
         }
@@ -119,7 +117,7 @@ pub(crate) fn execute_locked(
             .map(|r| {
                 json!({
                     "name":r.name, "scope":r.placement.scope, "binding":r.binding.is_some(),
-                    "control":if r.placement.remote {"api"} else {&r.placement.method},
+                    "control":r.placement.method.published(r.placement.remote),
                 })
             })
             .collect::<Vec<_>>();
@@ -200,11 +198,10 @@ pub(crate) fn execute_locked(
         && r.placement.remote
     {
         ensure!(
-            !station.preview && r.permits_remote(base.doc, action.permission().as_ref()),
+            !station.preview && r.permits_remote(base.doc, action.permission()),
             Diagnostic::operation_denied(action.as_ref()).at(name)
         );
-        let result =
-            infrastructure::peer::operate(&base, r, action.permission().as_ref(), log_offset)?;
+        let result = infrastructure::peer::operate(&base, r, action.permission(), log_offset)?;
         if action == Op::Logs {
             return Ok(result);
         }
@@ -228,7 +225,7 @@ pub(crate) fn execute_locked(
                     .values()
                     .filter(|r| {
                         !r.placement.readonly
-                            && r.placement.method != "command"
+                            && r.placement.method != ControlMethod::Command
                             && r.raw["autostart"] != false
                     })
                     .map(|r| r.name.clone())
@@ -252,7 +249,10 @@ pub(crate) fn execute_locked(
     if action == Op::Runtime {
         let resource = ws.get(&names[0])?;
         ensure!(
-            matches!(resource.placement.method.as_str(), "local" | "compose"),
+            matches!(
+                resource.placement.method,
+                ControlMethod::Local | ControlMethod::Compose
+            ),
             Diagnostic::access_denied()
         );
         return context.runtime(resource)?.details();
@@ -277,5 +277,5 @@ pub(crate) fn execute_locked(
         return Ok(status);
     }
     ensure!(!station.preview, Diagnostic::preview_read_only());
-    context.run(action.as_ref(), names, task, log_offset)
+    context.run(action, names, task, log_offset)
 }

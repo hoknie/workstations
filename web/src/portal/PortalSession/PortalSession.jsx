@@ -14,6 +14,7 @@ import { ThemeSelector } from "#ui/ThemeSelector";
 import { locale, subscribeLanguage, t } from "#i18n";
 
 import { clearOffline } from "#model/portal";
+import { IdentityField } from "#model/portalTypes";
 
 import { forgetToken, portalApi, repeatLogin } from "#api/portal";
 
@@ -140,25 +141,28 @@ export function PortalSession({ credentials }) {
                     <p>{t("portal.redirectUri")}</p>
                     <pre>{setup.redirect_uri}</pre>
                     {[
-                      "issuer",
-                      "client_id",
-                      "client_secret",
-                      "groups_claim",
-                      "scope",
+                      IdentityField.Issuer,
+                      IdentityField.ClientId,
+                      IdentityField.ClientSecret,
+                      IdentityField.GroupsClaim,
+                      IdentityField.Scope,
                     ].map((name) => (
                       <label className="pt-field" key={name}>
                         {name}
                         <input
                           type={
-                            name === "client_secret"
+                            name === IdentityField.ClientSecret
                               ? "password"
-                              : name === "issuer"
+                              : name === IdentityField.Issuer
                                 ? "url"
                                 : "text"
                           }
                           autoComplete="off"
                           name={name}
-                          required={["issuer", "client_id"].includes(name)}
+                          required={[
+                            IdentityField.Issuer,
+                            IdentityField.ClientId,
+                          ].includes(name)}
                         />
                       </label>
                     ))}

@@ -4,21 +4,19 @@ use infrastructure::progress;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::{Value, json};
 use workspaces::Diagnostic;
+use workspaces::Operation as Op;
 use workspaces::{Workspace, dto::selection::Binding, storage::selection::SelectionStore, text};
 
 pub fn execute(
     station: &mut ApplicationState,
     profile: &str,
-    action: &str,
+    action: Op,
     names: &[String],
     task: Option<&str>,
     binding: Option<Binding>,
     log_offset: u16,
 ) -> Result<Value> {
-    let _lock = if action
-        .parse::<workspaces::Operation>()
-        .is_ok_and(workspaces::Operation::is_read)
-    {
+    let _lock = if action.is_read() {
         None
     } else {
         station.lock()?
@@ -44,12 +42,12 @@ pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> R
 
 pub(crate) fn switch_locked(station: &mut ApplicationState, from: &str, to: &str) -> Result<Value> {
     // Resolve the destination, including manual bindings, before stopping anything.
-    Workspace::selected(&station.config, to, &station.mode, &station.store.load()?)?;
-    let stopped = execute_locked(station, from, "down", &[], None, Access::Local(None), 0)
+    Workspace::selected(&station.config, to, station.mode, &station.store.load()?)?;
+    let stopped = execute_locked(station, from, Op::Down, &[], None, Access::Local(None), 0)
         .map_err(|e| Diagnostic::stack_stop_failed().caused_by(&e))?;
     progress::check()?;
-    execute_locked(station, to, "profile", &[], None, Access::Local(None), 0)?;
-    let started = execute_locked(station, to, "up", &[], None, Access::Local(None), 0)
+    execute_locked(station, to, Op::Profile, &[], None, Access::Local(None), 0)?;
+    let started = execute_locked(station, to, Op::Up, &[], None, Access::Local(None), 0)
         .map_err(|e| Diagnostic::stack_start_failed().caused_by(&e))?;
     let summary = workspaces::items(&stopped["summary"])
         .chain(workspaces::items(&started["summary"]))
@@ -71,14 +69,14 @@ pub fn peer_operation(
         log_offset,
         expected_profile,
     } = request;
+    let action = action
+        .parse::<Op>()
+        .map_err(|_| Diagnostic::access_denied())?;
     ensure!(
-        action
-            .parse::<workspaces::Operation>()
-            .is_ok_and(workspaces::Operation::is_peer)
-            && (log_offset == 0 || action == "logs"),
+        action.is_peer() && (log_offset == 0 || action == Op::Logs),
         Diagnostic::access_denied()
     );
-    let _lock = if action == "logs" {
+    let _lock = if action == Op::Logs {
         None
     } else {
         station.lock()?
@@ -92,11 +90,13 @@ pub fn peer_operation(
         Diagnostic::access_denied()
     );
     ensure!(
-        grants.get(&resource).is_some_and(|g| g.contains(&action)),
+        grants
+            .get(&resource)
+            .is_some_and(|g| g.contains(action.as_ref())),
         Diagnostic::access_denied()
     );
     let profile = station.profile.clone();
-    let op = if action == "start" { "up" } else { &action };
+    let op = if action == Op::Start { Op::Up } else { action };
     let data = execute_locked(
         station,
         &profile,
@@ -106,7 +106,7 @@ pub fn peer_operation(
         Access::Peer(&instance),
         log_offset,
     )?;
-    if action == "logs" {
+    if action == Op::Logs {
         Ok(data)
     } else {
         Ok(json!({"ok":true}))

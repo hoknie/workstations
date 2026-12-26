@@ -19,6 +19,8 @@ import { useAdmin } from "#hooks/useAdmin";
 
 import { serverMessage, t } from "#i18n";
 
+import { ServerAction } from "#model/operations";
+
 import "./Admin.css";
 
 export function Admin({ resources, socket, online, preview, change }) {
@@ -72,7 +74,11 @@ export function Admin({ resources, socket, online, preview, change }) {
                 aria-label={t("sharing.serverMode")}
                 aria-checked={!!state?.enabled}
                 disabled={locked}
-                onClick={() => send(state.enabled ? "disable" : "enable")}
+                onClick={() =>
+                  send(
+                    state.enabled ? ServerAction.Disable : ServerAction.Enable,
+                  )
+                }
               >
                 <span className="switchTrack" />
                 {!state
@@ -85,7 +91,7 @@ export function Admin({ resources, socket, online, preview, change }) {
                 <button
                   className="link"
                   disabled={locked}
-                  onClick={() => send("reset")}
+                  onClick={() => send(ServerAction.Reset)}
                 >
                   {t("sharing.restoreYamlSetting")}
                 </button>
@@ -140,7 +146,7 @@ export function Admin({ resources, socket, online, preview, change }) {
                       disabled={locked}
                       onClick={() =>
                         send(
-                          "generate",
+                          ServerAction.Generate,
                           undefined,
                           undefined,
                           Number(ttl) || undefined,
@@ -153,7 +159,10 @@ export function Admin({ resources, socket, online, preview, change }) {
                         : t("common.createToken")}
                     </button>
                     {state?.has_token && (
-                      <button disabled={locked} onClick={() => send("revoke")}>
+                      <button
+                        disabled={locked}
+                        onClick={() => send(ServerAction.Revoke)}
+                      >
                         <Trash2 />
                         {t("common.revoke")}
                       </button>

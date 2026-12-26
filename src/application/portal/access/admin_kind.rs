@@ -9,7 +9,7 @@
     strum::VariantArray,
 )]
 #[strum(serialize_all = "snake_case")]
-pub(super) enum AdminKind {
+pub(crate) enum AdminKind {
     Users,
     Roles,
     Groups,
@@ -19,7 +19,10 @@ pub(super) enum AdminKind {
 }
 
 impl AdminKind {
-    pub fn permission(self) -> authorization::Action {
+    pub fn permitted(self, actor: &super::Actor) -> bool {
+        actor.admin && actor.allowed("", "", "", self.permission())
+    }
+    fn permission(self) -> authorization::Action {
         use authorization::Action;
         match self {
             AdminKind::Users | AdminKind::Invitations | AdminKind::Sessions => Action::Users,

@@ -1,5 +1,5 @@
 use crate::cases::servers::ServerAction;
-use crate::handlers::request::workspace::Input;
+use crate::handlers::request::{PortalTask, workspace::Input};
 use crate::kernel::router::App;
 use anyhow::{Context, Result, ensure};
 use infrastructure::{progress, providers::application_state::ApplicationState};
@@ -15,7 +15,7 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         Some(id) => id,
         None => station.profile.clone(),
     };
-    let mut data = if input.action == Op::Switch.as_ref() {
+    let mut data = if input.action == Op::Switch {
         let next = input
             .next_profile
             .context(Diagnostic::missing_destination())?;
@@ -28,16 +28,16 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         crate::cases::workspaces::execute(
             station,
             &profile,
-            if input.force && input.action == Op::Stop.as_ref() {
-                Op::ForceStop.as_ref()
+            if input.force && input.action == Op::Stop {
+                Op::ForceStop
             } else if input.no_deps {
-                if input.action == Op::Restart.as_ref() {
-                    Op::RestartOnly.as_ref()
+                if input.action == Op::Restart {
+                    Op::RestartOnly
                 } else {
-                    Op::UpOnly.as_ref()
+                    Op::UpOnly
                 }
             } else {
-                &input.action
+                input.action
             },
             &input.names,
             input.task.as_deref(),
@@ -70,7 +70,7 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         }
         data.as_object_mut().unwrap().remove("output");
     }
-    if input.action != Op::Logs.as_ref()
+    if input.action != Op::Logs
         && let Some(s) = data["output"].as_str()
     {
         let start = s.char_indices().rev().nth(23999).map_or(0, |(i, _)| i);
@@ -87,13 +87,10 @@ pub(in crate::handlers) async fn read(app: &App, mut input: Input) -> Result<Val
         !input.force && !input.no_deps,
         Diagnostic::invalid_request()
     );
-    if input.action == Op::Status.as_ref() {
-        input.action = Op::Observe.as_ref().into();
+    if input.action == Op::Status {
+        input.action = Op::Observe;
     }
-    ensure!(
-        input.action.parse::<Op>().is_ok_and(Op::is_read),
-        Diagnostic::unsupported_read()
-    );
+    ensure!(input.action.is_read(), Diagnostic::unsupported_read());
     tokio::task::spawn_blocking(move || run(&mut station, input)).await?
 }
 
@@ -103,23 +100,18 @@ pub(in crate::handlers) async fn dispatch(
     request_id: Option<&str>,
 ) -> Result<Value> {
     ensure!(
-        input.log_offset == 0 || input.action == Op::Logs.as_ref(),
+        input.log_offset == 0 || input.action == Op::Logs,
         Diagnostic::invalid_request()
     );
     ensure!(
-        !input.force || (input.action == Op::Stop.as_ref() && !input.names.is_empty()),
+        !input.force || (input.action == Op::Stop && !input.names.is_empty()),
         Diagnostic::invalid_request()
     );
     ensure!(
-        !input.no_deps
-            || (matches!(input.action.parse::<Op>(), Ok(Op::Up | Op::Restart))
-                && !input.names.is_empty()),
+        !input.no_deps || (matches!(input.action, Op::Up | Op::Restart) && !input.names.is_empty()),
         Diagnostic::invalid_request()
     );
-    let op = input
-        .action
-        .parse::<Op>()
-        .map_err(|_| Diagnostic::unsupported_operation())?;
+    let op = input.action;
     let switching = op == Op::Switch;
     ensure!(
         switching == input.next_profile.is_some(),
@@ -127,11 +119,16 @@ pub(in crate::handlers) async fn dispatch(
     );
     match op {
         Op::Portal => {
+            let task = input
+                .task
+                .as_deref()
+                .map(str::parse::<PortalTask>)
+                .transpose()
+                .map_err(|_| Diagnostic::access_denied())?;
             ensure!(
                 input.names.is_empty()
                     && input.profile.is_none()
                     && input.binding.is_none()
-                    && matches!(input.task.as_deref(), None | Some("register"))
                     && app
                         .host
                         .parse::<std::net::SocketAddr>()
@@ -139,7 +136,11 @@ pub(in crate::handlers) async fn dispatch(
                 Diagnostic::access_denied()
             );
             let station = app.station.lock().await.clone();
-            return crate::portal::from_dashboard(&station, input.task.is_some()).await;
+            return crate::portal::from_dashboard(
+                &station,
+                matches!(task, Some(PortalTask::Register)),
+            )
+            .await;
         }
         Op::Switch => ensure!(
             input.profile.is_some()
@@ -157,11 +158,12 @@ pub(in crate::handlers) async fn dispatch(
                 .task
                 .context(Diagnostic::missing_admin_task())?
                 .parse::<ServerAction>()
-                .map_err(|_| Diagnostic::invalid_admin_request())?;
+                .ok();
             ensure!(
-                input.token_name.is_none() || task == ServerAction::Generate,
+                input.token_name.is_none() || task == Some(ServerAction::Generate),
                 Diagnostic::access_denied()
             );
+            let task = task.context(Diagnostic::unknown_server_action())?;
             let station = app.station.lock().await.clone();
             let live = app.live.clone();
             let mut result = tokio::task::spawn_blocking(move || {
@@ -205,9 +207,9 @@ pub(in crate::handlers) async fn dispatch(
         }
         Op::Logs | Op::Placement => return read(&app, input).await,
         Op::Status | Op::Bind => {
-            let binding = input.action == Op::Bind.as_ref();
+            let binding = input.action == Op::Bind;
             let mut station = app.station.lock().await.clone();
-            if input.action == Op::Status.as_ref()
+            if input.action == Op::Status
                 && (app.live.is_busy()
                     || input.profile.as_ref().is_none_or(|p| *p == station.profile))
             {

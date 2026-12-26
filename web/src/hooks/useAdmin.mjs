@@ -4,6 +4,8 @@ import { useConfirmation } from "#hooks/useConfirmation";
 
 import { t } from "#i18n";
 
+import { Op, ServerAction } from "#model/operations";
+
 export function useAdmin(socket, online, preview, change) {
   const [state, setState] = useState(null);
   const [pending, setPending] = useState(false);
@@ -14,11 +16,14 @@ export function useAdmin(socket, online, preview, change) {
   async function send(task, token_name, grants, ttl_seconds) {
     if (
       !token_name &&
-      (task === "revoke" || (task === "generate" && status?.has_token)) &&
+      (task === ServerAction.Revoke ||
+        (task === ServerAction.Generate && status?.has_token)) &&
       !(await confirmation.ask({
         title: t("sharing.revokeWarning"),
         label:
-          task === "revoke" ? t("common.revoke") : t("common.replaceToken"),
+          task === ServerAction.Revoke
+            ? t("common.revoke")
+            : t("common.replaceToken"),
       }))
     )
       return;
@@ -27,7 +32,7 @@ export function useAdmin(socket, online, preview, change) {
     try {
       // Notifications refresh status. Only the issuing request carries a secret.
       const result = await socket.current.request({
-        action: "admin",
+        action: Op.Admin,
         task,
         token_name,
         grants,
@@ -70,7 +75,7 @@ export function useAdmin(socket, online, preview, change) {
     }
     let current = true;
     socket.current
-      .request({ action: "admin", task: "status" })
+      .request({ action: Op.Admin, task: ServerAction.Status })
       .then((status) => {
         if (!current) return;
         setState({ status, change });

@@ -1,4 +1,18 @@
+mod connection_kind;
+pub use connection_kind::ConnectionKind;
 mod operation_status;
 pub use operation_status::OperationStatus;
 mod rules;
 pub use rules::{active, approval_required, high_risk, valid_id, validate_request};
+mod risk;
+pub use risk::Risk;
+mod bulk_strategy;
+pub use bulk_strategy::BulkStrategy;
+mod review_action;
+pub use review_action::ReviewAction;
+mod availability;
+pub use availability::Availability;
+mod history_kind;
+pub use history_kind::HistoryKind;
+mod portal_page;
+pub use portal_page::PortalPage;

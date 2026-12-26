@@ -3,6 +3,8 @@ use anyhow::{Context, Result};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use workspaces::Diagnostic;
+use workspaces::ResourceKind;
+use workspaces::{Health, ResourceState};
 use workspaces::{Resource, fields, items, text};
 
 use super::transport::fetch;
@@ -29,10 +31,10 @@ impl PeerSnapshot {
                     if let Some(row) = items(&value["services"]).find(|row| {
                         row["name"] == r.name
                             && row["kind"]
-                                == if r.kind == "services" {
-                                    "app"
+                                == if r.kind == ResourceKind::Services {
+                                    workspaces::DisplayKind::App.as_ref()
                                 } else {
-                                    "docker"
+                                    workspaces::DisplayKind::Docker.as_ref()
                                 }
                     }) {
                         result.resources.insert(r.name.clone(), row.clone());
@@ -48,7 +50,7 @@ impl PeerSnapshot {
         result
     }
 
-    pub fn status(&self, r: &Resource) -> Result<(&'static str, &'static str)> {
+    pub fn status(&self, r: &Resource) -> Result<(ResourceState, Health)> {
         if let Some(reason) = self.errors.get(&r.placement.scope) {
             anyhow::bail!(reason.clone().at(&r.placement.scope))
         }
@@ -56,20 +58,16 @@ impl PeerSnapshot {
             .resources
             .get(&r.name)
             .with_context(|| Diagnostic::not_published(&r.name, &r.placement.scope))?;
-        let state = match text(&row["state"]) {
-            "running" => "running",
-            "stopped" => "stopped",
-            "absent" => "absent",
-            "exited" => "exited",
-            _ => "unknown",
+        let state = match text(&row["state"]).parse() {
+            Ok(
+                state @ (ResourceState::Running
+                | ResourceState::Stopped
+                | ResourceState::Absent
+                | ResourceState::Exited),
+            ) => state,
+            _ => ResourceState::Unknown,
         };
-        let health = match text(&row["health"]) {
-            "healthy" => "healthy",
-            "starting" => "starting",
-            "unhealthy" => "unhealthy",
-            "" => "",
-            _ => "unhealthy",
-        };
+        let health = text(&row["health"]).parse().unwrap_or(Health::Unhealthy);
         Ok((state, health))
     }
 

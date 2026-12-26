@@ -1,19 +1,20 @@
 use super::{
     Actor,
     credentials::{duration, hash, random},
-    directory::{configured, key, list, resolve, strings, user},
+    directory::{configured, key, list, strings},
+    effective::effective,
 };
 use super::{admin_action::AdminAction, admin_kind::AdminKind};
+use crate::portal::PortalError;
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Portal, now};
 use anyhow::{Context, Result, ensure};
 use authorization::{Action, BuiltinRole, valid_grants};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use strum::VariantArray;
 use uuid::Uuid;
-
-fn permit(actor: &Actor, kind: AdminKind) -> bool {
-    actor.admin && actor.allowed("", "", "", kind.permission())
-}
 
 pub(super) async fn rows(
     p: &Portal,
@@ -27,7 +28,7 @@ pub(super) async fn rows(
     }
     for row in &mut data {
         let touch = if matches!(kind, AdminKind::Sessions | AdminKind::Tokens) {
-            p.db.get("touch", key(row)?).await?
+            p.db.get(RecordKind::Touch, key(row)?).await?
         } else {
             None
         };
@@ -50,36 +51,11 @@ pub(super) async fn overview(p: &Portal, actor: &Actor) -> Result<Value> {
     let mut result = json!({"actions": Action::assignable()});
     let cfg = p.settings()?;
     for &kind in AdminKind::VARIANTS {
-        if permit(actor, kind) {
+        if kind.permitted(actor) {
             result[kind.as_ref()] = json!(rows(p, &cfg, kind, None).await?);
         }
     }
     Ok(result)
-}
-
-async fn effective(p: &Portal, cfg: &Value, input: &Value) -> Result<Value> {
-    let subject = key(input)?;
-    let account = user(p, cfg, subject).await?.context("unknown user")?;
-    let last =
-        p.db.list("sessions")
-            .await?
-            .into_iter()
-            .filter(|v| {
-                v["user"] == subject
-                    && v["issuer"] == cfg["oidc"]["issuer"]
-                    && v["expires"].as_i64().is_some_and(|e| e > now())
-            })
-            .max_by_key(|v| v["created"].as_i64());
-    let external = last.map(|s| s["groups"].clone()).unwrap_or_default();
-    let actor = resolve(p, cfg, &account, &external).await?;
-    let attr = |key: &str| input[key].as_str().unwrap_or_default();
-    let d = actor.decision(
-        attr("workspace"),
-        attr("profile"),
-        attr("resource"),
-        attr("action"),
-    );
-    Ok(json!({"allowed":d.allowed(),"allowed_by":d.allowed_by,"denied_by":d.denied_by}))
 }
 
 fn validate(value: &Value) -> Result<()> {
@@ -124,13 +100,16 @@ async fn change(
     action: AdminAction,
     value: &Value,
 ) -> Result<Value> {
-    ensure!(actor.recent(), "sign in again");
+    ensure!(actor.recent(), PortalError::SignInAgain);
     let _guard = p.edit.lock().await;
     // Re-resolve after waiting for another administrator's edit to finish.
     let checked;
     let actor = if let Some(session) = &actor.session {
         checked = super::session::current(p, session).await?;
-        ensure!(permit(&checked, kind) && checked.recent(), "access denied");
+        ensure!(
+            kind.permitted(&checked) && checked.recent(),
+            "access denied"
+        );
         &checked
     } else {
         ensure!(actor.local, "session required");
@@ -145,11 +124,11 @@ async fn change(
         key(value)?.to_owned()
     };
     ensure!(
-        configured(&cfg, kind.as_ref(), &id).is_none()
+        configured(&cfg, kind, &id).is_none()
             && (kind != AdminKind::Roles || id.parse::<BuiltinRole>().is_err()),
         "managed by configuration"
     );
-    let previous = p.db.get(kind.as_ref(), &id).await?;
+    let previous = p.db.get(kind, &id).await?;
     if !actor.owner {
         for entry in previous.iter().chain([value]) {
             super::delegation::authorize(p, &cfg, actor, entry).await?;
@@ -159,22 +138,22 @@ async fn change(
         if kind == AdminKind::Users {
             // Keep a tombstone so auto-join cannot re-admit an explicitly removed subject.
             p.db.put(
-                "removed_users",
+                RecordKind::RemovedUsers,
                 &id,
                 &json!({"issuer":cfg["oidc"]["issuer"]}),
             )
             .await?;
         }
-        p.db.remove(kind.as_ref(), &id).await?;
+        p.db.remove(kind, &id).await?;
         if kind == AdminKind::Users {
             super::session::revoke_for_user(p, &id).await?;
         } else if matches!(kind, AdminKind::Sessions | AdminKind::Tokens) {
-            for s in p.db.list("sessions").await? {
+            for s in p.db.list(RecordKind::Sessions).await? {
                 if kind == AdminKind::Sessions && s["parent"] == id {
-                    p.db.remove("sessions", key(&s)?).await?;
+                    p.db.remove(RecordKind::Sessions, key(&s)?).await?;
                 }
             }
-            p.db.remove("touch", &id).await?;
+            p.db.remove(RecordKind::Touch, &id).await?;
         }
         return Ok(json!({}));
     }
@@ -236,9 +215,9 @@ async fn change(
         }
         _ => {}
     }
-    p.db.put(kind.as_ref(), &id, &item).await?;
+    p.db.put(kind, &id, &item).await?;
     if kind == AdminKind::Users {
-        p.db.remove("removed_users", &id).await?;
+        p.db.remove(RecordKind::RemovedUsers, &id).await?;
         if item["disabled"] == true {
             super::session::revoke_for_user(p, &id).await?;
         }
@@ -252,7 +231,8 @@ pub(crate) async fn manage(p: &Portal, actor: &Actor, input: &Value) -> Result<V
         .context("missing kind")?
         .parse::<AdminKind>()
     else {
-        p.audit(actor, "admin", "access", "denied").await?;
+        p.audit(actor, AuditEvent::Admin, "access", AuditOutcome::Denied)
+            .await?;
         anyhow::bail!("access denied")
     };
     let action = input["action"]
@@ -261,8 +241,9 @@ pub(crate) async fn manage(p: &Portal, actor: &Actor, input: &Value) -> Result<V
         .parse::<AdminAction>()
         .context("bad request")?;
     let v = &input["value"];
-    if !permit(actor, kind) {
-        p.audit(actor, "admin", "access", "denied").await?;
+    if !kind.permitted(actor) {
+        p.audit(actor, AuditEvent::Admin, "access", AuditOutcome::Denied)
+            .await?;
         anyhow::bail!("access denied")
     }
     if action == AdminAction::List {
@@ -279,16 +260,17 @@ pub(crate) async fn manage(p: &Portal, actor: &Actor, input: &Value) -> Result<V
         "bad request"
     );
     let target = format!("{kind}/{}", v["id"].as_str().unwrap_or("new"));
-    p.audit(actor, action.as_ref(), &target, "pending").await?;
+    p.audit(actor, action.as_ref(), &target, AuditOutcome::Pending)
+        .await?;
     let result = change(p, actor, kind, action, v).await;
     p.audit(
         actor,
         action.as_ref(),
         &target,
         if result.is_ok() {
-            "succeeded"
+            AuditOutcome::Succeeded
         } else {
-            "failed"
+            AuditOutcome::Failed
         },
     )
     .await?;

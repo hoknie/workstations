@@ -13,22 +13,27 @@ pub(super) fn load(entry: &Value) -> Result<ApplicationState> {
     ApplicationState::load(
         path,
         None,
-        entry["mode"].as_str().unwrap_or("development").into(),
+        entry["mode"]
+            .as_str()
+            .map(str::parse)
+            .transpose()
+            .context("unknown workspace mode")?
+            .unwrap_or(workspaces::RunMode::Development),
         Default::default(),
     )
 }
 
-pub(super) fn read(path: &Value, action: &str) -> Result<Value> {
+pub(super) fn read(path: &Value, action: Op) -> Result<Value> {
     let mut station = load(path)?;
-    if action == "describe" {
+    if action == Op::Describe {
         return describe(&station);
     }
-    ensure!(action == Op::Status.as_ref(), "unknown read");
+    ensure!(action == Op::Status, "unknown read");
     let profile = station.profile.clone();
     execute_locked(
         &mut station,
         &profile,
-        "observe",
+        Op::Observe,
         &[],
         None,
         Access::Portal(None, &BTreeSet::new()),
@@ -68,7 +73,7 @@ pub(super) fn perform(entry: &Value, request: &Value) -> Result<Value> {
         let snapshot = execute_locked(
             &mut station,
             &profile,
-            "observe",
+            Op::Observe,
             &[],
             None,
             Access::Local(None),
@@ -78,20 +83,20 @@ pub(super) fn perform(entry: &Value, request: &Value) -> Result<Value> {
             .find(|r| r["name"] == targets[0])
             .context("missing resource")?;
         ensure!(
-            row["state"] != "running",
+            row["state"] != workspaces::ResourceState::Running.as_ref(),
             "stop the resource before rebinding"
         );
     }
     let task = request["task"].as_str();
     let binding = serde_json::from_value(request["binding"].clone())?;
     let op = match (action, request["no_deps"] == true) {
-        (Op::Start, true) => "up_only",
-        (Op::Start, false) => "up",
-        (Op::Restart, true) => "restart_only",
+        (Op::Start, true) => Op::UpOnly,
+        (Op::Start, false) => Op::Up,
+        (Op::Restart, true) => Op::RestartOnly,
         (Op::Status, _) => anyhow::bail!("unsupported write"),
-        _ => action.as_ref(),
+        _ => action,
     };
-    let selected = if matches!(op, "profile" | "placement") {
+    let selected = if matches!(op, Op::Profile | Op::Placement) {
         next
     } else {
         &profile

@@ -1,3 +1,4 @@
+use super::RecordKind;
 use super::{cipher::Cipher, vault};
 use anyhow::{Result, ensure};
 use serde_json::{Value, json};
@@ -40,9 +41,9 @@ impl Store {
             cipher,
             postgres,
         };
-        store.insert("meta", "version", &json!(1)).await?;
+        store.insert(RecordKind::Meta, "version", &json!(1)).await?;
         ensure!(
-            store.get("meta", "version").await? == Some(json!(1)),
+            store.get(RecordKind::Meta, "version").await? == Some(json!(1)),
             "unsupported database version"
         );
         Ok(store)
@@ -61,14 +62,17 @@ impl Store {
             &self.decrypt(&format!("{kind}/{id}"), v)?,
         )?)
     }
-    pub async fn insert(&self, kind: &str, id: &str, v: &Value) -> Result<bool> {
+    pub async fn insert(&self, kind: impl AsRef<str>, id: &str, v: &Value) -> Result<bool> {
+        let kind = kind.as_ref();
         Ok(sqlx::query("INSERT INTO portal_records(kind,id,data) VALUES($1,$2,$3) ON CONFLICT(kind,id) DO NOTHING").bind(kind).bind(id).bind(self.encode(kind,id,v)?).execute(&self.pool).await?.rows_affected()==1)
     }
-    pub async fn put(&self, kind: &str, id: &str, v: &Value) -> Result<()> {
+    pub async fn put(&self, kind: impl AsRef<str>, id: &str, v: &Value) -> Result<()> {
+        let kind = kind.as_ref();
         sqlx::query("INSERT INTO portal_records(kind,id,data) VALUES($1,$2,$3) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data").bind(kind).bind(id).bind(self.encode(kind,id,v)?).execute(&self.pool).await?;
         Ok(())
     }
-    pub async fn get(&self, kind: &str, id: &str) -> Result<Option<Value>> {
+    pub async fn get(&self, kind: impl AsRef<str>, id: &str) -> Result<Option<Value>> {
+        let kind = kind.as_ref();
         let row: Option<String> =
             sqlx::query_scalar("SELECT data FROM portal_records WHERE kind=$1 AND id=$2")
                 .bind(kind)
@@ -77,7 +81,8 @@ impl Store {
                 .await?;
         row.map(|v| self.decode(kind, id, &v)).transpose()
     }
-    pub async fn take(&self, kind: &str, id: &str) -> Result<Option<Value>> {
+    pub async fn take(&self, kind: impl AsRef<str>, id: &str) -> Result<Option<Value>> {
+        let kind = kind.as_ref();
         let row: Option<String> =
             sqlx::query_scalar("DELETE FROM portal_records WHERE kind=$1 AND id=$2 RETURNING data")
                 .bind(kind)
@@ -86,7 +91,8 @@ impl Store {
                 .await?;
         row.map(|v| self.decode(kind, id, &v)).transpose()
     }
-    pub async fn remove(&self, kind: &str, id: &str) -> Result<()> {
+    pub async fn remove(&self, kind: impl AsRef<str>, id: &str) -> Result<()> {
+        let kind = kind.as_ref();
         sqlx::query("DELETE FROM portal_records WHERE kind=$1 AND id=$2")
             .bind(kind)
             .bind(id)
@@ -94,7 +100,8 @@ impl Store {
             .await?;
         Ok(())
     }
-    pub async fn list(&self, kind: &str) -> Result<Vec<Value>> {
+    pub async fn list(&self, kind: impl AsRef<str>) -> Result<Vec<Value>> {
+        let kind = kind.as_ref();
         let rows: Vec<(String, String)> =
             sqlx::query_as("SELECT id,data FROM portal_records WHERE kind=$1 ORDER BY id")
                 .bind(kind)
@@ -118,7 +125,8 @@ impl Store {
             &self.decrypt("portal-backup-v1", std::str::from_utf8(bytes)?)?,
         )?;
         ensure!(
-            rows.iter().any(|(k, i, _)| k == "meta" && i == "version"),
+            rows.iter()
+                .any(|(k, i, _)| k == RecordKind::Meta.as_ref() && i == "version"),
             "missing schema version"
         );
         let mut tx = self.pool.begin().await?;
@@ -127,19 +135,10 @@ impl Store {
             .await?;
         for (k, i, data) in rows {
             let decoded = self.decode(&k, &i, &data)?;
-            if k == "meta" && i == "version" {
+            if k == RecordKind::Meta.as_ref() && i == "version" {
                 ensure!(decoded == 1, "unsupported schema version")
             }
-            if matches!(
-                k.as_str(),
-                "session"
-                    | "sessions"
-                    | "pair"
-                    | "bootstrap"
-                    | "org_session"
-                    | "org_catalog"
-                    | "oidc_state"
-            ) {
+            if k.parse::<RecordKind>().is_ok_and(RecordKind::transient) {
                 continue;
             }
             sqlx::query("INSERT INTO portal_records(kind,id,data) VALUES($1,$2,$3)")

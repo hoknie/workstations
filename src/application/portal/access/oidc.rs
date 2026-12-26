@@ -1,6 +1,7 @@
 use super::credentials::{hash, random};
 use crate::portal::{Portal, now};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
 use reqwest::{Client, RequestBuilder, redirect::Policy};
 use serde_json::{Value, json};
@@ -76,7 +77,8 @@ pub(super) async fn begin(p: &Portal, input: &Value) -> Result<(String, String)>
         "issuer":issuer,"client_id":client_id,"nonce":nonce,"verifier":verifier,
         "browser":hash(&browser),"bootstrap":input["bootstrap"].as_str().map(hash),
         "invite":input["invite"].as_str().map(hash),"expires":now()+300});
-    p.db.put("oidc_state", &hash(&state), &pending).await?;
+    p.db.put(RecordKind::OidcState, &hash(&state), &pending)
+        .await?;
     Ok((login.into(), browser))
 }
 

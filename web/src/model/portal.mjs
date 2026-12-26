@@ -1,5 +1,14 @@
 import { locale, t } from "#i18n";
 
+import { AdminAction, PermissionAction } from "#model/accessTypes";
+import { JobStatus, Op } from "#model/operations";
+import {
+  AuditEvent,
+  AuditOutcome,
+  Availability,
+  PortalPage,
+  SettingsPage,
+} from "#model/portalTypes";
 import { active, filters } from "#model/status";
 
 export function date(value) {
@@ -9,7 +18,7 @@ export function date(value) {
     ? t("state.unknown")
     : time.toLocaleString(locale);
 }
-export const pathFor = (id, page = "resources", resource = "") =>
+export const pathFor = (id, page = PortalPage.Resources, resource = "") =>
   "/w/" +
   encodeURIComponent(id) +
   "/" +
@@ -38,9 +47,12 @@ export function describeWorkspace(entry, snapshot, operations) {
     operation: operations.find(
       (o) =>
         o.workspace === entry.id &&
-        ["running", "pending", "awaiting_approval", "reconnecting"].includes(
-          o.status,
-        ),
+        [
+          JobStatus.Running,
+          JobStatus.Pending,
+          JobStatus.AwaitingApproval,
+          JobStatus.Reconnecting,
+        ].includes(o.status),
     ),
   };
 }
@@ -64,60 +76,60 @@ export function actorName(id) {
 
 export function actionName(status) {
   const labels = {
-    login: "portal.signedIn",
-    logout: "portal.signedOut",
-    accepted: "portal.accepted",
-    requested: "portal.requested",
-    denied: "portal.denied",
-    rejected: "portal.rejected",
-    save: "common.save",
-    remove: "common.remove",
-    rotate: "portal.rotate",
-    pair: "portal.pairDevice",
-    "workspace.save": "portal.saveWorkspace",
-    "workspace.remove": "portal.removeWorkspace",
-    awaiting_approval: "portal.awaitingApproval",
-    pending: "state.pending",
-    running: "state.running",
-    cancelled: "state.cancelled",
-    reconnecting: "common.reconnecting",
-    unknown: "state.unknown",
-    failed: "state.failed",
-    succeeded: "portal.succeeded",
-    start: "common.start",
-    stop: "common.stop",
-    restart: "common.restart",
-    switch: "common.switchProfile",
-    force_stop: "operations.forceStop",
-    bind: "common.manualBinding",
-    profile: "common.profile",
-    logs: "common.logs",
-    action: "portal.action",
-    view: "portal.viewResources",
-    download: "portal.download",
-    "action:*": "portal.allNamedActions",
-    placement: "resources.environments",
-    runtime: "resources.runtime",
-    variables: "resources.launchVariables",
-    reveal: "common.revealMaskedValues",
-    history: "portal.activity",
-    output: "logs.output",
-    cancel: "common.cancel",
-    approve: "portal.approve",
-    audit: "portal.auditLog",
-    config: "portal.configuration",
-    config_edit: "portal.editConfiguration",
-    inventory: "portal.servers",
-    backup: "portal.backups",
-    admin: "portal.administration",
-    users: "portal.users",
-    roles: "portal.roles",
-    tokens: "portal.apiTokens",
-    settings: "portal.settings",
-    book: "portal.reserveServer",
-    extend: "portal.extendReservation",
-    release: "portal.releaseServer",
-    override: "portal.overrideReservation",
+    [AuditEvent.Login]: "portal.signedIn",
+    [AuditEvent.Logout]: "portal.signedOut",
+    [AuditOutcome.Accepted]: "portal.accepted",
+    [AuditOutcome.Requested]: "portal.requested",
+    [AuditOutcome.Denied]: "portal.denied",
+    [AuditOutcome.Rejected]: "portal.rejected",
+    [AdminAction.Save]: "common.save",
+    [AdminAction.Remove]: "common.remove",
+    [AdminAction.Rotate]: "portal.rotate",
+    [AuditEvent.Pair]: "portal.pairDevice",
+    [AuditEvent.SaveWorkspace]: "portal.saveWorkspace",
+    [AuditEvent.RemoveWorkspace]: "portal.removeWorkspace",
+    [JobStatus.AwaitingApproval]: "portal.awaitingApproval",
+    [JobStatus.Pending]: "state.pending",
+    [JobStatus.Running]: "state.running",
+    [JobStatus.Cancelled]: "state.cancelled",
+    [JobStatus.Reconnecting]: "common.reconnecting",
+    [JobStatus.Unknown]: "state.unknown",
+    [JobStatus.Failed]: "state.failed",
+    [JobStatus.Succeeded]: "portal.succeeded",
+    [PermissionAction.Start]: "common.start",
+    [PermissionAction.Stop]: "common.stop",
+    [PermissionAction.Restart]: "common.restart",
+    [PermissionAction.Switch]: "common.switchProfile",
+    [PermissionAction.ForceStop]: "operations.forceStop",
+    [PermissionAction.Bind]: "common.manualBinding",
+    [PermissionAction.Profile]: "common.profile",
+    [PermissionAction.Logs]: "common.logs",
+    [Op.Action]: "portal.action",
+    [PermissionAction.View]: "portal.viewResources",
+    [PermissionAction.Download]: "portal.download",
+    [PermissionAction.NamedActions]: "portal.allNamedActions",
+    [PermissionAction.Placement]: "resources.environments",
+    [PermissionAction.Runtime]: "resources.runtime",
+    [PermissionAction.Variables]: "resources.launchVariables",
+    [PermissionAction.Reveal]: "common.revealMaskedValues",
+    [PermissionAction.History]: "portal.activity",
+    [PermissionAction.Output]: "logs.output",
+    [PermissionAction.Cancel]: "common.cancel",
+    [PermissionAction.Approve]: "portal.approve",
+    [PermissionAction.Audit]: "portal.auditLog",
+    [PermissionAction.Config]: "portal.configuration",
+    [PermissionAction.ConfigEdit]: "portal.editConfiguration",
+    [PermissionAction.Inventory]: "portal.servers",
+    [PermissionAction.Backup]: "portal.backups",
+    [PermissionAction.Admin]: "portal.administration",
+    [PermissionAction.Users]: "portal.users",
+    [PermissionAction.Roles]: "portal.roles",
+    [PermissionAction.Tokens]: "portal.apiTokens",
+    [PermissionAction.Settings]: "portal.settings",
+    [PermissionAction.Book]: "portal.reserveServer",
+    [PermissionAction.Extend]: "portal.extendReservation",
+    [PermissionAction.Release]: "portal.releaseServer",
+    [PermissionAction.Override]: "portal.overrideReservation",
   };
   return t(Object.hasOwn(labels, status) ? labels[status] : status);
 }
@@ -157,41 +169,41 @@ export function portalKey(me, key) {
   return "portal." + JSON.stringify([me.organization || "", me.id, key]);
 }
 export const openStatuses = [
-  "awaiting_approval",
-  "pending",
-  "running",
-  "reconnecting",
+  JobStatus.AwaitingApproval,
+  JobStatus.Pending,
+  JobStatus.Running,
+  JobStatus.Reconnecting,
 ];
 export function isApiEntry(entry) {
   return !!(entry.organization_id || entry.organization);
 }
 export function sectionTitle(section) {
   const labels = {
-    overview: "common.overview",
-    activity: "portal.activity",
-    favorites: "portal.favorites",
-    workspaces: "common.workspaces",
-    servers: "portal.servers",
-    settings: "portal.settings",
-    administration: "portal.administration",
-    audit: "portal.auditLog",
-    roles: "portal.roles",
-    tokens: "portal.apiTokens",
-    users: "portal.users",
-    groups: "common.groups",
-    invitations: "portal.invitations",
-    sessions: "portal.sessions",
-    organizations: "portal.organizations",
-    system: "portal.systemInformation",
-    backups: "portal.backups",
-    config: "portal.configuration",
-    general: "portal.general",
-    notifications: "portal.notifications",
-    profile: "common.profile",
-    appearance: "portal.appearance",
-    permissions: "portal.permissions",
-    authentication: "portal.authentication",
-    preferences: "portal.preferences",
+    [PortalPage.Overview]: "common.overview",
+    [PortalPage.Activity]: "portal.activity",
+    [PortalPage.Favorites]: "portal.favorites",
+    [PortalPage.Workspaces]: "common.workspaces",
+    [PortalPage.Servers]: "portal.servers",
+    [PortalPage.Settings]: "portal.settings",
+    [PortalPage.Administration]: "portal.administration",
+    [SettingsPage.Audit]: "portal.auditLog",
+    [SettingsPage.Roles]: "portal.roles",
+    [SettingsPage.Tokens]: "portal.apiTokens",
+    [SettingsPage.Users]: "portal.users",
+    [SettingsPage.Groups]: "common.groups",
+    [SettingsPage.Invitations]: "portal.invitations",
+    [SettingsPage.Sessions]: "portal.sessions",
+    [SettingsPage.Organizations]: "portal.organizations",
+    [SettingsPage.System]: "portal.systemInformation",
+    [SettingsPage.Backups]: "portal.backups",
+    [SettingsPage.Config]: "portal.configuration",
+    [SettingsPage.General]: "portal.general",
+    [SettingsPage.Notifications]: "portal.notifications",
+    [SettingsPage.Profile]: "common.profile",
+    [SettingsPage.Appearance]: "portal.appearance",
+    [SettingsPage.Permissions]: "portal.permissions",
+    [SettingsPage.Authentication]: "portal.authentication",
+    [SettingsPage.Preferences]: "portal.preferences",
   };
   return Object.hasOwn(labels, section)
     ? t(labels[section])
@@ -208,7 +220,8 @@ export function clearOffline(keep = new Set()) {
     for (const key of Object.keys(window.localStorage)) {
       if (key.startsWith("portal.[") && !keep.has(key)) {
         const fields = JSON.parse(key.slice("portal.".length));
-        if (fields[2]?.[0] === "offline") window.localStorage.removeItem(key);
+        if (fields[2]?.[0] === Availability.Offline)
+          window.localStorage.removeItem(key);
       }
     }
   } catch {

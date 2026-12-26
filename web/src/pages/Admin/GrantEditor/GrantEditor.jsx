@@ -6,6 +6,8 @@ import { Lifetime } from "#pages/Admin/Lifetime";
 
 import { t } from "#i18n";
 
+import { Op, ServerAction } from "#model/operations";
+
 export function GrantEditor({ titles, id, item, state, locked, send, close }) {
   const [ttl, setTtl] = useState("2592000");
   const [name, setName] = useState(id);
@@ -13,10 +15,10 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
     Object.assign(Object.create(null), item?.grants),
   );
   const actions = [
-    ["logs", t("common.logs")],
-    ["start", t("common.start")],
-    ["stop", t("common.stop")],
-    ["restart", t("common.restart")],
+    [Op.Logs, t("common.logs")],
+    [Op.Start, t("common.start")],
+    [Op.Stop, t("common.stop")],
+    [Op.Restart, t("common.restart")],
   ];
   const valid =
     item?.yaml ||
@@ -35,7 +37,7 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
   async function issue() {
     if (
       await send(
-        "generate",
+        ServerAction.Generate,
         name,
         item?.yaml ? undefined : grants,
         Number(ttl) || undefined,

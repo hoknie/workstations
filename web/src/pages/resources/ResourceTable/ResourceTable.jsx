@@ -13,6 +13,7 @@ import { ResourceBadge } from "#features/resources/ResourceBadge";
 
 import { t } from "#i18n";
 
+import { Control, ResourceKind } from "#model/resources";
 import { groups, rowTags, tagInfo, webUrl } from "#model/workspace";
 
 import "./ResourceTable.css";
@@ -47,7 +48,10 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
               <span>{data.preview ? "" : t("common.actions")}</span>
             </div>
             {rows.map((s) => {
-              const Icon = iconFor(s.icon, kind === "app" ? Box : Layers);
+              const Icon = iconFor(
+                s.icon,
+                kind === ResourceKind.App ? Box : Layers,
+              );
               const address =
                 Object.entries(s.endpoints || {}).find(([, url]) =>
                   webUrl(url),
@@ -123,7 +127,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                       className="icon"
                       onClick={() => inspect(s.name)}
                       title={
-                        ["local", "compose"].includes(s.control)
+                        [Control.Local, Control.Compose].includes(s.control)
                           ? t("resources.runtimeDetailsAndCommands")
                           : t("common.details")
                       }

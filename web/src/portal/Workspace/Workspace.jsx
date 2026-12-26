@@ -11,6 +11,7 @@ import { Drawer } from "#ui/Drawer";
 import { t } from "#i18n";
 
 import { date, pathFor, portalKey, readSaved } from "#model/portal";
+import { DrawerKind, PortalPage } from "#model/portalTypes";
 
 import { workspaceTransport } from "#api/portalWorkspace";
 
@@ -81,7 +82,7 @@ export function Workspace({ ctx }) {
           {t("state.offline")} · {t("common.updatedAt")} {date(entry.updated)}
           <button onClick={refresh}>{t("common.retry")}</button>
           {me.admin && !entry.organization_id && (
-            <button onClick={() => show({ type: "edit", entry })}>
+            <button onClick={() => show({ type: DrawerKind.Edit, entry })}>
               {t("common.edit")}
             </button>
           )}
@@ -94,7 +95,7 @@ export function Workspace({ ctx }) {
         )}
       </main>
     );
-  if (route.view === "activity")
+  if (route.view === PortalPage.Activity)
     return (
       <>
         <button className="pt-back" onClick={() => route.go(pathFor(entry.id))}>
@@ -107,10 +108,10 @@ export function Workspace({ ctx }) {
   return (
     <div className="pt-workspace">
       {((me.admin && !entry.organization_id && me.workspace_edit) ||
-        entry.data?.allowed?.includes("config")) && (
+        entry.data?.allowed?.includes(DrawerKind.Config)) && (
         <button
           className="pt-config"
-          onClick={() => show({ type: "config", entry })}
+          onClick={() => show({ type: DrawerKind.Config, entry })}
         >
           <FileCode2 />
           {t("portal.configuration")}

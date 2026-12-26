@@ -8,6 +8,7 @@ import { Sidebar } from "#pages/resources/Sidebar";
 
 import { serverMessage, t } from "#i18n";
 
+import { ActionScope } from "#model/resources";
 import { active, filters } from "#model/status";
 import {
   filterChoices,
@@ -87,7 +88,7 @@ export function ResourceList({ workspace, selection, inspect }) {
               <GroupActions
                 workspace={workspace}
                 members={members}
-                scope={shared ? "group" : "stack"}
+                scope={shared ? ActionScope.Group : ActionScope.Stack}
               />
             </div>
           )}

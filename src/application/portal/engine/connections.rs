@@ -1,6 +1,7 @@
 use super::{super::Portal, cancellation::Cancellation, channel::Request};
 use anyhow::{Context, Result, ensure};
 use axum::extract::ws::{Message, WebSocket};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -13,6 +14,7 @@ use tokio::{
     time::{Instant, timeout},
 };
 use uuid::Uuid;
+use workspaces::Operation as Op;
 
 type Channel = mpsc::Sender<Request>;
 type Registry = HashMap<(PathBuf, String), Channel>;
@@ -26,8 +28,8 @@ pub(super) fn disconnect(p: &Portal, id: &str) {
 }
 
 async fn enabled(p: &Portal, id: &str) -> bool {
-    matches!(p.db.get("device", id).await, Ok(Some(_)))
-        && matches!(p.db.get("workspace",id).await,Ok(Some(value)) if value["reverse"]==true)
+    matches!(p.db.get(RecordKind::Device, id).await, Ok(Some(_)))
+        && matches!(p.db.get(RecordKind::Workspace,id).await,Ok(Some(value)) if value["reverse"]==true)
 }
 
 pub(super) async fn request(p: &Portal, id: &str, payload: Value) -> Result<Value> {
@@ -40,8 +42,10 @@ pub(super) async fn request(p: &Portal, id: &str, payload: Value) -> Result<Valu
         .cloned()
         .context("server offline")?;
     let (result, reply) = oneshot::channel();
-    let seconds = match workspaces::text(&payload["action"]) {
-        "describe" | "status" | "placement" | "logs" | "runtime" | "variables" => 15,
+    let seconds = match workspaces::text(&payload["action"]).parse() {
+        Ok(Op::Describe | Op::Status | Op::Placement | Op::Logs | Op::Runtime | Op::Variables) => {
+            15
+        }
         _ => 300,
     };
     link.try_send(Request { payload, result })

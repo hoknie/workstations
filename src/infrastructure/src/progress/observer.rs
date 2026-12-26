@@ -6,6 +6,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+use workspaces::Stage;
 
 use super::context::Context;
 use serde_json::{Value, json};
@@ -16,7 +17,7 @@ thread_local! {
 
 pub fn with<T>(
     cancel: Arc<AtomicBool>,
-    emit: impl Fn(&str, &str, Value) + Send + 'static,
+    emit: impl Fn(&str, Stage, Value) + Send + 'static,
     f: impl FnOnce() -> T,
 ) -> T {
     let _restore = super::observer_guard::ObserverGuard(CURRENT.replace(Some(Context {
@@ -50,16 +51,16 @@ pub fn check() -> Result<()> {
 }
 
 pub fn log(resource: &str, line: &str) {
-    notify(resource, "log", || {
+    notify(resource, Stage::Log, || {
         Value::String(line.chars().take(4096).collect())
     });
 }
 
-pub fn emit(resource: &str, stage: &str, message: Diagnostic) {
+pub fn emit(resource: &str, stage: Stage, message: Diagnostic) {
     notify(resource, stage, || json!(message));
 }
 
-fn notify(resource: &str, stage: &str, message: impl FnOnce() -> Value) {
+fn notify(resource: &str, stage: Stage, message: impl FnOnce() -> Value) {
     CURRENT.with_borrow(|ctx| {
         if let Some(c) = ctx {
             (c.emit)(resource, stage, message())

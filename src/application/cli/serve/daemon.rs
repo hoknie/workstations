@@ -1,3 +1,4 @@
+use super::{DaemonCommand, DaemonReply};
 use crate::kernel::router::{App, router};
 use anyhow::{Context, Result};
 use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
@@ -41,7 +42,7 @@ pub async fn start(
     (
         &station.config,
         &station.vars,
-        &station.mode,
+        station.mode.as_ref(),
         port,
         local_session,
         explicit_profile,
@@ -61,7 +62,7 @@ pub async fn start(
         } else {
             cmd.arg("--config").arg(path);
         }
-        cmd.arg("--mode").arg(&station.mode);
+        cmd.arg("--mode").arg(station.mode.as_ref());
         if no_key {
             cmd.arg("--no-key");
         }
@@ -123,17 +124,17 @@ pub async fn start(
                 if !matches!(timeout(Duration::from_secs(1), (&mut conn).take(64).read_to_string(&mut input)).await, Ok(Ok(_))) {
                     continue;
                 }
-                let response = match input.as_str() {
-                    "token_changed" | "admin_changed" => {
-                        let revision = (input == "token_changed").then(|| uuid::Uuid::new_v4().to_string());
+                let response = match input.parse::<DaemonCommand>() {
+                    Ok(event @ (DaemonCommand::TokenChanged|DaemonCommand::AdminChanged)) => {
+                        let revision = (event == DaemonCommand::TokenChanged).then(|| uuid::Uuid::new_v4().to_string());
                         app.live.admin_changed(revision.as_deref());
-                        "notified"
+                        DaemonReply::Notified.as_ref()
                     }
-                    "status" => "running",
-                    "cancel" if app.live.cancel(None).is_ok() => "cancelled",
-                    "cancel" => "inactive",
-                    "stop" if app.live.is_busy() || app.station.try_lock().is_err() => "busy",
-                    "stop" => {
+                    Ok(DaemonCommand::Status) => DaemonReply::Running.as_ref(),
+                    Ok(DaemonCommand::Cancel) if app.live.cancel(None).is_ok() => DaemonReply::Cancelled.as_ref(),
+                    Ok(DaemonCommand::Cancel) => DaemonReply::Inactive.as_ref(),
+                    Ok(DaemonCommand::Stop) if app.live.is_busy() || app.station.try_lock().is_err() => DaemonReply::Busy.as_ref(),
+                    Ok(DaemonCommand::Stop) => {
                         drop(server);
                         if let Some(task) = app.publication.lock().await.take() {
                             task.abort();
@@ -141,11 +142,11 @@ pub async fn start(
                         }
                         fs::remove_file(&socket)?;
                         drop(lock);
-                        let _ = conn.write_all(b"stopped").await;
+                        let _ = conn.write_all(DaemonReply::Stopped.as_ref().as_bytes()).await;
                         return Ok(());
                     }
-                    value if value == message => &link,
-                    _ => "mismatch",
+                    Err(_) if input == message => &link,
+                    _ => DaemonReply::Mismatch.as_ref(),
                 };
                 let _ = conn.write_all(response.as_bytes()).await;
             }

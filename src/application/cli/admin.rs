@@ -10,18 +10,12 @@ pub(super) async fn administer(
 ) -> Result<()> {
     let super::admin_args::AdminArgs {
         task,
+        list,
         name,
         grants,
         ttl_seconds,
         status_only,
     } = args;
-    let list = task == "list";
-    let task = if list {
-        crate::cases::servers::ServerAction::Status
-    } else {
-        task.parse()
-            .map_err(|_| workspaces::Diagnostic::invalid_admin_request())?
-    };
     let mut permissions = infrastructure::storage::server::Grants::new();
     for grant in grants {
         let (resource, actions) = grant

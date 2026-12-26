@@ -1,6 +1,9 @@
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Portal, now};
 use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -23,10 +26,15 @@ pub(super) fn duration(settings: &Value, key: &str, default: i64) -> i64 {
 pub(crate) async fn bootstrap(p: &Portal) -> Result<String> {
     ensure!(p.team, "bootstrap requires an organization");
     let token = random();
-    p.audit(&super::Actor::root(), "bootstrap", "owner", "issued")
-        .await?;
+    p.audit(
+        &super::Actor::root(),
+        AuditEvent::Bootstrap,
+        "owner",
+        AuditOutcome::Issued,
+    )
+    .await?;
     p.db.put(
-        "bootstrap",
+        RecordKind::Bootstrap,
         "owner",
         &json!({"id":"owner","digest":hash(&token),"expires":now()+600}),
     )
@@ -34,7 +42,7 @@ pub(crate) async fn bootstrap(p: &Portal) -> Result<String> {
     Ok(format!("{}/#bootstrap={token}", p.origin))
 }
 
-pub(super) async fn consume(p: &Portal, kind: &str, key: &str) -> Result<Value> {
+pub(super) async fn consume(p: &Portal, kind: RecordKind, key: &str) -> Result<Value> {
     let record =
         p.db.take(kind, key)
             .await?

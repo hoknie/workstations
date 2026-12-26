@@ -9,6 +9,8 @@ import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
+import { Risk } from "#model/portalTypes";
+
 function suggestions(entries, key, defaults = []) {
   const values = entries.flatMap((entry) => entry[key] || []);
   return [...new Set([...values, ...defaults])]
@@ -81,10 +83,13 @@ export function WorkspaceFields({
         ))}
         <label className="pt-field">
           {t("portal.risk")}
-          <Select name="criticality" defaultValue={entry?.criticality || "low"}>
-            <option value="low">{t("portal.low")}</option>
-            <option value="medium">{t("portal.medium")}</option>
-            <option value="high">{t("portal.high")}</option>
+          <Select
+            name="criticality"
+            defaultValue={entry?.criticality || Risk.Low}
+          >
+            <option value={Risk.Low}>{t("portal.low")}</option>
+            <option value={Risk.Medium}>{t("portal.medium")}</option>
+            <option value={Risk.High}>{t("portal.high")}</option>
           </Select>
         </label>
         {!reverse && (

@@ -5,6 +5,7 @@ import { ResourceAction } from "#features/resources/ResourceAction";
 
 import { t } from "#i18n";
 
+import { Op } from "#model/operations";
 import { labels, running } from "#model/status";
 import { can } from "#model/workspace";
 
@@ -39,9 +40,9 @@ export function Actions({ s, workspace, full = false }) {
           {full && t("common.readOnly")}
         </span>
       )}
-      {action("logs", Terminal)}
-      {restart && action("restart", RotateCw)}
-      {restart ? action("stop", Square) : action("up", Play)}
+      {action(Op.Logs, Terminal)}
+      {restart && action(Op.Restart, RotateCw)}
+      {restart ? action(Op.Stop, Square) : action(Op.Up, Play)}
     </div>
   );
 }

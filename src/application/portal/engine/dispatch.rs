@@ -52,9 +52,9 @@ async fn dispatch(
         return remote::request(p, actor, entry, request, validate_only).await;
     }
     let read = if action == Op::Status {
-        "status"
+        Op::Status
     } else {
-        "describe"
+        Op::Describe
     };
     let mut data = if reverse {
         connections::request(p, id, json!({"action":read})).await?
@@ -111,7 +111,13 @@ async fn dispatch(
             .context("invalid placement")?
             .iter()
             .filter(|row| {
-                super::target::allowed(actor, id, profile, text(&row["name"]), "placement")
+                super::target::allowed(
+                    actor,
+                    id,
+                    profile,
+                    text(&row["name"]),
+                    Op::Placement.as_ref(),
+                )
             })
             .collect::<Vec<_>>();
         return Ok(json!({"profile":profile,"resources":rows}));

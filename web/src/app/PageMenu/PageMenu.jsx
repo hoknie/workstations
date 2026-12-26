@@ -5,13 +5,15 @@ import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
+import { View } from "#model/appearance";
+
 import "./PageMenu.css";
 
 const pages = [
-  ["list", "common.resources", LayoutGrid],
-  ["map", "common.map", Network],
-  ["environments", "resources.environments", Layers],
-  ["admin", "sharing.admin", ShieldCheck],
+  [View.List, "common.resources", LayoutGrid],
+  [View.Map, "common.map", Network],
+  [View.Environments, "resources.environments", Layers],
+  [View.Admin, "sharing.admin", ShieldCheck],
 ];
 
 function readRoute(portal) {
@@ -19,7 +21,7 @@ function readRoute(portal) {
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
   return {
-    view: pages.some(([id]) => id === view) ? view : "list",
+    view: pages.some(([id]) => id === view) ? view : View.List,
     resource: params.get("resource"),
   };
 }
@@ -42,7 +44,7 @@ export function usePage(close, portal) {
     const url = new URL(location.href);
     url.searchParams.delete("view");
     url.searchParams.delete("resource");
-    if (view !== "list") url.searchParams.set("view", view);
+    if (view !== View.List) url.searchParams.set("view", view);
     if (resource) url.searchParams.set("resource", resource);
     const state = {};
     if (resource && route.view === view) {
@@ -60,7 +62,7 @@ export function usePage(close, portal) {
 }
 
 export function PageMenu({ view, resource, visit, portal }) {
-  const sections = portal ? pages.filter(([id]) => id !== "admin") : pages;
+  const sections = portal ? pages.filter(([id]) => id !== View.Admin) : pages;
   const [, , CurrentIcon] = pages.find(([id]) => id === view);
   return (
     <div className="pageMenu" role="group" aria-label={t("common.sections")}>

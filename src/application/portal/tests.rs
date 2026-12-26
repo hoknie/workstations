@@ -1,5 +1,6 @@
 use super::{Actor, Portal, backup, config, history, operations, registry, server};
 use anyhow::Result;
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::{fs, time::Duration};
 use uuid::Uuid;
@@ -128,16 +129,23 @@ async fn approval_replay_and_queue_cancellation() -> Result<()> {
         id
     );
     assert!(
-        operations::update(&p, &a, id, "approve", &json!({}))
+        operations::update(&p, &a, id, portal_domain::ReviewAction::Approve, &json!({}))
             .await
             .is_err()
     );
     let mut second = a.clone();
     second.id = "reviewer".into();
-    operations::update(&p, &second, id, "approve", &json!({})).await?;
+    operations::update(
+        &p,
+        &second,
+        id,
+        portal_domain::ReviewAction::Approve,
+        &json!({}),
+    )
+    .await?;
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            let result = p.db.get("operation", id).await.unwrap().unwrap();
+            let result = p.db.get(RecordKind::Operation, id).await.unwrap().unwrap();
             if !portal_domain::active(&result["status"]) {
                 assert_eq!(result["status"], "succeeded", "{result}");
                 break;
@@ -148,7 +156,7 @@ async fn approval_replay_and_queue_cancellation() -> Result<()> {
     .await?;
     register(&p, "two", false).await?;
     p.db.put(
-        "operation",
+        RecordKind::Operation,
         "busy",
         &json!({"workspace":"two","id":"busy","status":"running"}),
     )
@@ -162,12 +170,19 @@ async fn approval_replay_and_queue_cancellation() -> Result<()> {
     queued["queue"] = json!(true);
     let row = operations::submit(&p, &a, &p.token, "two", &queued).await?;
     assert_eq!(
-        operations::update(&p, &a, text(&row["id"]), "cancel", &json!({})).await?["status"],
+        operations::update(
+            &p,
+            &a,
+            text(&row["id"]),
+            portal_domain::ReviewAction::Cancel,
+            &json!({})
+        )
+        .await?["status"],
         "cancelled"
     );
     operations::recover(&p).await?;
     assert_eq!(
-        p.db.get("operation", "busy").await?.unwrap()["status"],
+        p.db.get(RecordKind::Operation, "busy").await?.unwrap()["status"],
         "unknown"
     );
     let bulk =
@@ -194,9 +209,9 @@ async fn notifications_are_scoped_and_grouped() -> Result<()> {
     let p = fixture().await?;
     let a = Actor::root();
     for status in ["online", "offline", "offline", "online"] {
-        history::observe(&p, &a, "one", status).await?;
+        history::observe(&p, &a, "one", status.parse()?).await?;
     }
-    let rows = history::list(&p, &a, "notifications").await?;
+    let rows = history::list(&p, &a, portal_domain::HistoryKind::Notifications).await?;
     assert_eq!(rows.as_array().unwrap().len(), 1);
     let id = text(&rows[0]["id"]);
     let mut second = a.clone();

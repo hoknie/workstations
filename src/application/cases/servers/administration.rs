@@ -40,17 +40,17 @@ pub fn admin(
     let ws = workspaces::Workspace::selected(
         &station.config,
         &station.profile,
-        &station.mode,
+        station.mode,
         &station.store.load()?,
     )?;
     let resources = ws
         .resources
         .values()
-        .filter(|r| !r.placement.remote && r.placement.method != ControlMethod::Command.as_ref())
+        .filter(|r| !r.placement.remote && r.placement.method != ControlMethod::Command)
         .map(|r| {
             let ops = [Op::Logs, Op::Start, Op::Stop, Op::Restart]
                 .into_iter()
-                .filter(|op| r.permits(op.as_ref()))
+                .filter(|op| r.permits(*op))
                 .map(<&'static str>::from)
                 .collect::<Vec<_>>();
             (r.name.clone(), ops)

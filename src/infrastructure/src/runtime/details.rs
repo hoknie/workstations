@@ -4,6 +4,8 @@ use anyhow::{Result, ensure};
 use nix::unistd::{Gid, Group};
 use serde_json::{Value, json};
 use std::process::Command;
+use workspaces::ControlMethod;
+use workspaces::Operation as Op;
 use workspaces::{Diagnostic, strings};
 
 // Never request Config.Env, command lines or labels from Docker.
@@ -12,10 +14,10 @@ const FORMAT: &str = r#"{"id":{{json .Id}},"name":{{json .Name}},"hostname":{{js
 impl Runtime<'_> {
     pub fn details(&self) -> Result<Value> {
         let mut info = json!({});
-        if self.r.permits("logs") {
+        if self.r.permits(Op::Logs) {
             info["logs"] = json!(format!("ws logs --follow -- {}", quote(&self.r.name)));
         }
-        if self.r.placement.method == "compose" {
+        if self.r.placement.method == ControlMethod::Compose {
             self.container_details(&mut info)?;
         } else {
             self.process_details(&mut info)?;
@@ -25,7 +27,7 @@ impl Runtime<'_> {
 
     fn process_details(&self, info: &mut Value) -> Result<()> {
         let log = self.state.with_extension("log");
-        if self.r.permits("logs") && log.is_file() {
+        if self.r.permits(Op::Logs) && log.is_file() {
             info["file"] = json!(log);
         }
         let Some(pid) = self.pid()? else {
@@ -172,11 +174,13 @@ impl Runtime<'_> {
                         .collect::<Vec<_>>()
                 );
                 let short = &id[..12];
-                if self.r.permits("exec") && raw["status"] == "running" {
+                if self.r.permits(Op::Exec)
+                    && raw["status"] == workspaces::ResourceState::Running.as_ref()
+                {
                     container["shell"] =
                         json!(self.terminal(&format!("docker exec -it {short} sh"), true)?);
                 }
-                if self.r.permits("logs") {
+                if self.r.permits(Op::Logs) {
                     container["logs"] =
                         json!(self.terminal(&format!("docker logs --tail 100 -f {short}"), false)?);
                 }

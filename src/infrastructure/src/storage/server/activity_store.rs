@@ -45,7 +45,8 @@ impl ActivityStore {
             ensure!(
                 Uuid::try_parse(id).is_ok()
                     && summary["action"].is_string()
-                    && events.iter().all(|e| e["type"] == "progress"
+                    && events.iter().all(|e| e["type"]
+                        == workspaces::SocketEvent::Progress.as_ref()
                         && e["id"] == id
                         && e["stage"].is_string()
                         && e["resource"].is_string()),

@@ -1,5 +1,6 @@
 use super::{Actor, now};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use infrastructure::portal::{Store, private_dir, private_write};
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf, sync::Arc};
@@ -76,7 +77,7 @@ impl Portal {
     }
     pub async fn effective(&self) -> Result<Value> {
         let mut cfg = self.settings()?;
-        if let Some(v) = self.db.get("settings", "overlay").await? {
+        if let Some(v) = self.db.get(RecordKind::Settings, "overlay").await? {
             for k in ["organization", "intervals", "notifications"] {
                 if !v[k].is_null() {
                     cfg[k] = v[k].clone();
@@ -117,12 +118,12 @@ impl Portal {
     pub async fn audit(
         &self,
         actor: &Actor,
-        action: &str,
+        action: impl AsRef<str>,
         target: &str,
-        outcome: &str,
+        outcome: impl AsRef<str>,
     ) -> Result<()> {
         let id = Uuid::new_v4().to_string();
-        self.db.put("audit",&id,&json!({"id":id,"actor":actor.id,"action":action,"target":target,"outcome":outcome,"created":now()})).await?;
+        self.db.put(RecordKind::Audit,&id,&json!({"id":id,"actor":actor.id,"action":action.as_ref(),"target":target,"outcome":outcome.as_ref(),"created":now()})).await?;
         let _ = self.events.send(());
         Ok(())
     }

@@ -1,7 +1,7 @@
 #[derive(clap::Args)]
 pub(crate) struct Manage {
-    #[arg(value_parser=["list","add","remove","update"])]
-    pub action: String,
+    #[arg(value_enum)]
+    pub action: super::RegistryAction,
     /// File, organization URL, or registration ID for remove/update
     pub target: Option<String>,
     #[arg(long)]

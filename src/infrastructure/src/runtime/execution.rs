@@ -5,6 +5,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use workspaces::Diagnostic;
+use workspaces::Stage;
 
 use std::{
     fs::{self},
@@ -79,7 +80,7 @@ impl Runtime<'_> {
             return;
         }
         let Some(line) = line else {
-            progress::emit(&self.r.name, "log", Diagnostic::oversized_line());
+            progress::emit(&self.r.name, Stage::Log, Diagnostic::oversized_line());
             return;
         };
         static SENSITIVE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {

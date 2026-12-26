@@ -8,13 +8,18 @@ import { Drawer } from "#ui/Drawer";
 
 import { t } from "#i18n";
 
+import { PermissionAction } from "#model/accessTypes";
+import { Op } from "#model/operations";
+
 export function ProfileSelector({ workspace, apply, disabled = false }) {
   const { data, pending, activeJob, online, refresh } = workspace;
   const [choice, setChoice] = useState(null);
   const profileName = (id) =>
     data.profiles.find((p) => p.id === id)?.name || id || t("common.default");
-  const restart = !data.portalScope || data.allowed.includes("switch");
-  const applyOnly = !data.portalScope || data.allowed.includes("profile");
+  const restart =
+    !data.portalScope || data.allowed.includes(PermissionAction.Switch);
+  const applyOnly =
+    !data.portalScope || data.allowed.includes(PermissionAction.Profile);
   if (!restart && !applyOnly)
     return apply === undefined ? (
       <span>{profileName(data.profile)}</span>
@@ -44,7 +49,7 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
               disabled={!restart || !!pending || activeJob || !online}
               onClick={() => {
                 setChoice(null);
-                workspace.run("switch", [], { nextProfile: choice.to });
+                workspace.run(Op.Switch, [], { nextProfile: choice.to });
               }}
             >
               {t("resources.stopAndStart")}

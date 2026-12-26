@@ -1,4 +1,6 @@
 #[derive(
+    clap::ValueEnum,
+    serde::Serialize,
     Clone,
     Copy,
     PartialEq,
@@ -9,8 +11,10 @@
     strum::VariantArray,
 )]
 #[strum(serialize_all = "snake_case")]
-pub(super) enum AdminAction {
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AdminAction {
     List,
+    #[value(skip)]
     Effective,
     Save,
     Remove,

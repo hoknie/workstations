@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { routeParts } from "#model/portal";
+import { PortalPage } from "#model/portalTypes";
 
 export function usePortalRoute() {
   const [path, change] = useState(location.pathname);
@@ -18,5 +19,5 @@ export function usePortalRoute() {
     window.scrollTo(0, 0);
   }
   const [page, id, view, resource] = routeParts(path);
-  return { path, go, page: page || "overview", id, view, resource };
+  return { path, go, page: page || PortalPage.Overview, id, view, resource };
 }

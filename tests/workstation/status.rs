@@ -132,18 +132,19 @@ fn pending_dependencies_follow_conditions_and_skip_optional_branches() {
             "cache":{"control":control}
         }
     });
-    let ws = Workspace::resolve(&doc, "", "development").unwrap();
+    let ws = Workspace::resolve(&doc, "", workspaces::RunMode::Development).unwrap();
+    use workspaces::{Health, ResourceState};
     let mut states = BTreeMap::from([
-        ("ui", ("running", "")),
-        ("i:broker", ("running", "starting")),
+        ("ui", (ResourceState::Running, Health::Unchecked)),
+        ("i:broker", (ResourceState::Running, Health::Starting)),
     ]);
     let pending = |name: &str, states: &BTreeMap<_, _>| {
         ws.pending_dependencies(ws.get(name).unwrap(), states)
     };
     assert!(pending("ui", &states).is_empty());
     assert_eq!(pending("client", &states), BTreeSet::from(["i:broker"]));
-    states.insert("i:broker", ("running", "healthy"));
+    states.insert("i:broker", (ResourceState::Running, Health::Healthy));
     assert!(pending("client", &states).is_empty());
-    states.insert("i:broker", ("stopped", ""));
+    states.insert("i:broker", (ResourceState::Stopped, Health::Unchecked));
     assert_eq!(pending("ui", &states), BTreeSet::from(["i:broker"]));
 }

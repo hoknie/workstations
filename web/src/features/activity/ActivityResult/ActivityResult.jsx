@@ -3,14 +3,16 @@ import { CircleAlert, CircleCheck, CircleSlash } from "lucide-react";
 
 import { t } from "#i18n";
 
+import { Tone } from "#model/appearance";
+
 import "./ActivityResult.css";
 
 export function ActivityResult({ item }) {
   const [Icon, tone, label] = item.cancelled
-    ? [CircleSlash, "gray", t("state.cancelled")]
+    ? [CircleSlash, Tone.Gray, t("state.cancelled")]
     : item.error
-      ? [CircleAlert, "red", t("state.error")]
-      : [CircleCheck, "green", t("state.done")];
+      ? [CircleAlert, Tone.Red, t("state.error")]
+      : [CircleCheck, Tone.Green, t("state.done")];
   return (
     <span className={"activityResult " + tone}>
       <Icon />

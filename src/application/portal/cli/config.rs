@@ -23,21 +23,23 @@ pub(super) fn paths(custom: Option<PathBuf>, team: bool) -> Result<(PathBuf, Pat
     private_dir(&dir)?;
     Ok((dir, cfg))
 }
-pub(super) fn setup(path: &Path, action: &str) -> Result<()> {
+pub(super) fn init(path: &Path) -> Result<()> {
     let dir = path.parent().context("missing parent")?;
-    if action == "init" {
-        fs::create_dir_all(dir)?;
-        let mut file = fs::File::create_new(path)?;
-        use std::io::Write;
-        file.write_all(include_bytes!("../../../../assets/portal.yaml"))?;
-        return setup(path, "sync");
-    }
+
+    fs::create_dir_all(dir)?;
+    let mut file = fs::File::create_new(path)?;
+    use std::io::Write;
+    file.write_all(include_bytes!("../../../../assets/portal.yaml"))?;
+    setup(path, super::ConfigAction::Sync)
+}
+pub(super) fn setup(path: &Path, action: super::ConfigAction) -> Result<()> {
+    let dir = path.parent().context("missing parent")?;
     ensure!(path.is_file(), "portal configuration not found");
     let cfg = ::config::load_portal(path)?;
     match action {
-        "render" => println!("{}", yaml_serde::to_string(&cfg)?),
-        "check" => println!("OK Valid  -  {}", path.display()),
-        "sync" => {
+        super::ConfigAction::Render => println!("{}", yaml_serde::to_string(&cfg)?),
+        super::ConfigAction::Check => println!("OK Valid  -  {}", path.display()),
+        super::ConfigAction::Sync => {
             let folder = dir.join(".schemas");
             fs::create_dir_all(&folder)?;
             private_write(
@@ -54,7 +56,6 @@ pub(super) fn setup(path: &Path, action: &str) -> Result<()> {
             private_write(path, format!("{directive}\n{source}").as_bytes())?;
             println!("Portal schema updated: {}", path.display());
         }
-        _ => anyhow::bail!("invalid action"),
     }
     Ok(())
 }

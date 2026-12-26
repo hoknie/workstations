@@ -24,6 +24,7 @@ import { usePortalRoute } from "#hooks/usePortalRoute";
 
 import { t } from "#i18n";
 
+import { SidebarMode } from "#model/appearance";
 import {
   pathFor,
   portalKey,
@@ -31,6 +32,7 @@ import {
   save,
   sectionTitle,
 } from "#model/portal";
+import { DrawerKind, PortalPage, Risk } from "#model/portalTypes";
 
 import "./Portal.css";
 
@@ -65,7 +67,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     show(null);
     setMobile(false);
     status("");
-    if (page !== "w") return;
+    if (page !== PortalPage.Workspace) return;
     const key = portalKey(me, ["page", route.id]);
     return () =>
       save(key, { path, scroll: previous.current || 0 }, "sessionStorage");
@@ -79,7 +81,8 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     const keydown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!document.querySelector("dialog[open]")) show({ type: "palette" });
+        if (!document.querySelector("dialog[open]"))
+          show({ type: DrawerKind.Palette });
       }
       if (e.key === "Escape") setMobile(false);
     };
@@ -124,7 +127,9 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     status,
   };
   const side =
-    prefs.sidebar === "expanded" || !prefs.sidebar ? "expanded" : "compact";
+    prefs.sidebar === SidebarMode.Expanded || !prefs.sidebar
+      ? SidebarMode.Expanded
+      : SidebarMode.Compact;
   const [narrow, resize] = useState(
     () => matchMedia("(max-width: 900px)").matches,
   );
@@ -137,18 +142,20 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
-  const expanded = narrow ? mobile : side === "expanded";
+  const expanded = narrow ? mobile : side === SidebarMode.Expanded;
   const sidebar = () =>
     narrow
       ? setMobile(!mobile)
-      : preferences({ sidebar: expanded ? "compact" : "expanded" });
-  const group = page === "org" ? route.view : page;
+      : preferences({
+          sidebar: expanded ? SidebarMode.Compact : SidebarMode.Expanded,
+        });
+  const group = page === PortalPage.Organization ? route.view : page;
   const title = current?.name || sectionTitle(group);
   return (
     <div
       className={
         "pt-shell pt-" +
-        (narrow ? "expanded" : side) +
+        (narrow ? SidebarMode.Expanded : side) +
         (mobile ? " pt-mobile" : "")
       }
     >
@@ -177,27 +184,29 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
           </span>
           <span className="pt-crumb">/</span>
           <strong>{title}</strong>
-          {current?.criticality === "high" && (
+          {current?.criticality === Risk.High && (
             <span className="phase red">
               {current.environment || t("portal.highRisk")}
             </span>
           )}
           <div className="pt-tools">
-            {page === "w" && current && route.view !== "activity" && (
-              <button
-                className="icon"
-                title={t("portal.workspaceActivity")}
-                aria-label={t("portal.workspaceActivity")}
-                onClick={() => go(pathFor(current.id, "activity"))}
-              >
-                <History />
-              </button>
-            )}
+            {page === PortalPage.Workspace &&
+              current &&
+              route.view !== PortalPage.Activity && (
+                <button
+                  className="icon"
+                  title={t("portal.workspaceActivity")}
+                  aria-label={t("portal.workspaceActivity")}
+                  onClick={() => go(pathFor(current.id, PortalPage.Activity))}
+                >
+                  <History />
+                </button>
+              )}
             <button
               className="pt-search"
               title={t("common.search")}
               aria-label={t("common.search")}
-              onClick={() => show({ type: "palette" })}
+              onClick={() => show({ type: DrawerKind.Palette })}
             >
               <Search />
               <span>{t("common.search")}</span>
@@ -216,7 +225,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
               className="icon pt-bell"
               title={t("portal.notifications")}
               aria-label={t("portal.notifications")}
-              onClick={() => show({ type: "notifications" })}
+              onClick={() => show({ type: DrawerKind.Notifications })}
             >
               <Bell />
               {unread > 0 && <i />}
@@ -238,7 +247,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
         )}
         {!ready ? (
           <main className="loading">{error || t("common.loading")}</main>
-        ) : page === "w" ? (
+        ) : page === PortalPage.Workspace ? (
           current ? (
             <Workspace
               key={JSON.stringify([
@@ -257,20 +266,28 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
               </button>
             </main>
           )
-        ) : group === "overview" ? (
+        ) : group === PortalPage.Overview ? (
           <Overview
             ctx={ctx}
             entries={
-              page === "org"
+              page === PortalPage.Organization
                 ? entries.filter((e) => e.organization_id === route.id)
                 : entries
             }
           />
-        ) : ["workspaces", "favorites", "servers"].includes(page) ? (
+        ) : [
+            PortalPage.Workspaces,
+            PortalPage.Favorites,
+            PortalPage.Servers,
+          ].includes(page) ? (
           <Directory key={page} ctx={ctx} />
-        ) : page === "activity" ? (
+        ) : page === PortalPage.Activity ? (
           <Activity ctx={ctx} />
-        ) : ["settings", "administration", "org"].includes(page) ? (
+        ) : [
+            PortalPage.Settings,
+            PortalPage.Administration,
+            PortalPage.Organization,
+          ].includes(page) ? (
           <PortalSettings key={path} ctx={ctx} />
         ) : (
           <main className="empty">

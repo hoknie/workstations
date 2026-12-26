@@ -6,8 +6,8 @@ pub(crate) enum Action {
     Init,
     /// Check, render or synchronize the Portal schema
     Config {
-        #[arg(value_parser=["check","render","sync"])]
-        action: String,
+        #[arg(value_enum)]
+        action: super::ConfigAction,
     },
     /// Start the personal portal
     Start,
@@ -53,8 +53,8 @@ pub(crate) enum Action {
     Invitation(Object),
     /// Review audit records
     Audit {
-        #[arg(long,default_value="json",value_parser=["json","csv"])]
-        format: String,
+        #[arg(long, default_value = "json", value_enum)]
+        format: super::AuditFormat,
     },
     /// Export an encrypted database snapshot
     Backup,

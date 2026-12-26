@@ -10,6 +10,7 @@ use std::{
     thread,
     time::Duration,
 };
+use workspaces::Operation as Op;
 use workspaces::{Diagnostic, Resource, Workspace, storage::selection::SelectionStore, text};
 
 pub fn logs(
@@ -20,17 +21,17 @@ pub fn logs(
 ) -> Result<()> {
     ensure!(!station.preview, Diagnostic::preview_read_only());
     let doc = &station.config;
-    let ws = Workspace::selected(doc, &station.profile, &station.mode, &station.store.load()?)?;
+    let ws = Workspace::selected(doc, &station.profile, station.mode, &station.store.load()?)?;
     let readable = |r: &Resource| {
         if r.placement.remote {
-            r.permits_remote(doc, "logs")
+            r.permits_remote(doc, Op::Logs)
         } else {
-            r.permits("logs")
+            r.permits(Op::Logs)
         }
     };
     let resources = if let Some(id) = name {
         let r = ws.get(id)?;
-        ensure!(readable(r), Diagnostic::operation_denied("logs").at(id));
+        ensure!(readable(r), Diagnostic::operation_denied(Op::Logs).at(id));
         vec![r]
     } else {
         ws.resources.values().filter(|r| readable(r)).collect()
@@ -97,7 +98,7 @@ fn remote_logs(
         let mut latest = Vec::new();
         let mut offset = 0u16;
         loop {
-            let page = peer::operate(env, r, "logs", offset)?;
+            let page = peer::operate(env, r, Op::Logs, offset)?;
             latest.extend(text(&page["output"]).lines().rev().map(String::from));
             if (first && latest.len() >= tail)
                 || (!first

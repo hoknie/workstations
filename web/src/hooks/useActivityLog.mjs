@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { Op } from "#model/operations";
+
 export function useActivityLog(item, workspace) {
   const [reply, setReply] = useState(null);
   const id = item?.restored ? item.id : null;
@@ -8,7 +10,7 @@ export function useActivityLog(item, workspace) {
     if (!id || !online) return;
     let current = true;
     socket.current
-      .request({ action: "activity", operation: id })
+      .request({ action: Op.Activity, operation: id })
       .then((events) => {
         if (current) setReply({ id, events });
       })

@@ -2,6 +2,7 @@ use super::session::Session;
 use anyhow::{Result, ensure};
 use infrastructure::environment::expand;
 use serde_json::{Value, json};
+use workspaces::ControlMethod;
 use workspaces::{Diagnostic, text};
 
 impl Session<'_> {
@@ -17,7 +18,7 @@ impl Session<'_> {
             .filter(|r| !r.placement.remote)
             .map(|r| {
                 let row = self.row(r, true);
-                let allowed = if r.placement.method == "command" {
+                let allowed = if r.placement.method == ControlMethod::Command {
                     json!([])
                 } else {
                     row["allowed"].clone()

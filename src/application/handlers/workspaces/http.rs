@@ -9,6 +9,8 @@ use axum::{
 };
 use serde_json::Value;
 use workspaces::Diagnostic;
+use workspaces::DiagnosticCode;
+use workspaces::{Operation as Op, PeerCapability};
 
 use super::{dispatch, read};
 
@@ -30,10 +32,10 @@ pub(crate) async fn resource(
     .await;
     match result {
         Ok(Ok(data)) => Json(data).into_response(),
-        Ok(Err(e)) if Diagnostic::from_error(&e).code == "access_denied" => {
+        Ok(Err(e)) if Diagnostic::from_error(&e).code == DiagnosticCode::access_denied => {
             error(StatusCode::FORBIDDEN, Diagnostic::access_denied())
         }
-        Ok(Err(e)) if Diagnostic::from_error(&e).code == "resource_in_use" => {
+        Ok(Err(e)) if Diagnostic::from_error(&e).code == DiagnosticCode::resource_in_use => {
             let detail = Diagnostic::from_error(&e);
             error(
                 StatusCode::CONFLICT,
@@ -63,7 +65,7 @@ pub(crate) async fn snapshot(
     let mut result = read(
         &app,
         Input {
-            action: "inspect".into(),
+            action: workspaces::Operation::Inspect,
             names: vec![],
             force: false,
             no_deps: false,
@@ -81,7 +83,7 @@ pub(crate) async fn snapshot(
     if let (Ok(data), Some(profile)) = (&mut result, profile) {
         data["portal"] = serde_json::json!({
             "protocol":1, "version":env!("CARGO_PKG_VERSION"), "profile":profile,
-            "capabilities":["status","resource","expected_profile"]
+            "capabilities":[PeerCapability::Status,PeerCapability::Resource,PeerCapability::ExpectedProfile]
         });
     }
     if let Ok(data) = &mut result
@@ -91,8 +93,8 @@ pub(crate) async fn snapshot(
             let permitted = grants.get(workspaces::text(&row["name"]));
             if let Some(allowed) = row["allowed"].as_array_mut() {
                 for op in allowed.iter_mut() {
-                    if op == "up" {
-                        *op = serde_json::json!("start");
+                    if op == Op::Up.as_ref() {
+                        *op = serde_json::json!(Op::Start);
                     }
                 }
                 allowed.retain(|op| permitted.is_some_and(|g| g.contains(workspaces::text(op))));
@@ -104,10 +106,13 @@ pub(crate) async fn snapshot(
 
 pub(crate) async fn execute(
     State(app): State<App>,
-    body: Result<Json<Input>, axum::extract::rejection::JsonRejection>,
+    body: Result<Json<Input<String>>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
     match body {
-        Ok(Json(input)) => respond(dispatch(app, input, None).await),
+        Ok(Json(input)) => match input.parse() {
+            Ok(command) => respond(dispatch(app, command, None).await),
+            Err(diagnostic) => error(StatusCode::BAD_REQUEST, diagnostic),
+        },
         Err(rejection) => error(rejection.status(), Diagnostic::invalid_request()),
     }
 }
@@ -118,7 +123,9 @@ fn respond(result: Result<Value>) -> Response {
         Err(e) => {
             let diagnostic = Diagnostic::from_error(&e);
             let status = match diagnostic.code {
-                "workstation_busy" | "workspace_locked" => StatusCode::CONFLICT,
+                DiagnosticCode::workstation_busy | DiagnosticCode::workspace_locked => {
+                    StatusCode::CONFLICT
+                }
                 _ => StatusCode::BAD_REQUEST,
             };
             error(status, diagnostic)

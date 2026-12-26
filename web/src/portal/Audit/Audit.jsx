@@ -5,7 +5,10 @@ import { EmptyState } from "#ui/EmptyState";
 
 import { t } from "#i18n";
 
+import { Tone } from "#model/appearance";
 import { actionName, actorName, date } from "#model/portal";
+import { AuditTarget } from "#model/portalTypes";
+import { AuditFormat, AuditOutcome } from "#model/portalTypes";
 
 import { download } from "#api/portal";
 
@@ -16,9 +19,9 @@ export function Audit({ rows, entries }) {
   const term = query.trim().toLowerCase();
   const label = (r) =>
     targets.get(r.target) ||
-    (r.target === "oidc"
+    (r.target === AuditTarget.Oidc
       ? "SSO"
-      : r.target === "session"
+      : r.target === AuditTarget.Session
         ? t("portal.session")
         : r.target);
   const filtered = term
@@ -50,7 +53,7 @@ export function Audit({ rows, entries }) {
             show(40);
           }}
         />
-        {["json", "csv"].map((type) => (
+        {[AuditFormat.Json, AuditFormat.Csv].map((type) => (
           <button
             key={type}
             onClick={() => {
@@ -68,7 +71,7 @@ export function Audit({ rows, entries }) {
                   .replaceAll('"', '""') +
                 '"';
               const data =
-                type === "json"
+                type === AuditFormat.Json
                   ? JSON.stringify(rows)
                   : [
                       fields.join(","),
@@ -88,11 +91,17 @@ export function Audit({ rows, entries }) {
       <div>
         {filtered.slice(0, limit).map((row) => {
           const outcome = row.outcome.split("/")[0];
-          const tone = ["accepted", "succeeded"].includes(outcome)
-            ? "green"
-            : ["denied", "failed", "rejected"].includes(outcome)
-              ? "red"
-              : "gray";
+          const tone = [AuditOutcome.Accepted, AuditOutcome.Succeeded].includes(
+            outcome,
+          )
+            ? Tone.Green
+            : [
+                  AuditOutcome.Denied,
+                  AuditOutcome.Failed,
+                  AuditOutcome.Rejected,
+                ].includes(outcome)
+              ? Tone.Red
+              : Tone.Gray;
           return (
             <details className="pt-disclosure" key={row.id}>
               <summary>

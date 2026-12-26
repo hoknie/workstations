@@ -1,3 +1,5 @@
+import { SocketEvent } from "#model/operations";
+
 // Requests are never replayed. The server reports any surviving operation on reconnect.
 export function connect(token, receive) {
   const requests = new Map();
@@ -31,13 +33,13 @@ export function connect(token, receive) {
     socket.onmessage = ({ data }) => {
       const event = JSON.parse(data);
       const previous = resume;
-      if (event.type === "ready") {
+      if (event.type === SocketEvent.Ready) {
         resume = event.active?.id;
         ready = true;
         delay = 500;
       }
-      if (event.type === "started") resume = event.id;
-      if (event.type === "finished") resume = undefined;
+      if (event.type === SocketEvent.Started) resume = event.id;
+      if (event.type === SocketEvent.Finished) resume = undefined;
       // Reloads during an outage need the same cursor as a socket reconnect.
       if (resume !== previous) {
         try {
@@ -48,7 +50,7 @@ export function connect(token, receive) {
           // A full storage quota must not suppress the operation event.
         }
       }
-      if (event.type !== "result") return receive(event);
+      if (event.type !== SocketEvent.Result) return receive(event);
       const request = requests.get(event.id);
       if (!request) return;
       requests.delete(event.id);
@@ -68,7 +70,7 @@ export function connect(token, receive) {
         );
       requests.clear();
       if (closed) return;
-      receive({ type: "disconnected", error: message });
+      receive({ type: SocketEvent.Disconnected, error: message });
       if (!denied) {
         retry = setTimeout(open, delay);
         delay = Math.min(delay * 2, 8000);

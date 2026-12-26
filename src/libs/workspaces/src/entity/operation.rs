@@ -10,6 +10,7 @@
     strum::Display,
     strum::VariantArray,
     serde::Serialize,
+    serde::Deserialize,
 )]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
@@ -36,6 +37,10 @@ pub enum Operation {
     Admin,
     Portal,
     Describe,
+    Exec,
+    Activity,
+    Unwatch,
+    Cancel,
 }
 
 impl Operation {

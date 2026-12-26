@@ -1,36 +1,38 @@
-use super::{permissions::operation, report::Report, session::Session};
+use super::{report::Report, session::Session};
 use anyhow::{Context, Result, bail, ensure};
 use infrastructure::progress;
 use infrastructure::runtime::StartOutcome;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use workspaces::Diagnostic;
+use workspaces::Stage;
 use workspaces::{ControlMethod, Operation as Op};
+use workspaces::{Health, Readiness, ResourceState};
 
 impl<'a> Session<'a> {
     pub(super) fn run(
         &self,
-        action: &str,
+        action: Op,
         names: &[String],
         task: Option<&str>,
         log_offset: u16,
     ) -> Result<Value> {
         let ws = self.env.ws;
-        let mut op = operation(action);
-        if op == Op::Action.as_ref() {
+        let mut op = action.permission();
+        if op == Op::Action {
             let r = ws.get(&names[0])?;
             let t = &r.placement.control["actions"][task.context(Diagnostic::action_required())?];
             ensure!(r.permits_task(t), Diagnostic::action_forbidden());
             if let Some(builtin) = t["operation"].as_str() {
-                op = builtin
+                op = builtin.parse().context(Diagnostic::action_forbidden())?
             } else {
-                progress::emit(&r.name, "starting", Diagnostic::running_action());
+                progress::emit(&r.name, Stage::Starting, Diagnostic::running_action());
                 progress::check()?;
                 let result = self.runtime(r)?.task(t);
                 progress::check()?;
                 match &result {
-                    Ok(_) => progress::emit(&r.name, "done", Diagnostic::command_completed()),
-                    Err(e) => progress::emit(&r.name, "failed", Diagnostic::from_error(e)),
+                    Ok(_) => progress::emit(&r.name, Stage::Done, Diagnostic::command_completed()),
+                    Err(e) => progress::emit(&r.name, Stage::Failed, Diagnostic::from_error(e)),
                 }
                 return result.map(|output| json!({"output":output}));
             }
@@ -39,9 +41,9 @@ impl<'a> Session<'a> {
             ws.resources
                 .values()
                 .filter(|r| {
-                    r.placement.method != ControlMethod::Command.as_ref()
+                    r.placement.method != ControlMethod::Command
                         && r.permits(op)
-                        && (op == Op::Stop.as_ref() || r.raw["autostart"] != false)
+                        && (op == Op::Stop || r.raw["autostart"] != false)
                 })
                 .map(|r| r.name.clone())
                 .collect()
@@ -58,24 +60,24 @@ impl<'a> Session<'a> {
                 Diagnostic::operation_denied(op).at(name)
             )
         }
-        if op == Op::Logs.as_ref() {
+        if op == Op::Logs {
             return self.runtime(ws.get(&roots[0])?)?.logs(log_offset);
         }
         // Keep dependency metadata available for endpoint interpolation.
-        let standalone = matches!(action.parse::<Op>(), Ok(Op::UpOnly | Op::RestartOnly));
+        let standalone = matches!(action, Op::UpOnly | Op::RestartOnly);
         // Order selected dependencies before consumers, even for a partial group.
         let mut order = ws.order(&roots)?;
-        if standalone || op == Op::Stop.as_ref() {
+        if standalone || op == Op::Stop {
             order.retain(|n| roots.contains(n));
         }
-        if op == Op::Stop.as_ref() && action != Op::ForceStop.as_ref() {
+        if op == Op::Stop && action != Op::ForceStop {
             for other in ws
                 .resources
                 .values()
                 .filter(|r| !r.placement.remote && !roots.contains(&r.name))
             {
                 if other.dependencies.iter().any(|d| roots.contains(&d.name))
-                    && self.runtime(other)?.status()?.0 == "running"
+                    && self.runtime(other)?.status()?.0 == ResourceState::Running
                 {
                     bail!(Diagnostic::resource_in_use(&other.name))
                 }
@@ -88,7 +90,7 @@ impl<'a> Session<'a> {
         };
         for name in &order {
             if roots.contains(name) {
-                progress::emit(name, "queued", Diagnostic::queued());
+                progress::emit(name, Stage::Queued, Diagnostic::queued());
             }
         }
         let mut lines = Report::default();
@@ -103,18 +105,18 @@ impl<'a> Session<'a> {
                 database_env = rt.postgres_environment(self.env.root, ws, Some(&order))?;
             }
         }
-        if matches!(op.parse::<Op>(), Ok(Op::Stop | Op::Restart)) {
+        if matches!(op, Op::Stop | Op::Restart) {
             for n in order.iter().rev().filter(|n| roots.contains(n)) {
                 progress::check()?;
-                progress::emit(n, "stopping", Diagnostic::stopping());
+                progress::emit(n, Stage::Stopping, Diagnostic::stopping());
                 runners[n]
                     .stop()
-                    .inspect_err(|e| progress::emit(n, "failed", Diagnostic::from_error(e)))?;
-                progress::emit(n, "stopped", Diagnostic::stopped());
+                    .inspect_err(|e| progress::emit(n, Stage::Failed, Diagnostic::from_error(e)))?;
+                progress::emit(n, Stage::Stopped, Diagnostic::stopped());
                 lines.record(n, Diagnostic::outcome_stopped());
             }
         }
-        if op == Op::Stop.as_ref() {
+        if op == Op::Stop {
             return Ok(lines.finish());
         }
         let mut launched = Vec::new();
@@ -146,13 +148,13 @@ impl<'a> Session<'a> {
                             .filter(|d| !standalone || required.contains(&d.name))
                             .peekable();
                     if dependencies.peek().is_some() {
-                        progress::emit(name, "waiting", Diagnostic::checking_dependencies());
+                        progress::emit(name, Stage::Waiting, Diagnostic::checking_dependencies());
                     }
                     for d in dependencies {
                         if ws.get(&d.name)?.placement.remote {
-                            if !d.optional && d.condition == "healthy" {
+                            if !d.optional && d.condition == Readiness::Healthy {
                                 ensure!(
-                                    self.env.peers.status(ws.get(&d.name)?)?.1 == "healthy",
+                                    self.env.peers.status(ws.get(&d.name)?)?.1 == Health::Healthy,
                                     Diagnostic::dependency_unhealthy(&d.name)
                                 )
                             }
@@ -181,8 +183,8 @@ impl<'a> Session<'a> {
                         }
                     }
                     progress::check()?;
-                    progress::emit(name, "starting", Diagnostic::starting());
-                    if progress::active() && rt.r.permits(Op::Stop.as_ref()) && !rt.any_running()? {
+                    progress::emit(name, Stage::Starting, Diagnostic::starting());
+                    if progress::active() && rt.r.permits(Op::Stop) && !rt.any_running()? {
                         launched.push(name);
                     }
                     progress::check()?;
@@ -194,10 +196,10 @@ impl<'a> Session<'a> {
                 };
                 match start() {
                     Ok(msg) => {
-                        if rt.r.placement.method == "command" {
-                            progress::emit(name, "done", Diagnostic::command_completed());
+                        if rt.r.placement.method == ControlMethod::Command {
+                            progress::emit(name, Stage::Done, Diagnostic::command_completed());
                         } else {
-                            progress::emit(name, "running", Diagnostic::started());
+                            progress::emit(name, Stage::Running, Diagnostic::started());
                         }
                         match msg {
                             StartOutcome::Started => {
@@ -210,12 +212,12 @@ impl<'a> Session<'a> {
                         }
                     }
                     Err(_) if !required.contains(name) => {
-                        progress::emit(name, "failed", Diagnostic::optional_failed());
+                        progress::emit(name, Stage::Failed, Diagnostic::optional_failed());
                         unavailable.insert(name.clone());
                         lines.record(name, Diagnostic::outcome_optional_failed());
                     }
                     Err(e) => {
-                        progress::emit(name, "failed", Diagnostic::from_error(&e));
+                        progress::emit(name, Stage::Failed, Diagnostic::from_error(&e));
                         return Err(e);
                     }
                 }
@@ -226,12 +228,14 @@ impl<'a> Session<'a> {
             let mut failures = Vec::new();
             progress::cleanup(|| {
                 for name in launched.into_iter().rev() {
-                    progress::emit(name, "stopping", Diagnostic::cancelling_startup());
+                    progress::emit(name, Stage::Stopping, Diagnostic::cancelling_startup());
                     let stop = runners[name].stop();
                     match stop {
-                        Ok(_) => progress::emit(name, "cancelled", Diagnostic::startup_cancelled()),
+                        Ok(_) => {
+                            progress::emit(name, Stage::Cancelled, Diagnostic::startup_cancelled())
+                        }
                         Err(e) => {
-                            progress::emit(name, "failed", Diagnostic::from_error(&e));
+                            progress::emit(name, Stage::Failed, Diagnostic::from_error(&e));
                             failures.push(name.clone());
                         }
                     }

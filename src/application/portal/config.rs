@@ -1,5 +1,9 @@
 use super::{Actor, Portal, now, registry};
+use crate::portal::PortalError;
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use infrastructure::portal::private_write;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -76,9 +80,9 @@ pub async fn handle(
             } else {
                 a.admin && a.allowed("", "", "", authorization::Action::Settings)
             }),
-        "configuration access denied"
+        PortalError::ConfigurationAccessDenied
     );
-    ensure!(a.recent(), "sign in again");
+    ensure!(a.recent(), PortalError::SignInAgain);
     if history {
         let mut rows = p.db.list(&kind).await?;
         rows.sort_by_key(|row| std::cmp::Reverse(row["created"].as_i64()));
@@ -110,7 +114,7 @@ pub async fn handle(
         a.allowed(target, "", "", authorization::Action::ConfigEdit),
         "editing disabled"
     );
-    ensure!(q["revision"] == rev, "revision conflict");
+    ensure!(q["revision"] == rev, PortalError::RevisionConflict);
     let source = if let Some(r) = q["restore"].as_str() {
         let stored = p.db.get(&kind, r).await?.context("unknown revision")?;
         text(&stored["source"]).to_owned()
@@ -133,20 +137,24 @@ pub async fn handle(
     let mut old: Value = yaml_serde::from_str(&previous).unwrap_or(Value::Null);
     mask(&mut old);
     let version = json!({"revision":rev,"actor":a.id,"created":now(),"yaml":yaml_serde::to_string(&old)?,"source":previous});
-    p.audit(a, "config.write", target, "requested").await?;
+    p.audit(a, AuditEvent::ConfigWrite, target, AuditOutcome::Requested)
+        .await?;
     p.db.put(&kind, &rev, &version).await?;
     if let Some(path) = file {
         let _lock = infrastructure::providers::application_state::ApplicationState::load(
             &path,
             None,
-            "development".into(),
+            workspaces::RunMode::Development,
             Default::default(),
         )?
         .lock()?;
-        ensure!(fs::read_to_string(&path)? == previous, "revision conflict");
+        ensure!(
+            fs::read_to_string(&path)? == previous,
+            PortalError::RevisionConflict
+        );
         private_write(&path, source.as_bytes())?;
     } else {
-        p.db.put("settings", "overlay", &doc).await?;
+        p.db.put(RecordKind::Settings, "overlay", &doc).await?;
     }
     let current = if id.is_none() {
         yaml_serde::to_string(&editable(&p.effective().await?))?
@@ -155,7 +163,7 @@ pub async fn handle(
     };
     p.audit(
         a,
-        "config.write",
+        AuditEvent::ConfigWrite,
         target,
         &format!("{} -> {}", rev, hash(&current)),
     )

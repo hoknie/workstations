@@ -1,14 +1,15 @@
 import { serverMessage, t } from "#i18n";
 
 import { cleanOutput } from "#model/logs";
+import { JobStage, Op } from "#model/operations";
 
 export const actions = {
-  up: "state.starting",
-  restart: "state.restarting",
-  stop: "state.stopping",
-  switch: "common.switchProfile",
-  down: "common.stoppingStack",
-  action: "portal.action",
+  [Op.Up]: "state.starting",
+  [Op.Restart]: "state.restarting",
+  [Op.Stop]: "state.stopping",
+  [Op.Switch]: "common.switchProfile",
+  [Op.Down]: "common.stoppingStack",
+  [Op.Action]: "portal.action",
 };
 // Store message keys separately from user-supplied names and profile IDs.
 export function formatTitle(title) {
@@ -29,7 +30,7 @@ export function operation(event) {
       key: actions[event.action] || event.action,
       target: event.names?.join(", "),
       profiles:
-        event.action === "switch" && event.nextProfile != null
+        event.action === Op.Switch && event.nextProfile != null
           ? [event.profile, event.nextProfile]
           : undefined,
     },
@@ -40,9 +41,9 @@ export function append(state, events) {
   const resources = new Map(state.resources);
   let latest = state.latest;
   for (const e of events) {
-    if (e.resource && e.stage !== "log") {
+    if (e.resource && e.stage !== JobStage.Log) {
       resources.set(e.resource, e);
-      if (e.stage !== "queued") latest = e;
+      if (e.stage !== JobStage.Queued) latest = e;
     }
   }
   return {
@@ -90,7 +91,7 @@ export function operationOutput(job) {
 
 export function taskTitle(job, data) {
   // A resumed operation can arrive before the first workspace snapshot.
-  return job?.action === "action" &&
+  return job?.action === Op.Action &&
     job.task &&
     data &&
     data.profile === job.profile

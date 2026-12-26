@@ -1,6 +1,17 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
+#[derive(
+    Default,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    strum::AsRefStr,
+    strum::VariantArray,
+    strum::EnumString,
+)]
 #[strum(serialize_all = "snake_case")]
 pub enum ServerAction {
+    #[default]
     Status,
     Enable,
     Disable,

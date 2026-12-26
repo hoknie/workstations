@@ -8,7 +8,7 @@ pub fn bindings(station: &ApplicationState, resource: Option<&str>) -> Result<Va
     let ws = Workspace::selected(
         &station.config,
         &station.profile,
-        &station.mode,
+        station.mode,
         &station.store.load()?,
     )?;
     let selected = resource.map(|id| ws.get(id)).transpose()?;
@@ -19,7 +19,7 @@ pub fn bindings(station: &ApplicationState, resource: Option<&str>) -> Result<Va
         .map(|r| {
             json!({
                 "name": r.name, "scope":r.placement.scope,
-                "control": if r.placement.remote {"api"} else {&r.placement.method},
+                "control": r.placement.method.published(r.placement.remote),
                 "binding": r.binding
             })
         })

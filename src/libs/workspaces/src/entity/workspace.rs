@@ -19,14 +19,14 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn resolve(doc: &Value, profile: &str, mode: &str) -> Result<Self> {
+    pub fn resolve(doc: &Value, profile: &str, mode: crate::RunMode) -> Result<Self> {
         Self::selected(doc, profile, mode, &Default::default())
     }
 
     pub fn selected(
         doc: &Value,
         profile: &str,
-        mode: &str,
+        mode: crate::RunMode,
         selection: &crate::dto::selection::Selection,
     ) -> Result<Self> {
         let p = &doc["profiles"][profile];
@@ -42,7 +42,7 @@ impl Workspace {
             let kind = category.as_ref();
             for (key, r) in fields(&doc[kind]) {
                 let o = &p["overrides"][kind][key];
-                let name = id(kind, key);
+                let name = id(*category, key);
                 let binding = selection
                     .profiles
                     .get(profile)
@@ -54,7 +54,7 @@ impl Workspace {
                     .unwrap_or(profile_scope);
                 check_scope(doc, scope)?;
                 let location = &doc["scopes"]["registry"][scope];
-                let remote = location["type"] != "local";
+                let remote = location["type"] != crate::ScopeType::Local.as_ref();
                 let c = &r["control"];
                 let available: Vec<_> = ControlMethod::VARIANTS
                     .iter()
@@ -74,21 +74,25 @@ impl Workspace {
                     available.contains(&method),
                     Diagnostic::unknown_control(method).at(&name)
                 );
+                let method = method
+                    .parse::<ControlMethod>()
+                    .context(Diagnostic::unknown_control(method))?;
                 let mut control = json!({});
-                if let Some(reference) = c[method]["ref"].as_str() {
+                if let Some(reference) = c[method.as_ref()]["ref"].as_str() {
                     control = doc["compose"][reference].clone()
                 }
-                if method == ControlMethod::Command.as_ref() {
-                    control["run"] = c[method].clone()
+                if method == ControlMethod::Command {
+                    control["run"] = c[method.as_ref()].clone()
                 } else {
-                    merge(&mut control, c[method].clone())
+                    merge(&mut control, c[method.as_ref()].clone())
                 }
                 let allowed =
                     |list: &Value, id: &str| list.is_null() || strings(list).any(|s| s == id);
                 let enabled = allowed(&control["scopes"], scope)
                     && allowed(&control["when"]["scopes"], scope)
-                    && allowed(&control["when"]["modes"], mode)
-                    && (control["on_dev"] != true || (mode == "development" && scope == "local"));
+                    && allowed(&control["when"]["modes"], mode.as_ref())
+                    && (control["on_dev"] != true
+                        || (mode == crate::RunMode::Development && scope == "local"));
                 ensure!(
                     remote || enabled,
                     Diagnostic::control_unavailable(method, scope, mode).at(key)
@@ -118,13 +122,16 @@ impl Workspace {
                     Resource {
                         name,
                         binding: binding.cloned(),
-                        kind: kind.into(),
+                        kind: *category,
                         raw: r.clone(),
                         placement: super::placement::Placement {
                             profile_scope: profile_scope.into(),
-                            profile_method: profile_method.map(String::from),
+                            profile_method: profile_method
+                                .map(str::parse)
+                                .transpose()
+                                .context(Diagnostic::unknown_control(method))?,
                             scope: scope.into(),
-                            method: method.into(),
+                            method,
                             control,
                             remote,
                             readonly,
@@ -158,7 +165,7 @@ impl Workspace {
     pub fn pending_dependencies<'a>(
         &'a self,
         root: &'a Resource,
-        states: &BTreeMap<&str, (&str, &str)>,
+        states: &BTreeMap<&str, (crate::ResourceState, crate::Health)>,
     ) -> BTreeSet<&'a str> {
         let mut pending = BTreeSet::new();
         let mut seen = BTreeSet::new();
@@ -169,9 +176,12 @@ impl Workspace {
             }
             for dep in r.dependencies.iter().filter(|d| !d.optional) {
                 let target = &self.resources[&dep.name];
-                let (state, health) = states.get(dep.name.as_str()).copied().unwrap_or_default();
+                let (state, health) = states
+                    .get(dep.name.as_str())
+                    .copied()
+                    .unwrap_or((crate::ResourceState::Unknown, crate::Health::Unchecked));
                 let external = target.placement.remote || target.placement.readonly;
-                if (external && !Dependency::satisfied("available", state, health))
+                if (external && !Dependency::satisfied(crate::Readiness::Available, state, health))
                     || !Dependency::satisfied(dep.wait_condition(external), state, health)
                 {
                     pending.insert(dep.name.as_str());

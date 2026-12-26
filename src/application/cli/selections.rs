@@ -2,6 +2,7 @@ use super::{output::display, profile_command::ProfileCommand, status_format::Sta
 use anyhow::Result;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::json;
+use workspaces::Operation as Op;
 use workspaces::{fields, text};
 
 pub(super) fn profile(
@@ -56,7 +57,7 @@ pub(super) fn profile(
                     crate::cases::workspaces::execute(
                         station,
                         &current,
-                        "profile",
+                        Op::Profile,
                         &[],
                         None,
                         None,
@@ -68,7 +69,7 @@ pub(super) fn profile(
             if json {
                 println!("{}", json!({"profile":station.profile}));
             } else {
-                display(&result, "profile", StatusFormat::Std)?;
+                display(&result, Op::Profile, StatusFormat::Std)?;
             }
         }
     }

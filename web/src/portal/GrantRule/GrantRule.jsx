@@ -14,6 +14,7 @@ import {
   permissionFor,
   setPermission,
 } from "#model/access";
+import { PermissionAction } from "#model/accessTypes";
 import { actionName } from "#model/portal";
 
 export function GrantRule({ rule, entries, actions, edit, remove, readOnly }) {
@@ -65,7 +66,9 @@ export function GrantRule({ rule, entries, actions, edit, remove, readOnly }) {
         {[...permissions].map((action) => {
           const mode = permissionFor(rule, action);
           const title =
-            action === "*" ? t("common.fullAccess") : actionName(action);
+            action === PermissionAction.All
+              ? t("common.fullAccess")
+              : actionName(action);
           return (
             <div className="grantRow" key={action}>
               <span title={action}>{title}</span>

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 
 import { t } from "#i18n";
 
+import { ResourceFilter } from "#model/resources";
 import { groups, tagInfo } from "#model/workspace";
 
 import "#pages/resources/tags.css";
@@ -26,7 +27,13 @@ export function ActiveFilters({
     setScope,
     reset,
   } = selection;
-  if (!selected.length && !group && !scope && filter === "All" && !query)
+  if (
+    !selected.length &&
+    !group &&
+    !scope &&
+    filter === ResourceFilter.All &&
+    !query
+  )
     return null;
   return (
     <div className="activeTags">

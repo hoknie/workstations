@@ -7,7 +7,9 @@ import { Select } from "#ui/Select";
 
 import { serverMessage, t } from "#i18n";
 
+import { OutputPhase, Tone } from "#model/appearance";
 import { cleanOutput, parseLogs } from "#model/logs";
+import { Op } from "#model/operations";
 
 import "./Output.css";
 
@@ -23,7 +25,8 @@ export function Output({
   const [query, setQuery] = useState("");
   const [copy, setCopy] = useState("");
   const { action, names, output: rawOutput, phase } = result;
-  const output = phase === "state.error" ? serverMessage(rawOutput) : rawOutput;
+  const output =
+    phase === OutputPhase.Error ? serverMessage(rawOutput) : rawOutput;
   const [level, setLevel] = useState(
     () => (levelKey && sessionStorage.getItem(levelKey)) || "",
   );
@@ -32,11 +35,11 @@ export function Output({
   }, [levelKey, level]);
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => setDismissed(false), [result.pageError, result.id, phase]);
-  const logFailure = action === "logs" && phase === "state.error";
+  const logFailure = action === Op.Logs && phase === OutputPhase.Error;
   const pageError =
     !dismissed &&
     (logFailure ? output : result.pageError && serverMessage(result.pageError));
-  const logs = action === "logs" && phase !== "state.error";
+  const logs = action === Op.Logs && phase !== OutputPhase.Error;
   const rows = useMemo(() => (logs ? parseLogs(output) : []), [logs, output]);
   const levels = [...new Set(rows.map((r) => r.level).filter(Boolean))];
   if (level && !levels.includes(level)) levels.push(level);
@@ -63,7 +66,7 @@ export function Output({
           </button>
         )}
         {logs && (
-          <button disabled={disabled} onClick={() => run("logs", names)}>
+          <button disabled={disabled} onClick={() => run(Op.Logs, names)}>
             <RefreshCw />
             {t("logs.refreshLogs")}
           </button>
@@ -95,15 +98,15 @@ export function Output({
           role="status"
           className={
             "phase " +
-            (phase === "state.error"
-              ? "red"
-              : phase === "common.inProgress" || (logs && disabled)
-                ? "orange"
-                : "green")
+            (phase === OutputPhase.Error
+              ? Tone.Red
+              : phase === OutputPhase.Pending || (logs && disabled)
+                ? Tone.Orange
+                : Tone.Green)
           }
         >
           <i />
-          {logs && phase === "state.done"
+          {logs && phase === OutputPhase.Done
             ? disabled
               ? t("common.disconnected")
               : t("logs.live")
@@ -121,10 +124,10 @@ export function Output({
           </div>
         )}
       </div>
-      {logs && phase === "state.done" && !disabled && (
+      {logs && phase === OutputPhase.Done && !disabled && (
         <small>{t("logs.liveHint")}</small>
       )}
-      {logs && phase === "state.done" && (
+      {logs && phase === OutputPhase.Done && (
         <div className="logFilters">
           <label className="search">
             <Search />
@@ -155,8 +158,8 @@ export function Output({
         </div>
       )}
       {!logFailure &&
-        phase !== "common.inProgress" &&
-        (logs && phase === "state.done" ? (
+        phase !== OutputPhase.Pending &&
+        (logs && phase === OutputPhase.Done ? (
           <LogView
             pages={result.pages}
             loadEarlier={

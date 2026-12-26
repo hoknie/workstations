@@ -5,18 +5,20 @@ import React, {
   useState,
 } from "react";
 
+import { Theme } from "#model/appearance";
+
 const storageKey = "ws.theme";
-export const ThemeContext = createContext({ theme: "system" });
+export const ThemeContext = createContext({ theme: Theme.System });
 
 function normalize(value) {
-  return value === "dark" || value === "light" ? value : "system";
+  return value === Theme.Dark || value === Theme.Light ? value : Theme.System;
 }
 
 function savedTheme() {
   try {
     return normalize(window.localStorage.getItem(storageKey));
   } catch {
-    return "system";
+    return Theme.System;
   }
 }
 

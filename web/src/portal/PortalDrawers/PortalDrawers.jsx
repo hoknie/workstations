@@ -20,13 +20,15 @@ import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
+import { BulkStrategy } from "#model/operations";
 import { actionName, date, pathFor, searchable } from "#model/portal";
+import { DrawerKind, PortalPage } from "#model/portalTypes";
 
 export function PortalDrawers({ drawer, ctx }) {
   const { type, entry, targets = [], action } = drawer;
   const { entries, route, show, me, prefs, notifications, api, refresh } = ctx;
   const [query, search] = useState("");
-  const [strategy, choose] = useState("continue");
+  const [strategy, choose] = useState(BulkStrategy.Continue);
   const [message, fail] = useState("");
   const [busy, wait] = useState(false);
   const close = () => show(null);
@@ -55,7 +57,7 @@ export function PortalDrawers({ drawer, ctx }) {
       wait(false);
     }
   }
-  if (type === "palette")
+  if (type === DrawerKind.Palette)
     return (
       <Drawer centered title={t("common.search")} close={close}>
         <label className="search">
@@ -87,7 +89,9 @@ export function PortalDrawers({ drawer, ctx }) {
               <button
                 className="link"
                 key={JSON.stringify([entry.id, s.name])}
-                onClick={() => go(pathFor(entry.id, "resources", s.name))}
+                onClick={() =>
+                  go(pathFor(entry.id, PortalPage.Resources, s.name))
+                }
               >
                 {s.title || s.name}
                 <small>{entry.name}</small>
@@ -97,7 +101,10 @@ export function PortalDrawers({ drawer, ctx }) {
         )}
         <h3>{t("common.actions")}</h3>
         {me.admin && (
-          <button className="link" onClick={() => show({ type: "edit" })}>
+          <button
+            className="link"
+            onClick={() => show({ type: DrawerKind.Edit })}
+          >
             {t("portal.addWorkspace")}
           </button>
         )}
@@ -112,7 +119,7 @@ export function PortalDrawers({ drawer, ctx }) {
         </button>
       </Drawer>
     );
-  if (type === "notifications")
+  if (type === DrawerKind.Notifications)
     return (
       <Drawer title={t("portal.notifications")} close={close}>
         {notifications.length === 0 && (
@@ -140,13 +147,13 @@ export function PortalDrawers({ drawer, ctx }) {
         {message && <p role="alert">{message}</p>}
       </Drawer>
     );
-  if (type === "config")
+  if (type === DrawerKind.Config)
     return (
       <Drawer wide title={entry.name} close={close}>
         <PortalConfig ctx={ctx} workspace={entry.id} />
       </Drawer>
     );
-  if (type === "edit")
+  if (type === DrawerKind.Edit)
     return (
       <Drawer
         centered
@@ -156,7 +163,7 @@ export function PortalDrawers({ drawer, ctx }) {
         <WorkspaceForm ctx={ctx} entry={entry} />
       </Drawer>
     );
-  if (type === "options") {
+  if (type === DrawerKind.Options) {
     const path = pathFor(entry.id);
     return (
       <ActionMenu anchor={drawer.anchor} label={entry.name} close={close}>
@@ -211,13 +218,13 @@ export function PortalDrawers({ drawer, ctx }) {
           <>
             {" "}
             <hr />
-            <button onClick={() => show({ type: "edit", entry })}>
+            <button onClick={() => show({ type: DrawerKind.Edit, entry })}>
               <PenLine />
               {t("common.edit")}
             </button>
             <button
               className="danger"
-              onClick={() => show({ type: "remove", entry })}
+              onClick={() => show({ type: DrawerKind.Remove, entry })}
             >
               <Trash2 />
               {t("portal.removeFromPortal")}
@@ -228,7 +235,7 @@ export function PortalDrawers({ drawer, ctx }) {
       </ActionMenu>
     );
   }
-  const bulk = type === "bulk";
+  const bulk = type === DrawerKind.Bulk;
   const confirmation = bulk ? "BULK" : entry.name;
   return (
     <Drawer
@@ -249,10 +256,12 @@ export function PortalDrawers({ drawer, ctx }) {
             </div>
           ))}
           <Select value={strategy} onChange={(e) => choose(e.target.value)}>
-            <option value="continue">
+            <option value={BulkStrategy.Continue}>
               {t("portal.continueIndependentOperations")}
             </option>
-            <option value="stop">{t("portal.stopAtFirstError")}</option>
+            <option value={BulkStrategy.Stop}>
+              {t("portal.stopAtFirstError")}
+            </option>
           </Select>
         </>
       ) : (

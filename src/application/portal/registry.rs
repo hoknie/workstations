@@ -1,5 +1,9 @@
 use super::{Actor, Portal, now};
+use crate::portal::PortalError;
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -49,11 +53,11 @@ pub fn public(e: &Value) -> Value {
         out["actions"][name] = json!({"risk":options["risk"],"approval":options["approval"]});
     }
     out["kind"] = json!(if e["reverse"] == true {
-        "reverse"
+        portal_domain::ConnectionKind::Reverse
     } else if e["url"].is_string() {
-        "remote"
+        portal_domain::ConnectionKind::Remote
     } else {
-        "local"
+        portal_domain::ConnectionKind::Local
     });
     out
 }
@@ -62,7 +66,7 @@ pub async fn entries(p: &Portal) -> Result<Vec<Value>> {
     let mut rows = cfg["workspaces"].as_array().cloned().unwrap_or_default();
     let yaml: HashSet<String> = rows.iter().map(|w| text(&w["id"]).to_owned()).collect();
     rows.extend(
-        p.db.list("workspace")
+        p.db.list(RecordKind::Workspace)
             .await?
             .into_iter()
             .filter(|w| !yaml.contains(text(&w["id"]))),
@@ -97,12 +101,12 @@ pub async fn entries(p: &Portal) -> Result<Vec<Value>> {
     Ok(rows)
 }
 pub async fn entry(p: &Portal, a: &Actor, id: &str) -> Result<Value> {
-    ensure!(a.visible(id), "not found");
+    ensure!(a.visible(id), PortalError::NotFound);
     entries(p)
         .await?
         .into_iter()
         .find(|w| w["id"] == id)
-        .context("workspace unavailable")
+        .context(PortalError::WorkspaceUnavailable)
 }
 pub async fn save(p: &Portal, a: &Actor, v: &Value, cli: bool) -> Result<Value> {
     ensure!(
@@ -124,7 +128,7 @@ pub async fn save(p: &Portal, a: &Actor, v: &Value, cli: bool) -> Result<Value> 
         "edit managed entry in YAML"
     );
     let mut item =
-        p.db.get("workspace", &id)
+        p.db.get(RecordKind::Workspace, &id)
             .await?
             .unwrap_or_else(|| json!({"id":id,"created":now(),"owner":a.name}));
     for k in [
@@ -208,24 +212,28 @@ pub async fn save(p: &Portal, a: &Actor, v: &Value, cli: bool) -> Result<Value> 
                 || item["url"].is_string() && item["token"].is_string()),
         "expected name and URL with token, or registered path"
     );
-    p.audit(a, "workspace.save", &id, "requested").await?;
-    p.db.put("workspace", &id, &item).await?;
-    p.audit(a, "workspace.save", &id, "succeeded").await?;
+    p.audit(a, AuditEvent::WorkspaceSave, &id, AuditOutcome::Requested)
+        .await?;
+    p.db.put(RecordKind::Workspace, &id, &item).await?;
+    p.audit(a, AuditEvent::WorkspaceSave, &id, AuditOutcome::Succeeded)
+        .await?;
     Ok(public(&item))
 }
 pub async fn remove(p: &Portal, a: &Actor, id: &str) -> Result<Value> {
     ensure!(
         a.admin && a.recent() && a.allowed("", "", "", authorization::Action::Settings),
-        "admin required"
+        PortalError::AdminRequired
     );
     let _guard = p.edit.lock().await;
     let old =
-        p.db.get("workspace", id)
+        p.db.get(RecordKind::Workspace, id)
             .await?
             .context("managed in YAML or unavailable")?;
     ensure!(old["reverse"] != true, "revoke enrolled device instead");
-    p.audit(a, "workspace.remove", id, "requested").await?;
-    p.db.remove("workspace", id).await?;
-    p.audit(a, "workspace.remove", id, "succeeded").await?;
+    p.audit(a, AuditEvent::WorkspaceRemove, id, AuditOutcome::Requested)
+        .await?;
+    p.db.remove(RecordKind::Workspace, id).await?;
+    p.audit(a, AuditEvent::WorkspaceRemove, id, AuditOutcome::Succeeded)
+        .await?;
     Ok(json!({"id":id}))
 }

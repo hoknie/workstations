@@ -4,18 +4,20 @@ use infrastructure::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use workspaces::ControlMethod;
+use workspaces::Operation as Op;
 use workspaces::{Workspace, fields, storage::selection::SelectionStore};
 
 /// A command is checked against a cheap description of the active graph.
 /// Its revision also covers included YAML and persistent bindings.
 pub(super) fn describe(station: &ApplicationState) -> Result<Value> {
     let selection = station.store.load()?;
-    let ws = Workspace::selected(&station.config, &station.profile, &station.mode, &selection)?;
+    let ws = Workspace::selected(&station.config, &station.profile, station.mode, &selection)?;
     let revision = Sha256::digest(serde_json::to_vec(&(
         &station.paths.root,
         &station.config,
         &station.profile,
-        &station.mode,
+        station.mode,
         selection,
     ))?);
     let env = ContextEnv {
@@ -37,10 +39,10 @@ pub(super) fn describe(station: &ApplicationState) -> Result<Value> {
     };
     let mut services = Vec::new();
     for r in ws.resources.values() {
-        let allowed = ["start", "restart", "stop", "logs"]
+        let allowed = [Op::Start, Op::Restart, Op::Stop, Op::Logs]
             .into_iter()
             .filter(|op| {
-                r.permits(op) || (r.placement.remote && r.permits_remote(&station.config, op))
+                r.permits(*op) || (r.placement.remote && r.permits_remote(&station.config, *op))
             })
             .collect::<Vec<_>>();
         let tasks = fields(&r.placement.control["actions"])
@@ -53,7 +55,7 @@ pub(super) fn describe(station: &ApplicationState) -> Result<Value> {
                 .all(|(key, expected)| variables.get(key).map(String::as_str) == expected.as_str());
         services.push(json!({
             "name":r.name, "allowed":allowed, "tasks":tasks,
-            "stack": !r.placement.remote && r.placement.method!="command",
+            "stack": !r.placement.remote && r.placement.method!=ControlMethod::Command,
             "remote":r.placement.remote, "autostart":autostart
         }));
     }

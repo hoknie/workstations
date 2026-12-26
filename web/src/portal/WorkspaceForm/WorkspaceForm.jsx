@@ -7,6 +7,7 @@ import { Select } from "#ui/Select";
 import { t } from "#i18n";
 
 import { date } from "#model/portal";
+import { ConnectionKind } from "#model/portalTypes";
 
 import "./WorkspaceForm.css";
 
@@ -14,7 +15,11 @@ const command = "ws portal workspace add ./workspace.yaml";
 export function WorkspaceForm({ entry, ctx }) {
   const { api, me, refresh, show } = ctx;
   const [type, choose] = useState(
-    entry ? "edit" : me.team ? "remote" : "local",
+    entry
+      ? ConnectionKind.Edit
+      : me.team
+        ? ConnectionKind.Remote
+        : ConnectionKind.Local,
   );
   const [capabilities, changeCapabilities] = useState(
     entry?.capabilities || [],
@@ -24,18 +29,18 @@ export function WorkspaceForm({ entry, ctx }) {
   const [ticket, set] = useState(null);
   async function submit(e) {
     e.preventDefault();
-    if (type === "local" || pending) return;
+    if (type === ConnectionKind.Local || pending) return;
     wait(true);
     const values = Object.fromEntries(new FormData(e.target));
     if (entry) values.id = entry.id;
-    if (type !== "reverse") values.capabilities = capabilities;
+    if (type !== ConnectionKind.Reverse) values.capabilities = capabilities;
     try {
       const result = await api(
-        type === "reverse" ? "/enrollments" : "/workspaces",
+        type === ConnectionKind.Reverse ? "/enrollments" : "/workspaces",
         values,
       );
       refresh();
-      if (type === "reverse") set(result);
+      if (type === ConnectionKind.Reverse) set(result);
       else show(null);
     } catch (e) {
       fail(e.message);
@@ -67,25 +72,29 @@ export function WorkspaceForm({ entry, ctx }) {
               }}
             >
               {!me.team && (
-                <option value="local">{t("portal.localFile")}</option>
+                <option value={ConnectionKind.Local}>
+                  {t("portal.localFile")}
+                </option>
               )}
-              <option value="remote">{t("portal.remoteApi")}</option>
+              <option value={ConnectionKind.Remote}>
+                {t("portal.remoteApi")}
+              </option>
               {me.team && (
-                <option value="reverse">
+                <option value={ConnectionKind.Reverse}>
                   {t("portal.outboundConnection")}
                 </option>
               )}
             </Select>
           </label>
         )}
-        {type === "local" ? (
+        {type === ConnectionKind.Local ? (
           <>
             <p>{t("portal.registerHint")}</p>
             <pre>{command}</pre>
           </>
         ) : (
           <>
-            {type === "remote" && (
+            {type === ConnectionKind.Remote && (
               <div className="pt-fields">
                 <label className="pt-field">
                   {t("common.serverUrl")}
@@ -112,7 +121,7 @@ export function WorkspaceForm({ entry, ctx }) {
             <WorkspaceFields
               ctx={ctx}
               entry={entry}
-              reverse={type === "reverse"}
+              reverse={type === ConnectionKind.Reverse}
               capabilities={capabilities}
               changeCapabilities={changeCapabilities}
             />
@@ -124,7 +133,7 @@ export function WorkspaceForm({ entry, ctx }) {
         <button type="button" disabled={pending} onClick={() => show(null)}>
           {t("common.close")}
         </button>
-        {type === "local" ? (
+        {type === ConnectionKind.Local ? (
           <button
             type="button"
             className="primary"
@@ -137,7 +146,9 @@ export function WorkspaceForm({ entry, ctx }) {
           </button>
         ) : (
           <button type="submit" disabled={pending} className="primary">
-            {type === "reverse" ? t("common.createToken") : t("common.save")}
+            {type === ConnectionKind.Reverse
+              ? t("common.createToken")
+              : t("common.save")}
           </button>
         )}
       </div>

@@ -1,5 +1,7 @@
+use crate::portal::audit_event::AuditEvent;
 use crate::portal::{Portal, access, engine, history, now, registry};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use portal_domain::OperationStatus as Status;
 use serde_json::{Value, json};
 use workspaces::text;
@@ -7,7 +9,7 @@ use workspaces::text;
 pub(super) async fn run(p: Portal, key: String, token: String, cmd: Value) {
     if process(&p, &key, &token, &cmd).await.is_err() {
         let _lock = p.admission.lock().await;
-        if let Ok(Some(mut row)) = p.db.get("operation", &key).await
+        if let Ok(Some(mut row)) = p.db.get(RecordKind::Operation, &key).await
             && portal_domain::active(&row["status"])
         {
             row["status"] = json!(if row["status"] == Status::Running.as_ref() {
@@ -17,11 +19,11 @@ pub(super) async fn run(p: Portal, key: String, token: String, cmd: Value) {
             });
             row["updated"] = json!(now());
             row["error"] = json!("Operation expired, changed or unavailable");
-            let _ = p.db.put("operation", &key, &row).await;
+            let _ = p.db.put(RecordKind::Operation, &key, &row).await;
             let _ = p
                 .audit(
                     &super::super::Actor::root(),
-                    "operation",
+                    AuditEvent::Operation,
                     &key,
                     text(&row["status"]),
                 )
@@ -33,7 +35,10 @@ async fn process(p: &Portal, key: &str, token: &str, cmd: &Value) -> Result<()> 
     let ttl = p.cfg["queue_ttl"].as_i64().unwrap_or(900);
     let mut row = loop {
         let lock = p.admission.lock().await;
-        let mut row = p.db.get("operation", key).await?.context("removed")?;
+        let mut row =
+            p.db.get(RecordKind::Operation, key)
+                .await?
+                .context("removed")?;
         if row["status"] == Status::Cancelled.as_ref() {
             return Ok(());
         }
@@ -42,7 +47,7 @@ async fn process(p: &Portal, key: &str, token: &str, cmd: &Value) -> Result<()> 
             "expired"
         );
         if row["status"] == Status::Pending.as_ref()
-            && !p.db.list("operation").await?.iter().any(|o| {
+            && !p.db.list(RecordKind::Operation).await?.iter().any(|o| {
                 o["workspace"] == row["workspace"]
                     && (o["status"] == Status::Running.as_ref()
                         || o["status"] == Status::Pending.as_ref()
@@ -51,7 +56,7 @@ async fn process(p: &Portal, key: &str, token: &str, cmd: &Value) -> Result<()> 
         {
             row["status"] = json!(Status::Running);
             row["started"] = json!(now());
-            p.db.put("operation", key, &row).await?;
+            p.db.put(RecordKind::Operation, key, &row).await?;
             break row;
         }
         drop(lock);
@@ -68,7 +73,7 @@ async fn process(p: &Portal, key: &str, token: &str, cmd: &Value) -> Result<()> 
     let outcome = engine::execute(p, &actor, &entry, cmd).await;
     let _lock = p.admission.lock().await;
     let cancelling =
-        p.db.get("operation", key)
+        p.db.get(RecordKind::Operation, key)
             .await?
             .is_some_and(|r| r["cancelling"] == true);
     let status = match outcome {
@@ -87,7 +92,7 @@ async fn process(p: &Portal, key: &str, token: &str, cmd: &Value) -> Result<()> 
     row["status"] = json!(status);
     row["updated"] = json!(now());
     row["duration"] = json!(now() - row["started"].as_i64().unwrap_or_default());
-    p.db.put("operation", key, &row).await?;
+    p.db.put(RecordKind::Operation, key, &row).await?;
     p.audit(
         &actor,
         text(&row["action"]),

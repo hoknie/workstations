@@ -2,6 +2,7 @@ use super::{credentials::hash, session, tests::fixture};
 use crate::portal::{now, server};
 use anyhow::Result;
 use futures_util::{SinkExt, StreamExt};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -35,13 +36,13 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
     for i in 0..100 {
         let id = format!("user{i}");
         let user = json!({"id":id,"roles":[if i==0{"owner"}else{"viewer"}]});
-        p.db.put("users", &id, &user).await?;
+        p.db.put(RecordKind::Users, &id, &user).await?;
         tokens.push(session::issue(&p, &p.cfg, &user, &Value::Null, now(), None).await?);
         let path = dir.join(format!("w{i}.yaml"));
         fs::write(&path, &source)?;
         let name = format!("w{i}");
         p.db.put(
-            "workspace",
+            RecordKind::Workspace,
             &name,
             &json!({"id":name,"name":name,"path":path.canonicalize()?}),
         )
@@ -124,7 +125,7 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
             .status(),
         403
     );
-    p.db.remove("sessions", &hash(&tokens[0])).await?;
+    p.db.remove(RecordKind::Sessions, &hash(&tokens[0])).await?;
     p.events.send(())?;
     tokio::time::timeout(Duration::from_secs(5), async {
         while let Some(Ok(message)) = sockets[0].next().await {

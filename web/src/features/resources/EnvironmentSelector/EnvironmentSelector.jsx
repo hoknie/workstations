@@ -9,6 +9,7 @@ import { Drawer } from "#ui/Drawer";
 
 import { t } from "#i18n";
 
+import { Op } from "#model/operations";
 import { methods } from "#model/workspace";
 
 import "./EnvironmentSelector.css";
@@ -19,7 +20,7 @@ export function EnvironmentSelector({ row, workspace, compact }) {
   const current = scopeName(row.scope);
   if (
     !data.scopes?.length ||
-    (data.portalScope && !row.allowed.includes("bind"))
+    (data.portalScope && !row.allowed.includes(Op.Bind))
   )
     return <span>{current}</span>;
   return (

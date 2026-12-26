@@ -1,3 +1,6 @@
+import { Language } from "#model/appearance";
+import { Readiness, ResourceFilter } from "#model/resources";
+
 import en from "./en.mjs";
 import es from "./es.mjs";
 import { formatMessage } from "./messages.mjs";
@@ -5,16 +8,16 @@ import ru from "./ru.mjs";
 import zh from "./zh.mjs";
 
 export const languages = {
-  en: "English",
-  es: "Español",
-  zh: "简体中文",
-  ru: "Русский",
+  [Language.English]: "English",
+  [Language.Spanish]: "Español",
+  [Language.Chinese]: "简体中文",
+  [Language.Russian]: "Русский",
 };
 const catalogs = { en, es, zh, ru };
 const storageKey = "ws.language";
 
 export function languageFor(value) {
-  return Object.hasOwn(languages, value) ? value : "en";
+  return Object.hasOwn(languages, value) ? value : Language.English;
 }
 
 function preference() {
@@ -71,15 +74,15 @@ export function switchLanguage(value) {
 
 // Stable API values, log levels and saved filter names are independent of UI copy.
 export const wireKeys = {
-  All: "common.all",
-  Running: "state.running",
-  Stopped: "state.stopped",
-  Problems: "common.problems",
+  [ResourceFilter.All]: "common.all",
+  [ResourceFilter.Running]: "state.running",
+  [ResourceFilter.Stopped]: "state.stopped",
+  [ResourceFilter.Problems]: "common.problems",
   development: "common.development",
   production: "common.production",
-  available: "common.available",
-  started: "common.started",
-  completed: "common.completed",
+  [Readiness.Available]: "common.available",
+  [Readiness.Started]: "common.started",
+  [Readiness.Completed]: "common.completed",
   TRACE: "logs.level.trace",
   DEBUG: "logs.level.debug",
   INFO: "logs.level.info",

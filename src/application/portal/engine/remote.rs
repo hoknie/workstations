@@ -2,6 +2,7 @@ use super::{
     super::{Actor, Portal},
     client, projection, target,
 };
+use crate::portal::PortalError;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -49,7 +50,7 @@ pub(super) async fn request(
         }
         rows.push(json!({"name":name,"title":name,"state":text(&row["state"]),"kind":text(&row["kind"]),
             "health":text(&row["health"]),"endpoints":endpoints,"allowed":allowed,"actions":[],
-            "control":"api","scope":"peer","controls":[],"readonly":!allowed.iter().any(|v|*v!="logs"),
+            "control":workspaces::ControlMethod::API,"scope":"peer","controls":[],"readonly":!allowed.iter().any(|v|*v!=Op::Logs.as_ref()),
             "tags":[],"ports":[],"urls":[],"links":[],"dependencies":[],"pending_dependencies":[],"stack_start":false}));
     }
     let portal = &data["portal"];
@@ -58,20 +59,23 @@ pub(super) async fn request(
         "unsupported peer protocol"
     );
     let guarded = portal["protocol"] == 1
-        && strings(&portal["capabilities"]).any(|v| v == "expected_profile");
+        && strings(&portal["capabilities"])
+            .any(|v| v == workspaces::PeerCapability::ExpectedProfile.as_ref());
     let profile = if guarded {
         portal["profile"].as_str().context("missing profile")?
     } else {
         ""
     };
     let capabilities = strings(&portal["capabilities"])
-        .filter(|cap| matches!(*cap, "status" | "resource" | "expected_profile"))
+        .filter_map(|cap| cap.parse::<workspaces::PeerCapability>().ok())
         .collect::<Vec<_>>();
     let mut snapshot = json!({"workspace":entry["name"],"profile":profile,"profiles":[],"scopes":[],"tags":{},"services":rows,"remote":true,"instance":instance,
         "version":text(&portal["version"]),"capabilities":capabilities});
     projection::visible(actor, id, &mut snapshot, true)?;
-    let action = text(&q["action"]);
-    if action == "status" {
+    let action = text(&q["action"])
+        .parse::<Op>()
+        .map_err(|_| anyhow::anyhow!("unsupported workspace operation"))?;
+    if action == Op::Status {
         return Ok(snapshot);
     }
     let names = target::names(q)?;
@@ -82,16 +86,16 @@ pub(super) async fn request(
         "profile changed"
     );
     ensure!(
-        names.len() == 1 && action.parse::<Op>().is_ok_and(Op::is_peer),
+        names.len() == 1 && action.is_peer(),
         "operation unsupported by peer"
     );
     ensure!(
         workspaces::items(&snapshot["services"])
-            .any(|s| s["name"] == names[0] && strings(&s["allowed"]).any(|v| v == action)),
-        "denied"
+            .any(|s| s["name"] == names[0] && strings(&s["allowed"]).any(|v| v == action.as_ref())),
+        PortalError::Denied
     );
     let offset = u16::try_from(q["log_offset"].as_u64().unwrap_or_default())?;
-    ensure!(offset == 0 || action == "logs", "unexpected log offset");
+    ensure!(offset == 0 || action == Op::Logs, "unexpected log offset");
     let digest = Sha256::digest(serde_json::to_vec(&(root, instance, profile, guarded))?);
     let revision = format!("{digest:x}");
     ensure!(
@@ -112,11 +116,15 @@ pub(super) async fn request(
         .post(client::endpoint(root, "/api/v1/resource")?)
         .bearer_auth(token)
         .json(&payload)
-        .timeout(Duration::from_secs(if action == "logs" { 10 } else { 300 }))
+        .timeout(Duration::from_secs(if action == Op::Logs {
+            10
+        } else {
+            300
+        }))
         .send()
         .await?;
     let data = client::body(resp).await?;
-    if action == "logs" {
+    if action == Op::Logs {
         return Ok(
             json!({"output":text(&data["output"]),"has_more":data["has_more"]==true,"boundary":text(&data["boundary"])}),
         );

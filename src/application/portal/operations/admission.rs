@@ -1,5 +1,8 @@
+use crate::portal::PortalError;
+use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Actor, Portal, engine, now, registry};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use portal_domain::OperationStatus as Status;
 use portal_domain::{active, approval_required, validate_request};
 use serde_json::{Value, json};
@@ -35,27 +38,33 @@ pub(crate) async fn submit(
         Sha256::digest(serde_json::to_vec(&(&a.id, id, &req))?)
     );
     let fingerprint = format!("{:x}", Sha256::digest(serde_json::to_vec(q)?));
-    if let Some(row) = p.db.get("operation", &key).await? {
-        ensure!(row["fingerprint"] == fingerprint, "request conflict");
+    if let Some(row) = p.db.get(RecordKind::Operation, &key).await? {
+        ensure!(
+            row["fingerprint"] == fingerprint,
+            PortalError::RequestConflict
+        );
         return Ok(super::actions::redact(a, row));
     }
     let Ok(meta) = engine::preflight(p, a, &e, q).await else {
-        p.audit(a, action, id, "denied").await?;
-        anyhow::bail!("permission denied or invalid selection")
+        p.audit(a, action, id, AuditOutcome::Denied).await?;
+        anyhow::bail!(PortalError::PermissionDeniedOrInvalidSelection)
     };
     let hash = revision(&e)?;
     let _lock = p.admission.lock().await;
-    if let Some(row) = p.db.get("operation", &key).await? {
-        ensure!(row["fingerprint"] == fingerprint, "request conflict");
+    if let Some(row) = p.db.get(RecordKind::Operation, &key).await? {
+        ensure!(
+            row["fingerprint"] == fingerprint,
+            PortalError::RequestConflict
+        );
         return Ok(super::actions::redact(a, row));
     }
-    let all = p.db.list("operation").await?;
+    let all = p.db.list(RecordKind::Operation).await?;
     let busy = all.iter().any(|o| {
         o["workspace"] == id
             && active(&o["status"])
             && o["status"] != Status::AwaitingApproval.as_ref()
     });
-    ensure!(!busy || q["queue"] == true, "busy");
+    ensure!(!busy || q["queue"] == true, PortalError::Busy);
     let state = if approval_required(&e, q)
         || approval_required(&e, &json!({"action":meta["operation"]}))
     {
@@ -72,8 +81,8 @@ pub(crate) async fn submit(
     let row = json!({"id":key,"workspace":id,"actor":a.id,"action":action,"resource":q["resource"],"task":q["task"],"profile":meta["profile"],"resources":meta["resources"],"operation":meta["operation"],"status":state,"order":order,"created":now(),"updated":now(),"fingerprint":fingerprint,"revision":hash});
     p.audit(a, action, id, &format!("requested/{key}")).await?;
     ensure!(
-        p.db.insert("operation", &key, &row).await?,
-        "request conflict"
+        p.db.insert(RecordKind::Operation, &key, &row).await?,
+        PortalError::RequestConflict
     );
     let mut cmd = q.clone();
     cmd["expected_revision"] = meta["revision"].clone();
@@ -93,6 +102,13 @@ pub(crate) async fn bulk(p: &Portal, a: &Actor, token: &str, q: &Value) -> Resul
                 .is_ok_and(workspaces::Operation::is_stack),
         "confirm bulk operation"
     );
+    use portal_domain::BulkStrategy;
+    let strategy = match q.get("strategy") {
+        None => BulkStrategy::Continue,
+        Some(value) => text(value)
+            .parse::<BulkStrategy>()
+            .context("invalid bulk strategy")?,
+    };
     let ids = q["workspaces"].as_array().context("missing targets")?;
     ensure!(!ids.is_empty() && ids.len() <= 100, "invalid selection");
     let mut plans = vec![];
@@ -102,7 +118,7 @@ pub(crate) async fn bulk(p: &Portal, a: &Actor, token: &str, q: &Value) -> Resul
         ensure!(seen.insert(id), "duplicate target");
         let e = registry::entry(p, a, id).await?;
         ensure!(
-            e["bulk"] != false && e["criticality"] != "high",
+            e["bulk"] != false && e["criticality"] != portal_domain::Risk::High.as_ref(),
             "bulk operation restricted"
         );
         let cmd = json!({"confirm":e["name"],"action":q["action"],"queue":q["queue"],"request_id":q["request_id"]});
@@ -114,14 +130,14 @@ pub(crate) async fn bulk(p: &Portal, a: &Actor, token: &str, q: &Value) -> Resul
         let mut row = submit(p, a, token, id, &cmd)
             .await
             .unwrap_or_else(|_| json!({"workspace":id,"status":Status::Failed}));
-        if q["strategy"] == "stop" {
+        if strategy == BulkStrategy::Stop {
             while matches!(
                 text(&row["status"]).parse(),
                 Ok(Status::Pending | Status::Running)
             ) {
                 tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                 row =
-                    p.db.get("operation", text(&row["id"]))
+                    p.db.get(RecordKind::Operation, text(&row["id"]))
                         .await?
                         .context("unknown outcome")?;
             }

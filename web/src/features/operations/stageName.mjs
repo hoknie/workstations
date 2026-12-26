@@ -1,21 +1,22 @@
 import { t } from "#i18n";
 
+import { JobStage } from "#model/operations";
 import { describe } from "#model/status";
 
 export const stages = {
-  queued: "state.queued",
-  preparing: "state.preparing",
-  starting: "state.starting",
-  waiting: "state.waiting",
-  running: "state.running",
-  stopping: "state.stopping",
-  stopped: "state.stopped",
-  failed: "state.error",
-  cancelled: "state.cancelled",
-  skipped: "state.skipped",
-  done: "state.done",
-  hook: "state.preparing",
-  launch: "diagnostic.startingProcess",
+  [JobStage.Queued]: "state.queued",
+  [JobStage.Preparing]: "state.preparing",
+  [JobStage.Starting]: "state.starting",
+  [JobStage.Waiting]: "state.waiting",
+  [JobStage.Running]: "state.running",
+  [JobStage.Stopping]: "state.stopping",
+  [JobStage.Stopped]: "state.stopped",
+  [JobStage.Failed]: "state.error",
+  [JobStage.Cancelled]: "state.cancelled",
+  [JobStage.Skipped]: "state.skipped",
+  [JobStage.Done]: "state.done",
+  [JobStage.Hook]: "state.preparing",
+  [JobStage.Launch]: "diagnostic.startingProcess",
 };
 
 export function stageName(stage) {

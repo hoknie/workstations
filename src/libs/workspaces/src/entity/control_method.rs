@@ -17,3 +17,10 @@ pub enum ControlMethod {
     Compose,
     Command,
 }
+
+impl ControlMethod {
+    pub const API: &'static str = "api";
+    pub fn published(&self, remote: bool) -> &str {
+        if remote { Self::API } else { self.as_ref() }
+    }
+}

@@ -5,18 +5,24 @@ import { ResourceAction } from "#features/resources/ResourceAction";
 
 import { t } from "#i18n";
 
+import { Op } from "#model/operations";
+import { ActionScope, Control } from "#model/resources";
 import { filters, labels } from "#model/status";
 import { can } from "#model/workspace";
 
-export function GroupActions({ workspace, members, scope = "selection" }) {
+export function GroupActions({
+  workspace,
+  members,
+  scope = ActionScope.Selection,
+}) {
   const titles =
-    scope === "stack"
+    scope === ActionScope.Stack
       ? {
           up: t("resources.startStack"),
           restart: t("resources.restartStack"),
           stop: t("resources.stopStack"),
         }
-      : scope === "group"
+      : scope === ActionScope.Group
         ? {
             up: t("resources.startGroup"),
             restart: t("resources.restartGroup"),
@@ -24,17 +30,18 @@ export function GroupActions({ workspace, members, scope = "selection" }) {
           }
         : null;
   return [
-    ["up", Play, filters.Stopped],
-    ["restart", RotateCw, filters.Running],
-    ["stop", Square, filters.Running],
+    [Op.Up, Play, filters.Stopped],
+    [Op.Restart, RotateCw, filters.Running],
+    [Op.Stop, Square, filters.Running],
   ].map(([action, Icon, eligible]) => {
     const targets = members.filter(
       (row) =>
-        row.control !== "api" &&
+        row.control !== Control.Api &&
         can(row, action) &&
         eligible(row) &&
-        (scope !== "stack" ||
-          (row.control !== "command" && (action !== "up" || row.stack_start))),
+        (scope !== ActionScope.Stack ||
+          (row.control !== Control.Command &&
+            (action !== Op.Up || row.stack_start))),
     );
     return (
       <ResourceAction
@@ -49,8 +56,8 @@ export function GroupActions({ workspace, members, scope = "selection" }) {
         action={action}
         targets={targets}
         batch
-        selectedOnly={action === "restart"}
-        className={titles && action === "up" ? "primary" : undefined}
+        selectedOnly={action === Op.Restart}
+        className={titles && action === Op.Up ? "primary" : undefined}
       >
         <Icon />
         {titles ? (

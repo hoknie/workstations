@@ -1,3 +1,7 @@
+import { Language } from "#model/appearance";
+import { Op } from "#model/operations";
+import { Control, Readiness } from "#model/resources";
+
 import { states } from "./states.mjs";
 
 // Stable wire codes map to dashboard catalog keys independently of CLI wording.
@@ -124,54 +128,61 @@ export const messages = {
   before_stop: "diagnostic.beforeStop",
 };
 
+// Every server diagnostic has a message. Keep one authoritative code list.
+export const DiagnosticCode = Object.freeze(
+  Object.fromEntries(Object.keys(messages).map((code) => [code, code])),
+);
+
 const denied = {
-  start: "common.startDenied",
-  stop: "common.stopDenied",
-  restart: "common.restartDenied",
-  logs: "common.logsDenied",
-  exec: "common.execDenied",
+  [Op.Start]: "common.startDenied",
+  [Op.Stop]: "common.stopDenied",
+  [Op.Restart]: "common.restartDenied",
+  [Op.Logs]: "common.logsDenied",
+  [Op.Exec]: "common.execDenied",
 };
 const methods = {
-  local: "resources.process",
-  command: "common.command",
-  compose: "Compose",
+  [Control.Local]: "resources.process",
+  [Control.Command]: "common.command",
+  [Control.Compose]: "Compose",
 };
 
 function render(code, p, t, locale) {
   if (!Object.hasOwn(messages, code)) return t("diagnostic.executionFailed");
   const key = messages[code];
   switch (code) {
-    case "operation_denied":
+    case DiagnosticCode.operation_denied:
       return t(Object.hasOwn(denied, p.operation) ? denied[p.operation] : key);
-    case "cleanup_failed":
+    case DiagnosticCode.cleanup_failed:
       return t(key) + " " + p.resources;
-    case "command_failed":
-    case "command_signalled":
+    case DiagnosticCode.command_failed:
+    case DiagnosticCode.command_signalled:
       return t(key, {
         command: p.command,
         reason:
-          code === "command_failed"
+          code === DiagnosticCode.command_failed
             ? t("common.exitStatus") + ": " + p.exit_code
             : t("common.signal") + ": " + p.signal,
       });
-    case "control_unavailable":
+    case DiagnosticCode.control_unavailable:
       return t(key, {
         ...p,
         method: t(methods[p.method] ?? p.method),
         mode: t(p.mode),
       });
-    case "dependency_not_ready":
+    case DiagnosticCode.dependency_not_ready:
       return t(key, {
         condition:
-          p.condition === "healthy" ? t("state.healthy") : t(p.condition),
+          p.condition === Readiness.Healthy
+            ? t("state.healthy")
+            : t(p.condition),
       });
-    case "before_start":
-    case "after_start":
-    case "before_stop":
+    case DiagnosticCode.before_start:
+    case DiagnosticCode.after_start:
+    case DiagnosticCode.before_stop:
       return t(key) + " - " + p.step + "/" + p.total;
-    case "readiness_check": {
+    case DiagnosticCode.readiness_check: {
       const label = (value) =>
-        locale !== "en" && Object.hasOwn(states, value)
+        locale !== Language.English && Object.hasOwn(states, value)
           ? t(states[value])
           : value;
       return [

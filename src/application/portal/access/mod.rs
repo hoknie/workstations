@@ -1,7 +1,10 @@
 mod actor;
 mod admin;
 mod admin_action;
+mod effective;
+pub(crate) use admin_action::AdminAction;
 mod admin_kind;
+pub(crate) use admin_kind::AdminKind;
 mod credentials;
 mod delegation;
 mod directory;

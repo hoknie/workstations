@@ -10,6 +10,8 @@ use tokio::sync::{broadcast, watch};
 use uuid::Uuid;
 use workspaces::Diagnostic;
 use workspaces::Operation as Op;
+use workspaces::SocketEvent;
+use workspaces::Stage;
 
 use super::{operation::Operation, state::State};
 
@@ -61,13 +63,15 @@ impl Hub {
     pub fn bindings_changed(&self) {
         self.bindings.send_replace(());
         // A different profile's placement can change without affecting the watched status.
-        let _ = self.events.send(json!({"type":"bindings_changed"}));
+        let _ = self
+            .events
+            .send(json!({"type":SocketEvent::BindingsChanged}));
     }
 
     pub fn admin_changed(&self, token_revision: Option<&str>) {
         let _ = self
             .events
-            .send(json!({"type":"admin_changed","token_revision":token_revision}));
+            .send(json!({"type":SocketEvent::AdminChanged,"token_revision":token_revision}));
     }
 
     pub fn is_busy(&self) -> bool {
@@ -85,7 +89,7 @@ impl Hub {
             snapshot["result"] = result.clone();
             Some(snapshot)
         });
-        let mut ready = json!({"type":"ready"});
+        let mut ready = json!({"type":SocketEvent::Ready});
         ready["activity"] = state.activity();
         ready["active"] = active.unwrap_or(Value::Null);
         ready["completed"] = completed.unwrap_or(Value::Null);
@@ -114,11 +118,11 @@ impl Hub {
         let id = Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         let mut start = json!({
-            "type": "started", "id": id, "requestId": request_id,
+            "type": SocketEvent::Started, "id": id, "requestId": request_id,
             "action": input.action, "names": input.names,
             "profile": profile, "nextProfile": input.next_profile,
         });
-        if input.action == "action" {
+        if input.action == Op::Action {
             start["task"] = json!(input.task);
         }
         let _ = self.events.send(start.clone());
@@ -152,13 +156,13 @@ impl Hub {
         Ok(())
     }
 
-    pub fn progress(&self, resource: &str, stage: &str, message: impl Into<Value>) {
+    pub fn progress(&self, resource: &str, stage: Stage, message: impl Into<Value>) {
         let mut state = self.state.lock().unwrap();
         let Some(op) = state.current.as_mut() else {
             return;
         };
         let msg = message.into();
-        let event = json!({"type":"progress","id":op.id,"resource":resource,"stage":stage,"message":msg,
+        let event = json!({"type":SocketEvent::Progress,"id":op.id,"resource":resource,"stage":stage,"message":msg,
                 "time":infrastructure::log_capture::utc_time()});
         Arc::make_mut(&mut op.history).push(event.clone());
 
@@ -183,7 +187,7 @@ impl Hub {
         }
         let mut state = self.state.lock().unwrap();
         if let Some(op) = state.current.take() {
-            let mut event = json!({"type":"finished","id":op.id,"action":op.start["action"],"cancelled":op.cancel.load(Ordering::Acquire) && result.is_err()});
+            let mut event = json!({"type":SocketEvent::Finished,"id":op.id,"action":op.start["action"],"cancelled":op.cancel.load(Ordering::Acquire) && result.is_err()});
             match result {
                 Ok(data) => event["data"] = data.clone(),
                 Err(e) => event["error"] = json!(Diagnostic::from_error(e)),
@@ -211,7 +215,7 @@ mod tests {
                 .as_str()
                 .unwrap()
                 .to_owned();
-            hub.progress("api", "log", format!("run {index}"));
+            hub.progress("api", Stage::Log, format!("run {index}"));
             assert!(hub.activity_events(&id).is_null());
             hub.finish(&Ok(json!({"output":"result only"})));
             ids.push(id);
@@ -239,8 +243,8 @@ mod tests {
         }))
         .unwrap();
         let cancel = hub.begin(&input, "first", Some("request")).unwrap();
-        hub.progress("api", "starting", json!(Diagnostic::starting()));
-        hub.progress("api", "log", "boot");
+        hub.progress("api", Stage::Starting, json!(Diagnostic::starting()));
+        hub.progress("api", Stage::Log, "boot");
         let (ready, _) = hub.subscribe(None);
         let active = &ready["active"];
         assert_eq!(active["profile"], "first");
@@ -248,7 +252,11 @@ mod tests {
         assert_eq!(active["events"][1]["message"], "boot");
         hub.cancel(Some(active["id"].as_str().unwrap())).unwrap();
         assert!(cancel.load(Ordering::Acquire));
-        hub.progress("api", "cancelled", json!(Diagnostic::startup_cancelled()));
+        hub.progress(
+            "api",
+            Stage::Cancelled,
+            json!(Diagnostic::startup_cancelled()),
+        );
         hub.finish(&Err(Diagnostic::operation_cancelled().into()));
         for resume in [None, Some("unrelated")] {
             assert!(hub.subscribe(resume).0["completed"].is_null());

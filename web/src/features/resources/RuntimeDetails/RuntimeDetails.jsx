@@ -7,6 +7,8 @@ import { useRuntime } from "#hooks/useRuntime";
 
 import { serverMessage, t } from "#i18n";
 
+import { RuntimeField } from "#model/resources";
+import { Control, ResourceState } from "#model/resources";
 import { splitMapping } from "#model/runtime";
 import { describe, formatCpu, formatMemory, tone } from "#model/status";
 
@@ -16,7 +18,7 @@ export function RuntimeDetails({ workspace, row }) {
   const { result, reload } = useRuntime(workspace, row.name);
   const [copied, setCopied] = useState(null);
   const info = result?.info;
-  const compose = row.control === "compose";
+  const compose = row.control === Control.Compose;
   const Icon = compose ? Layers : Cpu;
   function copyButton(label, value) {
     const text = String(value);
@@ -63,7 +65,7 @@ export function RuntimeDetails({ workspace, row }) {
       <table className="runtimeMappings" aria-label={label}>
         <thead>
           <tr>
-            {(kind === "networks"
+            {(kind === RuntimeField.Networks
               ? [t("resources.network"), t("resources.ipAddresses")]
               : [t("resources.host"), t("resources.container")]
             ).map((title) => (
@@ -83,7 +85,7 @@ export function RuntimeDetails({ workspace, row }) {
                     {values.length
                       ? values.map((value, i) => {
                           const mode =
-                            kind === "volumes" &&
+                            kind === RuntimeField.Volumes &&
                             col === 1 &&
                             value.match(/ \(r[ow]\)$/)?.[0];
                           const text = mode
@@ -116,7 +118,7 @@ export function RuntimeDetails({ workspace, row }) {
               <dd>
                 {Array.isArray(value) ? (
                   mappings(label, value, kind)
-                ) : kind === "status" ? (
+                ) : kind === RuntimeField.Status ? (
                   <Badge tone={tone({ state: value })}>{describe(value)}</Badge>
                 ) : (
                   field(label, value)
@@ -155,8 +157,8 @@ export function RuntimeDetails({ workspace, row }) {
         <small role="status">{t("common.loading")}</small>
       ) : result.error ? (
         <p role="alert">
-          {row.control === "compose" &&
-          row.state === "unknown" &&
+          {row.control === Control.Compose &&
+          row.state === ResourceState.Unknown &&
           result.error === t("resources.requestRefused")
             ? t("resources.composeHint")
             : serverMessage(result.error) || t("state.unavailable")}
@@ -171,7 +173,12 @@ export function RuntimeDetails({ workspace, row }) {
                   {facts([
                     [t("resources.runtime"), container.runtime],
                     [t("resources.hostname"), container.hostname],
-                    [t("common.status"), container.status, false, "status"],
+                    [
+                      t("common.status"),
+                      container.status,
+                      false,
+                      RuntimeField.Status,
+                    ],
                     [
                       t("state.started"),
                       container.started &&
@@ -187,14 +194,19 @@ export function RuntimeDetails({ workspace, row }) {
                       t("resources.networksAndIps"),
                       container.networks,
                       true,
-                      "networks",
+                      RuntimeField.Networks,
                     ],
-                    [t("common.ports"), container.ports, true, "ports"],
+                    [
+                      t("common.ports"),
+                      container.ports,
+                      true,
+                      RuntimeField.Ports,
+                    ],
                     [
                       t("resources.volumes"),
                       container.volumes,
                       true,
-                      "volumes",
+                      RuntimeField.Volumes,
                     ],
                   ])}
                   {command(t("resources.shell"), container.shell)}

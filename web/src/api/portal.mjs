@@ -1,5 +1,7 @@
 import { t } from "#i18n";
 
+import { PortalErrorCode } from "#model/portalTypes";
+
 const base = "/api/portal";
 const tokenKey = "portal.token";
 const returnKey = "portal.returnPath";
@@ -61,7 +63,8 @@ export function portalApi(token, onDenied) {
         {
           status: response.status,
           reauth:
-            response.status === 403 && payload?.code === "reauth_required",
+            response.status === 403 &&
+            payload?.code === PortalErrorCode.ReauthRequired,
           cause: typeof details === "object" ? details : undefined,
         },
       );

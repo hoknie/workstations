@@ -3,6 +3,9 @@ use super::{
     credentials::{hash, random},
     login, oidc,
 };
+use crate::portal::PortalError;
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Portal, now};
 use anyhow::{Context, Result, ensure};
 use axum::{
@@ -12,6 +15,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 
 pub(crate) fn routes() -> Router<Portal> {
@@ -29,7 +33,9 @@ pub(crate) fn routes() -> Router<Portal> {
 fn response(result: Result<Value>) -> Response {
     match result {
         Ok(data) => Json(data).into_response(),
-        Err(e) if e.to_string() == "sign in again" => crate::portal::api::reauthenticate(),
+        Err(e) if e.downcast_ref::<PortalError>() == Some(&PortalError::SignInAgain) => {
+            crate::portal::api::reauthenticate()
+        }
         Err(_) => (
             StatusCode::FORBIDDEN,
             Json(json!({"error":"Access denied"})),
@@ -127,8 +133,14 @@ async fn logout(State(p): State<Portal>, h: HeaderMap) -> Response {
         async {
             let user = actor(&p, &h).await?;
             let key = user.session.as_deref().context("missing session")?;
-            p.db.remove("sessions", key).await?;
-            p.audit(&user, "logout", "session", "succeeded").await?;
+            p.db.remove(RecordKind::Sessions, key).await?;
+            p.audit(
+                &user,
+                AuditEvent::Logout,
+                "session",
+                AuditOutcome::Succeeded,
+            )
+            .await?;
             Ok(json!({}))
         }
         .await,
@@ -144,7 +156,7 @@ async fn sessions(State(p): State<Portal>, h: HeaderMap) -> Response {
             }
             let id = a.session.context("missing session")?;
             let s =
-                p.db.get("sessions", &id)
+                p.db.get(RecordKind::Sessions, &id)
                     .await?
                     .context("missing session")?;
             let mut rows = admin::rows(
@@ -169,16 +181,23 @@ async fn revoke(State(p): State<Portal>, h: HeaderMap, Json(input): Json<Value>)
             let a = actor(&p, &h).await?;
             let id = input["id"].as_str().context("missing id")?;
             let own =
-                p.db.get("sessions", a.session.as_deref().context("missing session")?)
+                p.db.get(
+                    RecordKind::Sessions,
+                    a.session.as_deref().context("missing session")?,
+                )
+                .await?
+                .context("missing session")?;
+            let target =
+                p.db.get(RecordKind::Sessions, id)
                     .await?
                     .context("missing session")?;
-            let target = p.db.get("sessions", id).await?.context("missing session")?;
             ensure!(
                 target["user"] == own["user"] && target["issuer"] == own["issuer"],
                 "access denied"
             );
-            p.db.remove("sessions", id).await?;
-            p.audit(&a, "revoke", "session", "succeeded").await?;
+            p.db.remove(RecordKind::Sessions, id).await?;
+            p.audit(&a, AuditEvent::Revoke, "session", AuditOutcome::Succeeded)
+                .await?;
             Ok(json!({}))
         }
         .await,
@@ -193,14 +212,14 @@ async fn pair(State(p): State<Portal>, h: HeaderMap) -> Response {
             ensure!(
                 a.recent()
                     && p.db
-                        .get("sessions", session)
+                        .get(RecordKind::Sessions, session)
                         .await?
                         .is_some_and(|v| v["parent"].is_null()),
-                "sign in again"
+                PortalError::SignInAgain
             );
             let code = random();
             p.db.put(
-                "pair",
+                RecordKind::Pair,
                 &hash(&code),
                 &json!({"id":hash(&code),"session":session,"expires":now()+120}),
             )

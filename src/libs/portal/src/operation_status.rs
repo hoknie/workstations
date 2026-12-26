@@ -4,6 +4,7 @@
     Clone,
     PartialEq,
     Eq,
+    strum::VariantArray,
     strum::EnumString,
     strum::Display,
     strum::AsRefStr,

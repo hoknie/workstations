@@ -7,6 +7,7 @@ use axum::{
     routing::{get, post},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as b64};
+use infrastructure::portal::RecordKind;
 use ring::{
     rand::SystemRandom,
     signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair},
@@ -119,7 +120,7 @@ async fn oidc_validates_provider_nonce_session_binding_and_one_time_owner() -> R
     assert!(login::finish(&p, &cookie, &query).await.is_err());
     let (cookie, query) = flow(&p, &ticket, "ok").await?;
     assert!(login::finish(&p, &cookie, &query).await.is_err());
-    p.db.remove("sessions", &hash(&token)).await?;
+    p.db.remove(RecordKind::Sessions, &hash(&token)).await?;
     assert!(authenticate(&p, &token).await.is_err());
     let (local, home) = fixture(
         json!({"oidc":{"issuer":"https://unreachable.invalid"}}),
@@ -139,7 +140,7 @@ async fn live_permissions_expiry_and_delegation() -> Result<()> {
       "groups":[{"id":"engineering","external":["backend"],"grants":[{"resource":"api","allow":["view","restart"]},{"resource":"i:db","allow":["view"],"deny":["logs"]}]}]});
     let (p, dir) = fixture(cfg, true).await?;
     let user = json!({"id":"dev","grants":[{"allow":["logs"],"resource":"i:db"}]});
-    p.db.put("users", "dev", &user).await?;
+    p.db.put(RecordKind::Users, "dev", &user).await?;
     let token = session::issue(&p, &p.cfg, &user, &json!(["backend"]), now(), None).await?;
     let actor = authenticate(&p, &token).await?;
     assert!(actor.allowed("w", "prod", "api", "restart"));
@@ -157,7 +158,7 @@ async fn live_permissions_expiry_and_delegation() -> Result<()> {
     );
     let id = hash(&token);
     p.db.put(
-        "pair",
+        RecordKind::Pair,
         &hash("code"),
         &json!({"session":id,"expires":now()+60}),
     )
@@ -166,15 +167,19 @@ async fn live_permissions_expiry_and_delegation() -> Result<()> {
     assert!(login::redeem(&p, "code").await.is_err());
     let delegated = result["token"].as_str().unwrap();
     assert_eq!(authenticate(&p, delegated).await?.id, actor.id);
-    p.db.put("users", "dev", &json!({"id":"dev","disabled":true}))
-        .await?;
+    p.db.put(
+        RecordKind::Users,
+        "dev",
+        &json!({"id":"dev","disabled":true}),
+    )
+    .await?;
     assert!(authenticate(&p, &token).await.is_err());
-    p.db.put("users", "dev", &user).await?;
-    p.db.put("touch", &id, &json!({"last_used":now()-7300}))
+    p.db.put(RecordKind::Users, "dev", &user).await?;
+    p.db.put(RecordKind::Touch, &id, &json!({"last_used":now()-7300}))
         .await?;
     assert!(authenticate(&p, delegated).await.is_err());
     assert!(authenticate(&p, &token).await.is_err());
-    p.db.remove("sessions", &id).await?;
+    p.db.remove(RecordKind::Sessions, &id).await?;
     assert!(authenticate(&p, delegated).await.is_err());
     std::fs::remove_dir_all(dir)?;
     Ok(())
@@ -261,7 +266,7 @@ async fn bootstrap_setup_encrypts_provider_and_cannot_replace_it() -> Result<()>
         p.secret(cfg["client_secret"].as_str().unwrap())?,
         "test-secret"
     );
-    assert!(p.db.list("users").await?.is_empty());
+    assert!(p.db.list(RecordKind::Users).await?.is_empty());
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }

@@ -6,12 +6,13 @@ import { stageName } from "#features/operations/stageName";
 import { serverMessage, t } from "#i18n";
 
 import { formatTitle } from "#model/operation";
+import { Op } from "#model/operations";
 
 import "./LiveBar.css";
 
 export function LiveBar({ job, open, cancel, online }) {
   if (!job || job.complete) return null;
-  const cancellable = ["switch", "up", "restart", "action"].includes(
+  const cancellable = [Op.Switch, Op.Up, Op.Restart, Op.Action].includes(
     job.action,
   );
   return (

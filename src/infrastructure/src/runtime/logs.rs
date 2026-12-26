@@ -1,12 +1,13 @@
 use anyhow::Result;
 use serde_json::Value;
+use workspaces::ControlMethod;
 
 use super::{Runtime, pagination::log_page};
 
 impl Runtime<'_> {
     pub fn logs(&self, offset: u16) -> Result<Value> {
         let count = (usize::from(offset) + 101).to_string();
-        let output = if self.r.placement.method == "compose" {
+        let output = if self.r.placement.method == ControlMethod::Compose {
             self.compose(
                 &["logs", "--no-color", "--timestamps", "--tail", &count],
                 true,
@@ -37,7 +38,7 @@ impl Runtime<'_> {
         use std::process::Stdio;
         use workspaces::{Diagnostic, strings};
         let mut args;
-        if self.r.placement.method == "compose" {
+        if self.r.placement.method == ControlMethod::Compose {
             args = self.compose_command()?;
             args.extend(["logs", "--no-color", "--timestamps", "--tail"].map(String::from));
             args.push(tail.to_string());

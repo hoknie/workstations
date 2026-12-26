@@ -7,8 +7,8 @@ use super::values::{fields, items, strings, text};
 
 use crate::{ControlMethod, ResourceKind};
 use strum::VariantArray;
-pub(super) fn id(kind: &str, key: &str) -> String {
-    if kind == ResourceKind::Services.as_ref() {
+pub(super) fn id(kind: ResourceKind, key: &str) -> String {
+    if kind == ResourceKind::Services {
         key.to_owned()
     } else {
         format!("i:{key}")
@@ -23,23 +23,29 @@ pub(super) fn dependencies(doc: &Value, raw: &Value) -> Result<Vec<Dependency>> 
             let tag = key.strip_prefix("tag:").or_else(|| key.strip_prefix('#'));
             (
                 if matches!(prefix, "i" | "infra") {
-                    "infrastructure"
+                    ResourceKind::Infrastructure
                 } else {
-                    "services"
+                    ResourceKind::Services
                 },
                 tag.unwrap_or(key),
                 tag.is_some(),
             )
         } else if let Some(key) = dep["infrastructure"].as_str() {
-            ("infrastructure", key, false)
+            (ResourceKind::Infrastructure, key, false)
         } else if let Some(tag) = dep["tag"].as_str() {
-            (text(&dep["kind"]), tag, true)
+            (
+                text(&dep["kind"])
+                    .parse()
+                    .map_err(|_| Diagnostic::invalid_request())?,
+                tag,
+                true,
+            )
         } else {
-            ("services", text(&dep["service"]), false)
+            (ResourceKind::Services, text(&dep["service"]), false)
         };
         let optional = dep["optional"] == true;
         let mut found = false;
-        for (key, r) in fields(&doc[kind]) {
+        for (key, r) in fields(&doc[kind.as_ref()]) {
             if if tag {
                 strings(&r["tags"]).any(|t| t == selector)
             } else {
@@ -48,7 +54,9 @@ pub(super) fn dependencies(doc: &Value, raw: &Value) -> Result<Vec<Dependency>> 
                 found = true;
                 result.push(Dependency {
                     name: id(kind, key),
-                    condition: text(&dep["condition"]).into(),
+                    condition: text(&dep["condition"])
+                        .parse()
+                        .map_err(|_| Diagnostic::invalid_request())?,
                     optional,
                     when_env: fields(&dep["when_env"])
                         .map(|(key, v)| (key.clone(), text(v).into()))
@@ -58,7 +66,7 @@ pub(super) fn dependencies(doc: &Value, raw: &Value) -> Result<Vec<Dependency>> 
         }
         ensure!(
             found || optional,
-            Diagnostic::unresolved_dependency(format!("{kind}/{selector}"))
+            Diagnostic::unresolved_dependency(format!("{}/{selector}", kind.as_ref()))
         );
     }
     Ok(result)
@@ -77,9 +85,11 @@ pub fn validate(doc: &Value) -> Result<()> {
         for (name, _) in fields(grants) {
             let (kind, key) = name
                 .strip_prefix("i:")
-                .map_or(("services", name.as_str()), |id| ("infrastructure", id));
+                .map_or((ResourceKind::Services, name.as_str()), |id| {
+                    (ResourceKind::Infrastructure, id)
+                });
             ensure!(
-                doc[kind].get(key).is_some(),
+                doc[kind.as_ref()].get(key).is_some(),
                 "unknown server token resource {name}"
             );
         }
@@ -146,7 +156,8 @@ pub fn validate(doc: &Value) -> Result<()> {
                 }
                 for task in items(&v["hooks"]["before_start"]) {
                     ensure!(
-                        method != ControlMethod::Compose || task["target"] == "host",
+                        method != ControlMethod::Compose
+                            || task["target"] == crate::TaskTarget::Host.as_ref(),
                         "{key}: before_start requires target host"
                     );
                 }
@@ -156,7 +167,7 @@ pub fn validate(doc: &Value) -> Result<()> {
                 {
                     if method == ControlMethod::Compose
                         && task["command"].is_string()
-                        && task["target"] != "host"
+                        && task["target"] != crate::TaskTarget::Host.as_ref()
                     {
                         let mut services = strings(&v["services"]);
                         ensure!(

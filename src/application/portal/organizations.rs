@@ -1,5 +1,8 @@
+use super::RemoteCollection;
 use super::{Actor, Portal, history::fresh_id, registry::endpoint};
+use crate::portal::PortalError;
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use portal_domain::valid_id;
 use serde_json::{Value, json};
 use workspaces::text;
@@ -13,28 +16,32 @@ pub async fn save(p: &Portal, v: &Value) -> Result<Value> {
         !name.is_empty()
             && !p
                 .db
-                .list("organization")
+                .list(RecordKind::Organization)
                 .await?
                 .iter()
                 .any(|o| o["url"] == url),
         "missing name or duplicate organization"
     );
     let entry = json!({"name":name,"url":url,"id":id});
-    p.db.put("organization", &id, &entry).await?;
+    p.db.put(RecordKind::Organization, &id, &entry).await?;
     Ok(entry)
 }
 pub async fn list(p: &Portal) -> Result<Value> {
     ensure!(!p.team, "personal mode only");
-    let mut rows = p.db.list("organization").await?;
+    let mut rows = p.db.list(RecordKind::Organization).await?;
     for row in &mut rows {
-        row["connected"] = json!(p.db.get("org_session", text(&row["id"])).await?.is_some());
+        row["connected"] = json!(
+            p.db.get(RecordKind::OrgSession, text(&row["id"]))
+                .await?
+                .is_some()
+        );
     }
     Ok(json!(rows))
 }
 pub async fn session(p: &Portal, id: &str, code: Option<&str>) -> Result<Value> {
     ensure!(!p.team, "personal mode only");
     let entry =
-        p.db.get("organization", id)
+        p.db.get(RecordKind::Organization, id)
             .await?
             .context("unknown organization")?;
     if let Some(code) = code {
@@ -43,13 +50,13 @@ pub async fn session(p: &Portal, id: &str, code: Option<&str>) -> Result<Value> 
         let me = fetch(p, &entry, "me", token, None).await?;
         ensure!(me["team"] == true, "expected team");
         p.db.put(
-            "org_session",
+            RecordKind::OrgSession,
             id,
             &json!({"id":fresh_id(),"token":token,"user":me["id"],"cache_ttl":me["cache_ttl"]}),
         )
         .await?;
-    } else if let Some(row) = p.db.take("org_session", id).await? {
-        p.db.remove("org_catalog", &format!("{}:{}", id, row["user"]))
+    } else if let Some(row) = p.db.take(RecordKind::OrgSession, id).await? {
+        p.db.remove(RecordKind::OrgCatalog, &format!("{}:{}", id, row["user"]))
             .await?;
         let _ = fetch(p, &entry, "logout", text(&row["token"]), Some(&json!({}))).await;
     }
@@ -79,19 +86,25 @@ async fn fetch(
     let mut response = builder.send().await?;
     if response.status() == 401 && !token.is_empty() {
         let id = text(&org["id"]);
-        if let Some(current) = p.db.get("org_session", id).await?
+        if let Some(current) = p.db.get(RecordKind::OrgSession, id).await?
             && current["token"] == token
         {
-            p.db.remove("org_session", id).await?;
-            p.db.remove("org_catalog", &format!("{}:{}", id, current["user"]))
-                .await?;
+            p.db.remove(RecordKind::OrgSession, id).await?;
+            p.db.remove(
+                RecordKind::OrgCatalog,
+                &format!("{}:{}", id, current["user"]),
+            )
+            .await?;
         }
     }
     match response.status().as_u16() {
-        401 | 403 => anyhow::bail!("denied"),
-        404 => anyhow::bail!("not found"),
-        409 => anyhow::bail!("busy"),
-        _ => ensure!(response.status().is_success(), "organization unavailable"),
+        401 | 403 => anyhow::bail!(PortalError::Denied),
+        404 => anyhow::bail!(PortalError::NotFound),
+        409 => anyhow::bail!(PortalError::Busy),
+        _ => ensure!(
+            response.status().is_success(),
+            PortalError::OrganizationUnavailable
+        ),
     }
     let mut bytes = vec![];
     while let Some(chunk) = response.chunk().await? {
@@ -103,28 +116,31 @@ async fn fetch(
     }
     Ok(serde_json::from_slice(&bytes)?)
 }
-pub async fn merge(p: &Portal, rows: &mut Vec<Value>, kind: &str) {
+pub async fn merge(p: &Portal, rows: &mut Vec<Value>, kind: RemoteCollection) {
     if p.team {
         return;
     }
-    let Ok(orgs) = p.db.list("organization").await else {
+    let Ok(orgs) = p.db.list(RecordKind::Organization).await else {
         return;
     };
     let mut requests = tokio::task::JoinSet::new();
     for org in orgs {
         let p = p.clone();
-        let kind = kind.to_owned();
         requests.spawn(async move {
             let id = text(&org["id"]);
-            let session = p.db.get("org_session", id).await?.context("signed out")?;
+            let session =
+                p.db.get(RecordKind::OrgSession, id)
+                    .await?
+                    .context("signed out")?;
             let token = text(&session["token"]);
             let mut ttl = session["cache_ttl"].as_u64().unwrap_or(0);
             let cache = format!("{}:{}", id, session["user"]);
             let timeout = std::time::Duration::from_secs(5);
-            let answer = tokio::time::timeout(timeout, fetch(&p, &org, &kind, token, None)).await;
+            let answer =
+                tokio::time::timeout(timeout, fetch(&p, &org, kind.as_ref(), token, None)).await;
             let data = match answer {
                 Ok(Ok(data)) => {
-                    if kind == "workspaces" {
+                    if kind == RemoteCollection::Workspaces {
                         let me = tokio::time::timeout(timeout, fetch(&p, &org, "me", token, None))
                             .await??;
                         ttl = me["cache_ttl"].as_u64().unwrap_or(0);
@@ -133,18 +149,26 @@ pub async fn merge(p: &Portal, rows: &mut Vec<Value>, kind: &str) {
                                 "id": cache, "until": super::now() + ttl.min(86400) as i64,
                                 "token_id": session["id"], "entries": data
                             });
-                            p.db.put("org_catalog", &cache, &record).await?;
+                            p.db.put(RecordKind::OrgCatalog, &cache, &record).await?;
                         } else {
-                            p.db.remove("org_catalog", &cache).await?;
+                            p.db.remove(RecordKind::OrgCatalog, &cache).await?;
                         }
                     }
                     data
                 }
-                Ok(Err(e)) if matches!(e.to_string().as_str(), "denied" | "not found") => {
+                Ok(Err(e))
+                    if matches!(
+                        e.downcast_ref::<PortalError>(),
+                        Some(PortalError::Denied | PortalError::NotFound)
+                    ) =>
+                {
                     return Err(e);
                 }
-                _ if kind == "workspaces" && ttl > 0 => {
-                    let cached = p.db.get("org_catalog", &cache).await?.context("offline")?;
+                _ if kind == RemoteCollection::Workspaces && ttl > 0 => {
+                    let cached =
+                        p.db.get(RecordKind::OrgCatalog, &cache)
+                            .await?
+                            .context("offline")?;
                     ensure!(
                         cached["until"].as_i64().unwrap_or(0) > super::now()
                             && cached["token_id"] == session["id"],
@@ -152,10 +176,10 @@ pub async fn merge(p: &Portal, rows: &mut Vec<Value>, kind: &str) {
                     );
                     cached["entries"].clone()
                 }
-                _ => anyhow::bail!("organization unavailable"),
+                _ => anyhow::bail!(PortalError::OrganizationUnavailable),
             };
             ensure!(
-                p.db.get("org_session", id).await?.as_ref() == Some(&session),
+                p.db.get(RecordKind::OrgSession, id).await?.as_ref() == Some(&session),
                 "session changed"
             );
             let mut entries = Vec::new();
@@ -191,7 +215,7 @@ pub async fn proxy(
     p: &Portal,
     a: &Actor,
     composite: &str,
-    kind: &str,
+    kind: RemoteCollection,
     suffix: &str,
     body: Option<&Value>,
 ) -> Result<Value> {
@@ -207,11 +231,11 @@ pub async fn proxy(
         "invalid selector"
     );
     let entry =
-        p.db.get("organization", org)
+        p.db.get(RecordKind::Organization, org)
             .await?
             .context("unknown organization")?;
     let session =
-        p.db.get("org_session", org)
+        p.db.get(RecordKind::OrgSession, org)
             .await?
             .context("not signed in")?;
     let mut r = fetch(
@@ -223,7 +247,7 @@ pub async fn proxy(
     )
     .await?;
     ensure!(
-        p.db.get("org_session", org).await?.as_ref() == Some(&session),
+        p.db.get(RecordKind::OrgSession, org).await?.as_ref() == Some(&session),
         "session changed"
     );
     if r["workspace"].is_string() {

@@ -17,6 +17,8 @@ import { ProfileSelector } from "#features/resources/ProfileSelector";
 
 import { serverMessage, t } from "#i18n";
 
+import { Op } from "#model/operations";
+import { ResourceKind, ScopeType } from "#model/resources";
 import { groups, methods } from "#model/workspace";
 
 import "./Environments.css";
@@ -28,7 +30,7 @@ export function Environments({ workspace, inspect }) {
   );
   const [preview, setPreview] = useState(null);
   const previewAllowed =
-    !data.portalScope || data.allowed.includes("placement");
+    !data.portalScope || data.allowed.includes(Op.Placement);
   const profiles = data.default_profile
     ? data.profiles
     : [
@@ -52,7 +54,7 @@ export function Environments({ workspace, inspect }) {
     if (active || !online) return;
     let current = true;
     socket.current
-      .request({ action: "placement", profile })
+      .request({ action: Op.Placement, profile })
       .then((result) => {
         if (current) setPreview(result);
       })
@@ -141,7 +143,7 @@ export function Environments({ workspace, inspect }) {
           )}
           {resources &&
             data.scopes.map((scope) => {
-              const local = scope.type === "local";
+              const local = scope.type === ScopeType.Local;
               const title = scope.name || scope.id;
               const type = local ? t("common.local") : scope.type;
               const Icon = local ? Monitor : Cloud;
@@ -187,7 +189,7 @@ export function Environments({ workspace, inspect }) {
                             const detail = details.get(row.name);
                             const ResourceIcon = iconFor(
                               detail.icon,
-                              kind === "app" ? Box : Server,
+                              kind === ResourceKind.App ? Box : Server,
                             );
                             return (
                               <li key={row.name} title={row.name}>

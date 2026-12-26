@@ -1,7 +1,10 @@
+use super::RemoteCollection;
 use super::{
-    Actor, Portal, access, backup, config, engine, history, now, operations, organizations,
-    registry,
+    Actor, Portal, access, backup, config, engine, history, operations, organizations, registry,
 };
+use crate::portal::PortalError;
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use anyhow::{Context, Result, ensure};
 use axum::{
     Json,
@@ -9,6 +12,8 @@ use axum::{
     http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
 };
+use infrastructure::portal::RecordKind;
+use portal_domain::{Availability, HistoryKind};
 use serde_json::{Value, json};
 use workspaces::Operation as Op;
 use workspaces::text;
@@ -76,23 +81,26 @@ pub async fn handle(
             Err(_) => StatusCode::NOT_FOUND.into_response(),
         };
     }
-    match request(&p, &a, token, method.as_str(), &parts, &value).await {
+    match request(&p, &a, token, method, &parts, &value).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => {
-            let (code, msg) = match e.to_string().as_str() {
-                "sign in again" => return reauthenticate(),
-                "busy" => (409, "Workspace busy"),
-                "revision conflict" | "request conflict" => (409, "Revision conflict"),
-                "not found" => (404, "Not found"),
-                "workspace unavailable" | "organization unavailable" => {
+            use PortalError::*;
+            let (code, msg) = match e.downcast_ref::<PortalError>() {
+                Some(SignInAgain) => return reauthenticate(),
+                Some(Busy) => (409, "Workspace busy"),
+                Some(RevisionConflict | RequestConflict) => (409, "Revision conflict"),
+                Some(NotFound) => (404, "Not found"),
+                Some(WorkspaceUnavailable | OrganizationUnavailable) => {
                     (503, "Workspace unavailable")
                 }
-                "configuration access denied"
-                | "permission denied or invalid selection"
-                | "admin required"
-                | "audit denied"
-                | "denied" => (403, "Access denied"),
-                _ => (400, "Request refused"),
+                Some(
+                    ConfigurationAccessDenied
+                    | PermissionDeniedOrInvalidSelection
+                    | AdminRequired
+                    | AuditDenied
+                    | Denied,
+                ) => (403, "Access denied"),
+                None => (400, "Request refused"),
             };
             (
                 StatusCode::from_u16(code).unwrap(),
@@ -106,12 +114,12 @@ async fn request(
     p: &Portal,
     a: &Actor,
     token: &str,
-    method: &str,
+    method: Method,
     path: &[&str],
     q: &Value,
 ) -> Result<Value> {
-    match (method, path) {
-        ("GET", ["me"]) => {
+    match (method.clone(), path) {
+        (Method::GET, ["me"]) => {
             let cfg = p.effective().await?;
             let mut intervals =
                 json!({"active":2,"background":15,"heartbeat":10,"offline":30,"reconnect":60});
@@ -122,14 +130,14 @@ async fn request(
                 json!({"id":a.id,"name":a.name,"admin":a.admin,"audit":a.allowed("","","",authorization::Action::Audit),"team":p.team,"organization":cfg["organization"],"intervals":intervals,"cache_ttl":cfg["cache_ttl"].as_u64().unwrap_or(0),"workspace_edit":cfg["workspace_edit"]==true}),
             )
         }
-        ("GET", ["workspaces"]) => {
+        (Method::GET, ["workspaces"]) => {
             let mut rows = registry::entries(p)
                 .await?
                 .iter()
                 .filter(|w| a.visible(text(&w["id"])))
                 .map(registry::public)
                 .collect::<Vec<_>>();
-            organizations::merge(p, &mut rows, "workspaces").await;
+            organizations::merge(p, &mut rows, RemoteCollection::Workspaces).await;
             let mut counts = std::collections::HashMap::new();
             for row in &rows {
                 *counts.entry(text(&row["name"]).to_owned()).or_insert(0) += 1;
@@ -143,111 +151,138 @@ async fn request(
             }
             Ok(json!(rows))
         }
-        ("POST", ["workspaces"]) => registry::save(p, a, q, false).await,
-        ("DELETE", ["workspaces", id]) => registry::remove(p, a, id).await,
-        ("GET", ["workspaces", id]) if id.contains('~') => {
-            organizations::proxy(p, a, id, "workspaces", "", None).await
+        (Method::POST, ["workspaces"]) => registry::save(p, a, q, false).await,
+        (Method::DELETE, ["workspaces", id]) => registry::remove(p, a, id).await,
+        (Method::GET, ["workspaces", id]) if id.contains('~') => {
+            organizations::proxy(p, a, id, RemoteCollection::Workspaces, "", None).await
         }
-        ("GET", ["workspaces", id]) => {
+        (Method::GET, ["workspaces", id]) => {
             let e = registry::entry(p, a, id).await?;
             let result = engine::execute(p, a, &e, &json!({"action":Op::Status})).await;
             let state = match &result {
-                Ok(v) if workspaces::items(&v["services"]).any(|s| s["health"] == "unhealthy") => {
-                    "unhealthy"
+                Ok(v)
+                    if workspaces::items(&v["services"])
+                        .any(|s| s["health"] == workspaces::Health::Unhealthy.as_ref()) =>
+                {
+                    Availability::Unhealthy
                 }
-                Ok(_) => "online",
-                Err(_) => "offline",
+                Ok(_) => Availability::Online,
+                Err(_) => Availability::Offline,
             };
             history::observe(p, a, id, state).await?;
-            result.context("workspace unavailable")
+            result.context(PortalError::WorkspaceUnavailable)
         }
-        ("POST", ["workspaces", id, kind @ ("query" | "operations")]) if id.contains('~') => {
-            organizations::proxy(p, a, id, "workspaces", &format!("/{kind}"), Some(q)).await
+        (Method::POST, ["workspaces", id, kind @ ("query" | "operations")]) if id.contains('~') => {
+            organizations::proxy(
+                p,
+                a,
+                id,
+                RemoteCollection::Workspaces,
+                &format!("/{kind}"),
+                Some(q),
+            )
+            .await
         }
-        ("POST", ["workspaces", id, "query"]) => {
+        (Method::POST, ["workspaces", id, "query"]) => {
             ensure!(
                 matches!(
                     text(&q["action"]).parse::<Op>(),
                     Ok(Op::Logs | Op::Placement | Op::Status | Op::Runtime | Op::Variables)
                 ),
-                "denied"
+                PortalError::Denied
             );
             let e = registry::entry(p, a, id).await?;
             engine::execute(p, a, &e, q).await
         }
-        ("POST", ["workspaces", id, "operations"]) => operations::submit(p, a, token, id, q).await,
-        ("POST", ["operations", "bulk"]) => operations::bulk(p, a, token, q).await,
-        ("POST", ["operations", id, action @ ("approve" | "cancel")]) => {
+        (Method::POST, ["workspaces", id, "operations"]) => {
+            operations::submit(p, a, token, id, q).await
+        }
+        (Method::POST, ["operations", "bulk"]) => operations::bulk(p, a, token, q).await,
+        (Method::POST, ["operations", id, action]) => {
+            let action = action
+                .parse::<portal_domain::ReviewAction>()
+                .map_err(|_| anyhow::anyhow!(PortalError::NotFound))?;
             if id.contains('~') {
-                organizations::proxy(p, a, id, "operations", &format!("/{action}"), Some(q)).await
+                organizations::proxy(
+                    p,
+                    a,
+                    id,
+                    RemoteCollection::Operations,
+                    &format!("/{action}"),
+                    Some(q),
+                )
+                .await
             } else {
                 operations::update(p, a, id, action, q).await
             }
         }
-        ("GET", [kind @ ("operations" | "audit" | "notifications")]) => {
-            let mut rows = history::list(
-                p,
-                a,
-                if *kind == "operations" {
-                    "operation"
-                } else {
-                    kind
-                },
-            )
-            .await?;
-            if *kind != "notifications" {
-                organizations::merge(p, rows.as_array_mut().unwrap(), kind).await;
-            }
+        (Method::GET, [kind @ ("operations" | "audit" | "notifications")]) => {
+            let kind = kind
+                .parse::<HistoryKind>()
+                .map_err(|_| anyhow::anyhow!(PortalError::NotFound))?;
+            let mut rows = history::list(p, a, kind).await?;
+            let remote = match kind {
+                HistoryKind::Operations => RemoteCollection::Operations,
+                HistoryKind::Audit => RemoteCollection::Audit,
+                HistoryKind::Notifications => return Ok(rows),
+            };
+            organizations::merge(p, rows.as_array_mut().unwrap(), remote).await;
             Ok(rows)
         }
-        ("POST", ["notifications", id]) => history::mark(p, a, id).await,
-        ("GET", ["preferences"]) => Ok(p.db.get("preferences", &a.id).await?.unwrap_or(json!({}))),
-        ("PUT", ["preferences"]) => {
-            p.db.put("preferences", &a.id, q).await?;
+        (Method::POST, ["notifications", id]) => history::mark(p, a, id).await,
+        (Method::GET, ["preferences"]) => Ok(p
+            .db
+            .get(RecordKind::Preferences, &a.id)
+            .await?
+            .unwrap_or(json!({}))),
+        (Method::PUT, ["preferences"]) => {
+            p.db.put(RecordKind::Preferences, &a.id, q).await?;
             Ok(q.clone())
         }
-        ("GET", ["organizations"]) => organizations::list(p).await,
-        ("POST", ["organizations"]) => organizations::save(p, q).await,
-        ("DELETE", ["organizations", id]) => {
+        (Method::GET, ["organizations"]) => organizations::list(p).await,
+        (Method::POST, ["organizations"]) => organizations::save(p, q).await,
+        (Method::DELETE, ["organizations", id]) => {
             organizations::session(p, id, None).await?;
-            p.db.remove("organization", id).await?;
+            p.db.remove(RecordKind::Organization, id).await?;
             Ok(json!({}))
         }
-        ("POST", ["organizations", id, "session"]) => {
+        (Method::POST, ["organizations", id, "session"]) => {
             organizations::session(p, id, Some(text(&q["code"]))).await
         }
-        ("DELETE", ["organizations", id, "session"]) => organizations::session(p, id, None).await,
-        ("GET", ["config"]) => config::handle(p, a, None, false, None).await,
-        ("GET", ["config", "history"]) => config::handle(p, a, None, true, None).await,
-        ("POST", ["config"]) => config::handle(p, a, None, false, Some(q)).await,
-        ("GET", ["workspaces", id, "config"]) => config::handle(p, a, Some(id), false, None).await,
-        ("GET", ["workspaces", id, "config", "history"]) => {
+        (Method::DELETE, ["organizations", id, "session"]) => {
+            organizations::session(p, id, None).await
+        }
+        (Method::GET, ["config"]) => config::handle(p, a, None, false, None).await,
+        (Method::GET, ["config", "history"]) => config::handle(p, a, None, true, None).await,
+        (Method::POST, ["config"]) => config::handle(p, a, None, false, Some(q)).await,
+        (Method::GET, ["workspaces", id, "config"]) => {
+            config::handle(p, a, Some(id), false, None).await
+        }
+        (Method::GET, ["workspaces", id, "config", "history"]) => {
             config::handle(p, a, Some(id), true, None).await
         }
-        ("POST", ["workspaces", id, "config"]) => {
+        (Method::POST, ["workspaces", id, "config"]) => {
             config::handle(p, a, Some(id), false, Some(q)).await
         }
-        ("GET" | "POST", ["backups"]) => {
+        (Method::GET | Method::POST, ["backups"]) => {
             ensure!(
                 a.admin && a.allowed("", "", "", authorization::Action::Backup),
-                "denied"
+                PortalError::Denied
             );
-            if method == "GET" {
+            if method == Method::GET {
                 return Ok(json!(backup::list(p)?));
             }
-            ensure!(a.recent(), "sign in again");
-            p.audit(a, "backup", "portal", "requested").await?;
+            ensure!(a.recent(), PortalError::SignInAgain);
+            p.audit(a, AuditEvent::Backup, "portal", AuditOutcome::Requested)
+                .await?;
             let meta = backup::create(p).await?;
-            p.audit(a, "backup", "portal", "succeeded").await?;
+            p.audit(a, AuditEvent::Backup, "portal", AuditOutcome::Succeeded)
+                .await?;
             Ok(meta)
         }
-        ("GET", ["system"]) if a.admin => system(p).await,
-        _ => anyhow::bail!("not found"),
+        (Method::GET, ["system"]) if a.admin => {
+            super::system_metric::SystemMetric::snapshot(p).await
+        }
+        _ => anyhow::bail!(PortalError::NotFound),
     }
-}
-pub async fn system(p: &Portal) -> Result<Value> {
-    let ops = p.db.list("operation").await?;
-    Ok(
-        json!({"version":env!("CARGO_PKG_VERSION"),"protocol":1,"uptime":now()-p.started,"database":if p.db.postgres{"PostgreSQL"}else{"SQLite"},"workspaces":registry::entries(p).await?.len(),"operations":ops.len(),"running":ops.iter().filter(|r|r["status"]=="running").count(),"queued":ops.iter().filter(|r|r["status"]=="pending").count(),"subscriptions":p.events.receiver_count()}),
-    )
 }

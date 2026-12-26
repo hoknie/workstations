@@ -1,5 +1,7 @@
 use anyhow::Result;
 use serde_json::Value;
+use workspaces::ControlMethod;
+use workspaces::{Health, ResourceState};
 
 use workspaces::{strings, text};
 
@@ -47,23 +49,23 @@ impl Runtime<'_> {
     }
 
     pub fn any_running(&self) -> Result<bool> {
-        match self.r.placement.method.as_str() {
-            "compose" => Ok(self.compose_rows()?.iter().any(|r| {
+        match self.r.placement.method {
+            ControlMethod::Compose => Ok(self.compose_rows()?.iter().any(|r| {
                 matches!(
-                    r["State"].as_str(),
-                    Some("running" | "paused" | "restarting")
+                    text(&r["State"]).parse(),
+                    Ok(ResourceState::Running | ResourceState::Paused | ResourceState::Restarting)
                 )
             })),
-            "local" => Ok(self.pid()?.is_some()),
+            ControlMethod::Local => Ok(self.pid()?.is_some()),
             _ => Ok(false),
         }
     }
 
     /// A partially running Compose resource still needs its missing services.
     pub fn fully_running(&self) -> Result<bool> {
-        match self.r.placement.method.as_str() {
-            "compose" => Ok(self.all_services_running(&self.compose_rows()?)),
-            "local" => Ok(self.pid()?.is_some()),
+        match self.r.placement.method {
+            ControlMethod::Compose => Ok(self.all_services_running(&self.compose_rows()?)),
+            ControlMethod::Local => Ok(self.pid()?.is_some()),
             _ => Ok(false),
         }
     }
@@ -71,37 +73,48 @@ impl Runtime<'_> {
     fn all_services_running(&self, rows: &[Value]) -> bool {
         strings(&self.r.placement.control["services"]).all(|s| {
             rows.iter()
-                .any(|r| r["Service"] == s && r["State"] == "running")
+                .any(|r| r["Service"] == s && r["State"] == ResourceState::Running.as_ref())
         })
     }
 
-    pub(super) fn compose_status(&self) -> Result<(&'static str, &'static str)> {
+    pub(super) fn compose_status(&self) -> Result<(ResourceState, Health)> {
         let rows = self.compose_rows()?;
         if rows.is_empty() {
-            return Ok(("absent", ""));
+            return Ok((ResourceState::Absent, Health::Unchecked));
         }
         if rows
             .iter()
-            .all(|r| r["State"] == "exited" && r["ExitCode"] == 0)
+            .all(|r| r["State"] == ResourceState::Exited.as_ref() && r["ExitCode"] == 0)
         {
-            return Ok(("exited", ""));
+            return Ok((ResourceState::Exited, Health::Unchecked));
         }
         if !self.all_services_running(&rows) {
-            return Ok(if rows.iter().any(|r| r["State"] == "running") {
-                ("running", "unhealthy")
-            } else {
-                ("stopped", "")
-            });
+            return Ok(
+                if rows
+                    .iter()
+                    .any(|r| r["State"] == ResourceState::Running.as_ref())
+                {
+                    (ResourceState::Running, Health::Unhealthy)
+                } else {
+                    (ResourceState::Stopped, Health::Unchecked)
+                },
+            );
         }
-        let health = if rows.iter().any(|r| r["Health"] == "unhealthy") {
-            "unhealthy"
-        } else if rows.iter().any(|r| r["Health"] == "starting") {
-            "starting"
-        } else if rows.iter().all(|r| r["Health"] == "healthy") {
-            "healthy"
+        let health = if rows
+            .iter()
+            .any(|r| r["Health"] == Health::Unhealthy.as_ref())
+        {
+            Health::Unhealthy
+        } else if rows
+            .iter()
+            .any(|r| r["Health"] == Health::Starting.as_ref())
+        {
+            Health::Starting
+        } else if rows.iter().all(|r| r["Health"] == Health::Healthy.as_ref()) {
+            Health::Healthy
         } else {
-            ""
+            Health::Unchecked
         };
-        Ok(("running", health))
+        Ok((ResourceState::Running, health))
     }
 }

@@ -9,6 +9,8 @@ use std::{
     path::Path,
 };
 use uuid::Uuid;
+use workspaces::Operation as Op;
+use workspaces::ResourceKind;
 use workspaces::{Workspace, strings, text};
 
 const STATE: &str = r"\getenv id WS_DB_NAME
@@ -38,7 +40,7 @@ impl Runtime<'_> {
         ensure!(
             self.r.name == "i:postgres"
                 && self.env.ssh.is_none()
-                && self.r.permits("exec")
+                && self.r.permits(Op::Exec)
                 && c["wait_healthy"] == true
                 && strings(&c["services"]).count() == 1,
             "provision_postgres requires a single local i:postgres Compose service with exec and wait_healthy"
@@ -60,7 +62,7 @@ impl Runtime<'_> {
             let id = &service.name;
             let control = &service.placement.control;
             if restore.is_some_and(|names| !names.contains(id))
-                || service.kind != "services"
+                || service.kind != ResourceKind::Services
                 || service.placement.remote
                 || service.placement.readonly
                 || control["connection"].is_string()
@@ -204,10 +206,10 @@ impl Runtime<'_> {
             return Ok(());
         }
         ensure!(
-            self.r.permits("exec")
+            self.r.permits(Op::Exec)
                 && self.env.ssh.is_none()
                 && app.env.ssh.is_none()
-                && app.r.kind == "services",
+                && app.r.kind == ResourceKind::Services,
             "PostgreSQL provisioning requires local controls"
         );
         let path = app.env.cwd.join(

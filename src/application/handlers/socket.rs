@@ -20,6 +20,8 @@ use tokio::{
 };
 use uuid::Uuid;
 use workspaces::Diagnostic;
+use workspaces::Operation as Op;
+use workspaces::SocketEvent;
 
 pub(crate) async fn upgrade(
     State(app): State<App>,
@@ -42,7 +44,7 @@ async fn send(socket: &mut WebSocket, value: Value) -> Result<()> {
     Ok(())
 }
 
-fn response(kind: &str, id: &str, result: Result<Value>) -> Value {
+fn response(kind: SocketEvent, id: &str, result: Result<Value>) -> Value {
     match result {
         Ok(data) => json!({"type":kind,"id":id,"data":data}),
         Err(error) => json!({"type":kind,"id":id,"error":Diagnostic::from_error(&error)}),
@@ -52,7 +54,7 @@ fn response(kind: &str, id: &str, result: Result<Value>) -> Value {
 // A watch ends on replacement, explicit unsubscribe or socket close. Only the
 // latest snapshot is relevant, so unchanged tails never cross the wire.
 async fn watch(app: App, input: Input, id: String, out: mpsc::Sender<Value>) {
-    let logs = input.action == "logs";
+    let logs = input.action == Op::Logs;
     // Subscribe before reading so a save during a probe also triggers a refresh.
     let mut bindings = app.live.watch_bindings();
     let mut last = None;
@@ -66,14 +68,22 @@ async fn watch(app: App, input: Input, id: String, out: mpsc::Sender<Value>) {
             read(&app, input.clone()).await
         };
         if first && !logs && result.is_err() {
-            let _ = out.send(response("result", &id, result)).await;
+            let _ = out.send(response(SocketEvent::Result, &id, result)).await;
             break;
         }
-        let update = response(&input.action, &id, result);
+        let update = response(
+            if logs {
+                SocketEvent::Logs
+            } else {
+                SocketEvent::Status
+            },
+            &id,
+            result,
+        );
         if last.as_ref() != Some(&update) {
             let mut frame = update.clone();
             if first {
-                frame["type"] = json!("result");
+                frame["type"] = json!(SocketEvent::Result);
             }
             if out.send(frame).await.is_err() {
                 break;
@@ -124,48 +134,50 @@ async fn connection(mut socket: WebSocket, app: App, resume: Option<String>) -> 
                     _=>continue,
                 };
                 let Ok(mut body) = serde_json::from_str::<Value>(&text) else {
-                    send(&mut socket, response("result", "", Err(Diagnostic::invalid_request().into()))).await?;
+                    send(&mut socket, response(SocketEvent::Result, "", Err(Diagnostic::invalid_request().into()))).await?;
                     continue;
                 };
                 let Some(id) = body["id"].as_str().map(str::to_owned) else {
-                    send(&mut socket,response("result","",Err(Diagnostic::missing_id().into()))).await?;
+                    send(&mut socket,response(SocketEvent::Result,"",Err(Diagnostic::missing_id().into()))).await?;
                     continue;
                 };
                 if id.is_empty() || id.len()>128 {
-                    send(&mut socket,response("result","",Err(Diagnostic::invalid_id().into()))).await?;
+                    send(&mut socket,response(SocketEvent::Result,"",Err(Diagnostic::invalid_id().into()))).await?;
                     continue;
                 }
                 body.as_object_mut().unwrap().remove("id");
-                let result=match body["action"].as_str() {
-                    Some("activity")=>match body["operation"].as_str() {
+                let result=match body["action"].as_str().and_then(|s|s.parse::<Op>().ok()) {
+                    Some(Op::Activity)=>match body["operation"].as_str() {
                         Some(key) if Uuid::try_parse(key).is_ok() => Ok(app.live.activity_events(key)),
                         _ => Err(Diagnostic::invalid_request().into()),
                     },
-                    Some("cancel")=>app.live.cancel(Some(body["operation"].as_str().unwrap_or(""))).map(|_|json!({})),
-                    Some("unwatch")=>{
+                    Some(Op::Cancel)=>app.live.cancel(Some(body["operation"].as_str().unwrap_or(""))).map(|_|json!({})),
+                    Some(Op::Unwatch)=>{
                         if let Some(job)=logs.take(){tokio::task::AbortHandle::abort(&job);}
                         Ok(json!({}))
                     }
                     _ if jobs.len()>=12=>Err(Diagnostic::too_many_requests().into()),
-                    _=>match serde_json::from_value::<Input>(body) {
-                        Err(_)=>Err(Diagnostic::invalid_request().into()),
+                    _=>match serde_json::from_value::<Input<String>>(body)
+                        .map_err(|_| Diagnostic::invalid_request())
+                        .and_then(Input::parse) {
+                        Err(diagnostic)=>Err(diagnostic.into()),
                         Ok(input)=>{
                             let tx=out.clone();
                             let state=app.clone();
-                            if input.action=="status" || (input.action=="logs" && input.log_offset==0){
-                                let slot=if input.action=="status" {&mut status} else {&mut logs};
+                            if input.action==Op::Status || (input.action==Op::Logs && input.log_offset==0){
+                                let slot=if input.action==Op::Status {&mut status} else {&mut logs};
                                 if let Some(job)=slot.replace(jobs.spawn(watch(state,input,id,tx))){job.abort();}
                             }else{
                                 jobs.spawn(async move{
                                     let result=dispatch(state,input,Some(&id)).await;
-                                    let _=tx.send(response("result",&id,result)).await;
+                                    let _=tx.send(response(SocketEvent::Result,&id,result)).await;
                                 });
                             }
                             continue;
                         }
                     }
                 };
-                send(&mut socket,response("result",&id,result)).await?;
+                send(&mut socket,response(SocketEvent::Result,&id,result)).await?;
             }
             Some(reply)=replies.recv()=>send(&mut socket,reply).await?,
             event=events.recv()=>match event {

@@ -1,19 +1,30 @@
 import { locale } from "#i18n";
 
-export const groups = { app: "map.services", docker: "map.infrastructure" };
+import { Op } from "#model/operations";
+import { Control, ResourceGroup, ResourceKind } from "#model/resources";
+
+export const groups = {
+  [ResourceKind.App]: "map.services",
+  [ResourceKind.Docker]: "map.infrastructure",
+};
 export const methods = {
-  local: "resources.process",
-  compose: "Compose",
-  command: "common.command",
-  api: "API",
+  [Control.Local]: "resources.process",
+  [Control.Compose]: "Compose",
+  [Control.Command]: "common.command",
+  [Control.Api]: "API",
 };
 export const can = (s, action) => s.allowed?.includes(action) === true;
 export const mutable = (s) =>
-  s.control !== "api" && ["up", "stop", "restart"].some((a) => can(s, a));
+  s.control !== Control.Api &&
+  [Op.Up, Op.Stop, Op.Restart].some((a) => can(s, a));
 
 function tagRegistry(data, kind) {
   return {
-    ...data.tags?.[kind === "app" ? "services" : "infrastructure"],
+    ...data.tags?.[
+      kind === ResourceKind.App
+        ? ResourceGroup.Services
+        : ResourceGroup.Infrastructure
+    ],
     ...data.tags?.groups,
   };
 }

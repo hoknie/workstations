@@ -15,6 +15,7 @@ use std::{
 use std::{os::unix::fs::PermissionsExt, path::Path, time::Duration};
 use tokio::time::{sleep, timeout};
 use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
+use workspaces::Operation as Op;
 use workspaces::text;
 
 async fn credential(url: &str, path: &Path, ticket: Option<&str>) -> Result<String> {
@@ -151,8 +152,8 @@ where
 
 fn reply(entry: Value, packet: Value) -> Value {
     let q = &packet["command"];
-    let result = match text(&q["action"]) {
-        read @ ("describe" | "status") => local::read(&entry, read),
+    let result = match text(&q["action"]).parse() {
+        Ok(read @ (Op::Describe | Op::Status)) => local::read(&entry, read),
         _ => local::perform(&entry, q),
     };
     match result {

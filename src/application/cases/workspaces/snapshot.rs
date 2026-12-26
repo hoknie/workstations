@@ -1,8 +1,12 @@
-use super::{permissions::operation, session::Session};
+use super::session::Session;
 use infrastructure::environment::expand;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use workspaces::ControlMethod;
 use workspaces::Diagnostic;
+use workspaces::Operation as Op;
+use workspaces::ResourceKind;
+use workspaces::{Health, ResourceState};
 use workspaces::{Resource, fields, strings, text};
 
 impl<'a> Session<'a> {
@@ -27,7 +31,12 @@ impl<'a> Session<'a> {
             .map(|row| {
                 (
                     text(&row["name"]),
-                    (text(&row["state"]), text(&row["health"])),
+                    (
+                        text(&row["state"])
+                            .parse()
+                            .unwrap_or(ResourceState::Unknown),
+                        text(&row["health"]).parse().unwrap_or(Health::Unhealthy),
+                    ),
                 )
             })
             .collect();
@@ -57,7 +66,7 @@ impl<'a> Session<'a> {
             && (r.placement.control["connection"].is_string()
                 || text(&r.placement.control["workspace"]).starts_with("ssh://"));
         let (state, health) = if preview {
-            ("preview", "")
+            (ResourceState::Preview, Health::Unchecked)
         } else {
             (if r.placement.remote {
                 self.env.peers.status(r)
@@ -76,18 +85,18 @@ impl<'a> Session<'a> {
             .unwrap_or_else(|e| {
                 detail = format!("{e:#}");
                 diagnostic = Some(Diagnostic::from_error(&e));
-                ("unknown", "")
+                (ResourceState::Unknown, Health::Unchecked)
             })
         };
-        let permissions = ["up", "stop", "restart", "logs"]
+        let permissions = [Op::Up, Op::Stop, Op::Restart, Op::Logs]
             .into_iter()
             .filter(|a| {
                 !preview
-                    && (r.permits(operation(a))
+                    && (r.permits(a.permission())
                         || (r.placement.remote
-                            && r.permits_remote(self.env.doc, operation(a))
+                            && r.permits_remote(self.env.doc, a.permission())
                             && self.env.peers.resources.get(&r.name).is_some_and(|row| {
-                                strings(&row["allowed"]).any(|op| op == operation(a))
+                                strings(&row["allowed"]).any(|op| op == a.permission().as_ref())
                             })))
             })
             .collect::<Vec<_>>();
@@ -149,18 +158,18 @@ impl<'a> Session<'a> {
             })
             .collect::<Vec<_>>();
         json!({
-            "launch":launch, "variables":variables, "compose_services":if !r.placement.remote && r.placement.method=="compose"{strings(&r.placement.control["services"]).collect::<Vec<_>>()}else{vec![]},
+            "launch":launch, "variables":variables, "compose_services":if !r.placement.remote && r.placement.method==ControlMethod::Compose{strings(&r.placement.control["services"]).collect::<Vec<_>>()}else{vec![]},
             "profile_scope":r.placement.profile_scope, "profile_control":r.placement.profile_method,
             "binding":r.binding, "controls":controls,"endpoints":endpoints,"icon":r.raw["icon"],
             "name":r.name, "title":r.raw["name"], "description":r.raw["description"],
             "tags":strings(&r.raw["tags"]).collect::<Vec<_>>(),
-            "kind":if r.kind=="services"{"app"}else{"docker"},
+            "kind":if r.kind==ResourceKind::Services{workspaces::DisplayKind::App}else{workspaces::DisplayKind::Docker},
             "state":state, "health":health, "detail":detail, "diagnostic":diagnostic, "ports":ports, "urls":urls,
-            "dependencies":deps, "links":r.links.iter().filter(|id| !deps.contains(id)).collect::<Vec<_>>(), "scope":r.placement.scope, "control":if r.placement.remote{"api"}else{&r.placement.method},
-            "stack_start":!publishing && r.placement.method != "command" && r.raw["autostart"] != false,
+            "dependencies":deps, "links":r.links.iter().filter(|id| !deps.contains(id)).collect::<Vec<_>>(), "scope":r.placement.scope, "control":r.placement.method.published(r.placement.remote),
+            "stack_start":!publishing && r.placement.method != ControlMethod::Command && r.raw["autostart"] != false,
             "ssh":ssh && !publishing,
             "connection":if r.placement.remote{Value::Null}else{r.placement.control["connection"].clone()},
-            "readonly":preview || (r.placement.readonly && !permissions.iter().any(|a|*a!="logs")), "allowed":permissions, "actions":tasks
+            "readonly":preview || (r.placement.readonly && !permissions.iter().any(|a|*a!=Op::Logs)), "allowed":permissions, "actions":tasks
         })
     }
 }

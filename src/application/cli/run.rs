@@ -1,4 +1,5 @@
 use super::serve;
+use workspaces::Operation as Op;
 
 use crate::cases::workspaces::execute;
 use anyhow::{Result, ensure};
@@ -168,9 +169,9 @@ pub async fn run() -> Result<()> {
         Command::Config(ConfigCommand::Render { format }) => return format.print(&station.config),
         Command::Config(ConfigCommand::Check) => {
             let doc = &station.config;
-            let ws = Workspace::resolve(doc, &profile, &station.mode)?;
+            let ws = Workspace::resolve(doc, &profile, station.mode)?;
             for (id, _) in fields(&doc["profiles"]) {
-                Workspace::resolve(doc, id, "development")?;
+                Workspace::resolve(doc, id, workspaces::RunMode::Development)?;
             }
             println!(
                 "{}  {}  -  {} resources  -  {} profiles",
@@ -203,7 +204,7 @@ pub async fn run() -> Result<()> {
             .await;
         }
         Command::Portal(_) | Command::Config(ConfigCommand::Sync { .. }) => unreachable!(),
-        Command::Status { .. } => ("observe", vec![]),
+        Command::Status { .. } => (Op::Observe, vec![]),
         Command::Profile(action) => {
             return super::selections::profile(&mut station, action, cli.json);
         }
@@ -215,7 +216,7 @@ pub async fn run() -> Result<()> {
         }
         Command::Binding(BindingCommand::Reset { resource }) => {
             binding = Some(Binding::default());
-            ("bind", vec![resource])
+            (Op::Bind, vec![resource])
         }
         Command::Binding(BindingCommand::Set {
             resource,
@@ -223,14 +224,21 @@ pub async fn run() -> Result<()> {
             control,
         }) => {
             binding = Some(Binding { scope, control });
-            ("bind", vec![resource])
+            (Op::Bind, vec![resource])
         }
-        Command::Up { resources, no_deps } => (if no_deps { "up_only" } else { "up" }, resources),
-        Command::Stop { resources } => ("stop", resources),
-        Command::Restart { resources, no_deps } => {
-            (if no_deps { "restart_only" } else { "restart" }, resources)
+        Command::Up { resources, no_deps } => {
+            (if no_deps { Op::UpOnly } else { Op::Up }, resources)
         }
-        Command::Down => ("down", vec![]),
+        Command::Stop { resources } => (Op::Stop, resources),
+        Command::Restart { resources, no_deps } => (
+            if no_deps {
+                Op::RestartOnly
+            } else {
+                Op::Restart
+            },
+            resources,
+        ),
+        Command::Down => (Op::Down, vec![]),
         Command::Logs {
             resource,
             tail,
@@ -247,7 +255,7 @@ pub async fn run() -> Result<()> {
         }
         Command::Action { resource, task: id } => {
             task = Some(id);
-            ("action", vec![resource])
+            (Op::Action, vec![resource])
         }
         Command::Init { schema, .. } => {
             return super::initialize::initialize(&station, &path, schema);

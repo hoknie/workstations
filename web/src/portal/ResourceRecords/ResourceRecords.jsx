@@ -9,6 +9,8 @@ import { Record } from "#ui/Record";
 import { t } from "#i18n";
 
 import { pathFor } from "#model/portal";
+import { PortalPage } from "#model/portalTypes";
+import { ResourceKind } from "#model/resources";
 
 export function ResourceRecords({ entry, go }) {
   return entry.services.map((s) => {
@@ -24,11 +26,13 @@ export function ResourceRecords({ entry, go }) {
     return (
       <Record
         key={s.name}
-        icon={iconFor(s.icon, s.kind === "app" ? Box : Layers)}
+        icon={iconFor(s.icon, s.kind === ResourceKind.App ? Box : Layers)}
         title={title}
         meta={meta}
         href={
-          entry.offline ? undefined : pathFor(entry.id, "resources", s.name)
+          entry.offline
+            ? undefined
+            : pathFor(entry.id, PortalPage.Resources, s.name)
         }
         navigate={go}
       >

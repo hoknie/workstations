@@ -8,7 +8,17 @@ import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
+import { Op } from "#model/operations";
 import { date, pathFor, searchable, sectionTitle } from "#model/portal";
+import {
+  Availability,
+  DirectoryView,
+  DrawerKind,
+  Grouping,
+  PortalPage,
+  Risk,
+  SortOrder,
+} from "#model/portalTypes";
 
 export function Directory({ ctx }) {
   const {
@@ -23,33 +33,33 @@ export function Directory({ ctx }) {
   const [state, setState] = useState("");
   const [owner, group] = useState("");
   const [ids, select] = useState([]);
-  const [grouping, by] = useState("organization");
-  const [sort, order] = useState("name");
-  const compact = prefs.view === "list";
+  const [grouping, by] = useState(Grouping.Organization);
+  const [sort, order] = useState(SortOrder.Name);
+  const compact = prefs.view === DirectoryView.List;
   const organization = (e) =>
     e.organization || me.organization || t("common.personal");
   const label = (e) =>
-    grouping === "environment"
+    grouping === Grouping.Environment
       ? e.environment || t("common.default")
       : organization(e);
-  const inventory = page === "servers";
+  const inventory = page === PortalPage.Servers;
   const shown = entries
     .filter(
       (e) =>
-        (page !== "favorites" || prefs.favorites?.includes(e.id)) &&
+        (page !== PortalPage.Favorites || prefs.favorites?.includes(e.id)) &&
         (!owner || owner === label(e)) &&
         searchable(e).includes(query.trim().toLowerCase()) &&
         (!state ||
-          (state === "problems"
+          (state === Availability.Problems
             ? e.problems
-            : state === "online"
+            : state === Availability.Online
               ? !e.offline && e.data
               : e.offline)),
     )
     .sort((a, b) =>
-      sort === "time"
+      sort === SortOrder.Time
         ? (b.updated || 0) - (a.updated || 0)
-        : sort === "issues"
+        : sort === SortOrder.Issues
           ? b.problems - a.problems
           : a.name.localeCompare(b.name),
     );
@@ -80,7 +90,7 @@ export function Directory({ ctx }) {
                 className="icon"
                 title={t("portal.cards")}
                 aria-pressed={!compact}
-                onClick={() => preferences({ view: "cards" })}
+                onClick={() => preferences({ view: DirectoryView.Cards })}
               >
                 <LayoutGrid />
               </button>
@@ -88,14 +98,17 @@ export function Directory({ ctx }) {
                 className="icon"
                 title={t("portal.table")}
                 aria-pressed={compact}
-                onClick={() => preferences({ view: "list" })}
+                onClick={() => preferences({ view: DirectoryView.List })}
               >
                 <List />
               </button>
             </>
           )}
           {me.admin && (
-            <button className="primary" onClick={() => show({ type: "edit" })}>
+            <button
+              className="primary"
+              onClick={() => show({ type: DrawerKind.Edit })}
+            >
               <Plus />
               {t("portal.addWorkspace")}
             </button>
@@ -120,8 +133,12 @@ export function Directory({ ctx }) {
             group("");
           }}
         >
-          <option value="organization">{t("portal.organizations")}</option>
-          <option value="environment">{t("common.environment")}</option>
+          <option value={Grouping.Organization}>
+            {t("portal.organizations")}
+          </option>
+          <option value={Grouping.Environment}>
+            {t("common.environment")}
+          </option>
         </Select>
         <Select
           aria-label={t("portal.filter")}
@@ -141,18 +158,18 @@ export function Directory({ ctx }) {
           onChange={(e) => setState(e.target.value)}
         >
           <option value="">{t("portal.availability")}</option>
-          <option value="online">{t("state.online")}</option>
-          <option value="offline">{t("state.offline")}</option>
-          <option value="problems">{t("common.problems")}</option>
+          <option value={Availability.Online}>{t("state.online")}</option>
+          <option value={Availability.Offline}>{t("state.offline")}</option>
+          <option value={Availability.Problems}>{t("common.problems")}</option>
         </Select>
         <Select
           aria-label={t("portal.sortBy")}
           value={sort}
           onChange={(e) => order(e.target.value)}
         >
-          <option value="name">{t("common.name")}</option>
-          <option value="time">{t("common.updatedAt")}</option>
-          <option value="issues">{t("common.problems")}</option>
+          <option value={SortOrder.Name}>{t("common.name")}</option>
+          <option value={SortOrder.Time}>{t("common.updatedAt")}</option>
+          <option value={SortOrder.Issues}>{t("common.problems")}</option>
         </Select>
       </div>
       {targets.length > 0 && (
@@ -160,7 +177,7 @@ export function Directory({ ctx }) {
           <strong>
             {t("common.selected")} · {targets.length}
           </strong>
-          {["start", "stop", "restart"].map((action, i) => (
+          {[Op.Start, Op.Stop, Op.Restart].map((action, i) => (
             <button
               key={action}
               disabled={targets.some(
@@ -168,10 +185,10 @@ export function Directory({ ctx }) {
                   e.offline ||
                   e.organization_id ||
                   e.bulk === false ||
-                  e.criticality === "high" ||
+                  e.criticality === Risk.High ||
                   !e.data?.allowed?.includes(action),
               )}
-              onClick={() => show({ type: "bulk", targets, action })}
+              onClick={() => show({ type: DrawerKind.Bulk, targets, action })}
             >
               {[t("common.start"), t("common.stop"), t("common.restart")][i]}
             </button>

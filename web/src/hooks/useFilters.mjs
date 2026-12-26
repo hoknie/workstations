@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 
+import { FilterEvent, ResourceFilter } from "#model/resources";
 import { filters } from "#model/status";
 import { filterChoices, groups } from "#model/workspace";
 
 const initial = {
   query: "",
-  filter: "All",
+  filter: ResourceFilter.All,
   group: "",
   tag: "",
   tags: [],
@@ -96,7 +97,13 @@ export function saveFilters(
 ) {
   if (!key) return;
   try {
-    if (!query && filter === "All" && !group && !scope && !picks.length)
+    if (
+      !query &&
+      filter === ResourceFilter.All &&
+      !group &&
+      !scope &&
+      !picks.length
+    )
       (storage ?? sessionStorage).removeItem(key);
     else
       (storage ?? sessionStorage).setItem(
@@ -111,18 +118,18 @@ export function saveFilters(
 export function filterReducer(state, action) {
   const next = { ...state, menu: false, checked: [] };
   switch (action.type) {
-    case "restore":
+    case FilterEvent.Restore:
       return { ...action.saved, key: action.key };
-    case "resetShared":
+    case FilterEvent.ResetShared:
       return {
         ...initial,
         key: state.key,
         query: state.query,
         filter: state.filter,
       };
-    case "reset":
+    case FilterEvent.Reset:
       return { ...initial, key: state?.key };
-    case "pick": {
+    case FilterEvent.Pick: {
       const key = action.value;
       const picks = state.picks.includes(key)
         ? state.picks.filter((k) => k !== key)
@@ -130,7 +137,7 @@ export function filterReducer(state, action) {
       if (key.startsWith("group:")) return { ...next, menu: state.menu, picks };
       return { ...next, menu: state.menu, group: "", tag: "", tags: [], picks };
     }
-    case "category":
+    case FilterEvent.Category:
       return {
         ...next,
         group: action.group,
@@ -138,14 +145,14 @@ export function filterReducer(state, action) {
         tag: action.tag,
         tags: action.tags,
       };
-    case "scope":
-    case "filter":
-    case "query":
+    case FilterEvent.Scope:
+    case FilterEvent.Filter:
+    case FilterEvent.Query:
       return { ...next, [action.type]: action.value };
-    case "menu":
-    case "checked":
+    case FilterEvent.Menu:
+    case FilterEvent.Checked:
       return { ...state, [action.type]: action.value };
-    case "toggle": {
+    case FilterEvent.Toggle: {
       const { names, on } = action;
       const checked = on
         ? [...new Set([...state.checked, ...names])]
@@ -177,7 +184,7 @@ export function useFilters() {
         snapshot.current,
       );
       dispatch({
-        type: "restore",
+        type: FilterEvent.Restore,
         key: currentKey.current,
         saved: saved ?? initial,
       });
@@ -188,11 +195,15 @@ export function useFilters() {
   const setter = (type) => (value) => dispatch({ type, value });
   return {
     ...state,
-    pick: setter("pick"),
-    setMenu: setter("menu"),
-    setChecked: setter("checked"),
+    pick: setter(FilterEvent.Pick),
+    setMenu: setter(FilterEvent.Menu),
+    setChecked: setter(FilterEvent.Checked),
     toggle: (rows, on) =>
-      dispatch({ type: "toggle", names: rows.map((s) => s.name), on }),
+      dispatch({
+        type: FilterEvent.Toggle,
+        names: rows.map((s) => s.name),
+        on,
+      }),
     restore: (data) => {
       const key = filterKey(data);
       snapshot.current = data;
@@ -202,17 +213,17 @@ export function useFilters() {
         readFilterParams(new URLSearchParams(location.search), data);
       currentKey.current = key;
       dispatch({
-        type: "restore",
+        type: FilterEvent.Restore,
         key,
         saved: fromUrl || restoreFilters(key, data),
       });
     },
-    reset: () => dispatch({ type: "reset" }),
-    resetShared: () => dispatch({ type: "resetShared" }),
-    setQuery: setter("query"),
-    setFilter: setter("filter"),
-    setScope: setter("scope"),
+    reset: () => dispatch({ type: FilterEvent.Reset }),
+    resetShared: () => dispatch({ type: FilterEvent.ResetShared }),
+    setQuery: setter(FilterEvent.Query),
+    setFilter: setter(FilterEvent.Filter),
+    setScope: setter(FilterEvent.Scope),
     setCategory: (group = "", tag = "", tags = []) =>
-      dispatch({ type: "category", group, tag, tags }),
+      dispatch({ type: FilterEvent.Category, group, tag, tags }),
   };
 }

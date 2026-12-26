@@ -5,6 +5,7 @@ use super::{
 };
 use crate::portal::{Portal, now};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 
@@ -24,17 +25,20 @@ pub(super) async fn issue(
         "user":identity["id"],"name":identity["name"],"groups":groups,"created":time,"authenticated":authenticated,
         "expires":expires,"parent":parent});
     ensure!(
-        p.db.insert("sessions", &id, &data).await?,
+        p.db.insert(RecordKind::Sessions, &id, &data).await?,
         "duplicate session"
     );
     Ok(token)
 }
 
 async fn touch(p: &Portal, settings: &Value, id: &str, active: bool) -> Result<Value> {
-    let s = p.db.get("sessions", id).await?.context("unknown session")?;
+    let s =
+        p.db.get(RecordKind::Sessions, id)
+            .await?
+            .context("unknown session")?;
     let created = s["created"].as_i64().unwrap_or_default();
     let last =
-        p.db.get("touch", id)
+        p.db.get(RecordKind::Touch, id)
             .await?
             .as_ref()
             .and_then(|v| v["last_used"].as_i64())
@@ -51,7 +55,7 @@ async fn touch(p: &Portal, settings: &Value, id: &str, active: bool) -> Result<V
     );
     // Touch separately so concurrent logout can never be undone by a stale request.
     if active && time > last {
-        p.db.put("touch", id, &json!({"id":id,"last_used":time}))
+        p.db.put(RecordKind::Touch, id, &json!({"id":id,"last_used":time}))
             .await?;
     }
     Ok(s)
@@ -101,7 +105,10 @@ async fn bearer(p: &Portal, token: &str, active: bool) -> Result<Actor> {
     }
     if let Some(raw) = token.strip_prefix("svc.") {
         let (id, secret) = raw.split_once('.').context("invalid token")?;
-        let doc = p.db.get("tokens", id).await?.context("unknown service")?;
+        let doc =
+            p.db.get(RecordKind::Tokens, id)
+                .await?
+                .context("unknown service")?;
         let digest = doc["digest"].as_str().context("invalid token")?;
         ensure!(
             doc["disabled"] != true
@@ -110,7 +117,7 @@ async fn bearer(p: &Portal, token: &str, active: bool) -> Result<Actor> {
             "expired or invalid token"
         );
         if active {
-            p.db.put("touch", id, &json!({"id":id,"last_used":now()}))
+            p.db.put(RecordKind::Touch, id, &json!({"id":id,"last_used":now()}))
                 .await?;
         }
         return resolve(p, &p.settings()?, &doc, &Value::Null).await;
@@ -119,11 +126,11 @@ async fn bearer(p: &Portal, token: &str, active: bool) -> Result<Actor> {
 }
 
 pub(super) async fn revoke_for_user(p: &Portal, subject: &str) -> Result<()> {
-    for s in p.db.list("sessions").await? {
+    for s in p.db.list(RecordKind::Sessions).await? {
         if s["user"] == subject {
             let id = super::directory::key(&s)?;
-            p.db.remove("sessions", id).await?;
-            p.db.remove("touch", id).await?;
+            p.db.remove(RecordKind::Sessions, id).await?;
+            p.db.remove(RecordKind::Touch, id).await?;
         }
     }
     Ok(())

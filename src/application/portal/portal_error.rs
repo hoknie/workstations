@@ -1,0 +1,28 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::AsRefStr, strum::Display)]
+pub(crate) enum PortalError {
+    #[strum(serialize = "sign in again")]
+    SignInAgain,
+    #[strum(serialize = "busy")]
+    Busy,
+    #[strum(serialize = "revision conflict")]
+    RevisionConflict,
+    #[strum(serialize = "request conflict")]
+    RequestConflict,
+    #[strum(serialize = "not found")]
+    NotFound,
+    #[strum(serialize = "workspace unavailable")]
+    WorkspaceUnavailable,
+    #[strum(serialize = "organization unavailable")]
+    OrganizationUnavailable,
+    #[strum(serialize = "configuration access denied")]
+    ConfigurationAccessDenied,
+    #[strum(serialize = "permission denied or invalid selection")]
+    PermissionDeniedOrInvalidSelection,
+    #[strum(serialize = "admin required")]
+    AdminRequired,
+    #[strum(serialize = "audit denied")]
+    AuditDenied,
+    #[strum(serialize = "denied")]
+    Denied,
+}
+impl std::error::Error for PortalError {}

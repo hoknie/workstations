@@ -6,9 +6,12 @@ import { Stage } from "#features/operations/Stage";
 import { stageName } from "#features/operations/stageName";
 
 import { locale, serverMessage, t } from "#i18n";
+import { DiagnosticCode } from "#i18n/messages";
 
+import { Tone } from "#model/appearance";
 import { parseLogs } from "#model/logs";
 import { operationOutput } from "#model/operation";
+import { JobStage } from "#model/operations";
 
 import "./Timeline.css";
 
@@ -22,7 +25,7 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
       if (filter && e.resource !== filter) continue;
       const source = (label?.(e.resource) ?? e.resource) || "";
       const prefix = source ? source + " | " : "";
-      if (e.stage === "log" && typeof e.message === "string") {
+      if (e.stage === JobStage.Log && typeof e.message === "string") {
         for (const row of parseLogs(e.message))
           rows.push({
             ...row,
@@ -47,7 +50,13 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
   }, [job.events, filter, locale, label]);
   const resources = Array.from(job.resources.values());
   const settled = resources.filter((e) =>
-    ["running", "done", "stopped", "failed", "cancelled"].includes(e.stage),
+    [
+      JobStage.Running,
+      JobStage.Done,
+      JobStage.Stopped,
+      JobStage.Failed,
+      JobStage.Cancelled,
+    ].includes(e.stage),
   );
   const cancelled = job.cancelled;
   const output =
@@ -63,7 +72,8 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
         <p
           role="status"
           className={
-            "phase " + (cancelled ? "gray" : job.error ? "red" : "green")
+            "phase " +
+            (cancelled ? Tone.Gray : job.error ? Tone.Red : Tone.Green)
           }
         >
           <i />
@@ -77,7 +87,7 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
       {job.error && (
         <p role={cancelled ? "note" : "alert"}>{serverMessage(job.error)}</p>
       )}
-      {forceStop && job.error?.code === "resource_in_use" && (
+      {forceStop && job.error?.code === DiagnosticCode.resource_in_use && (
         <div className="forceStop">
           <label>
             <input
@@ -137,8 +147,8 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
                   stage={
                     job.complete &&
                     job.error &&
-                    ["queued", "preparing"].includes(e.stage)
-                      ? "skipped"
+                    [JobStage.Queued, JobStage.Preparing].includes(e.stage)
+                      ? JobStage.Skipped
                       : e.stage
                   }
                 />

@@ -1,7 +1,10 @@
 use crate::progress;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
+use workspaces::ControlMethod;
+use workspaces::Stage;
 use workspaces::{Dependency, Diagnostic};
+use workspaces::{Health, Readiness, ResourceState};
 
 use std::{
     net::{TcpStream, ToSocketAddrs},
@@ -67,49 +70,49 @@ impl Runtime<'_> {
         }
     }
 
-    pub fn status(&self) -> Result<(&'static str, &'static str)> {
-        let (state, mut health) = match self.r.placement.method.as_str() {
-            "compose" => self.compose_status()?,
-            "command" => ("manual", ""),
+    pub fn status(&self) -> Result<(ResourceState, Health)> {
+        let (state, mut health) = match self.r.placement.method {
+            ControlMethod::Compose => self.compose_status()?,
+            ControlMethod::Command => (ResourceState::Manual, Health::Unchecked),
             _ => (
                 if self.pid()?.is_some() {
-                    "running"
+                    ResourceState::Running
                 } else {
-                    "stopped"
+                    ResourceState::Stopped
                 },
-                "",
+                Health::Unchecked,
             ),
         };
         let h = &self.r.raw["healthcheck"];
-        if state == "running" && !h.is_null() && h["compose"] != true {
+        if state == ResourceState::Running && !h.is_null() && h["compose"] != true {
             health = if self.probe(h).unwrap_or(false) {
-                "healthy"
+                Health::Healthy
             } else {
-                "unhealthy"
+                Health::Unhealthy
             };
             // The child can exit while another process answers the probe.
-            if self.r.placement.method == "local" && self.pid()?.is_none() {
-                return Ok(("stopped", ""));
+            if self.r.placement.method == ControlMethod::Local && self.pid()?.is_none() {
+                return Ok((ResourceState::Stopped, Health::Unchecked));
             }
         }
         Ok((state, health))
     }
 
-    pub fn wait(&self, condition: &str) -> Result<()> {
+    pub fn wait(&self, condition: Readiness) -> Result<()> {
         self.wait_with(condition, || Ok(()))
     }
 
     pub(super) fn wait_with(
         &self,
-        condition: &str,
+        condition: Readiness,
         mut tick: impl FnMut() -> Result<()>,
     ) -> Result<()> {
         progress::check()?;
-        if self.r.placement.method == "command" && !self.r.placement.readonly {
+        if self.r.placement.method == ControlMethod::Command && !self.r.placement.readonly {
             return Ok(());
         }
         let h = &self.r.raw["healthcheck"];
-        let tries = if condition == "healthy" {
+        let tries = if condition == Readiness::Healthy {
             h["retries"].as_u64().unwrap_or(5)
         } else {
             1
@@ -136,11 +139,11 @@ impl Runtime<'_> {
             if tries > 1 && (i > 0 || !satisfied) {
                 progress::emit(
                     &self.r.name,
-                    "waiting",
+                    Stage::Waiting,
                     Diagnostic::readiness_check(i + 1, tries, state, health),
                 );
             }
-            if self.r.placement.method == "local" && state == "stopped" {
+            if self.r.placement.method == ControlMethod::Local && state == ResourceState::Stopped {
                 bail!(Diagnostic::process_stopped().at(&self.r.name));
             }
             if satisfied {

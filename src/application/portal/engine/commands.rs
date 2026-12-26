@@ -44,10 +44,15 @@ pub(super) fn authorize(
         ),
         Op::Variables if task.is_some() => {
             ensure!(
-                actor.recent() && check(profile, &targets[0], "variables"),
+                actor.recent()
+                    && check(
+                        profile,
+                        &targets[0],
+                        authorization::Action::Variables.as_ref()
+                    ),
                 "access denied"
             );
-            "reveal".to_string()
+            authorization::Action::Reveal.as_ref().to_owned()
         }
         _ => action.to_string(),
     };
@@ -92,24 +97,26 @@ pub(super) fn authorize(
         }
         if action == Op::Profile {
             ensure!(
-                all.iter()
-                    .all(|id| check(profile, id, "profile") && check(next, id, "profile")),
+                all.iter().all(
+                    |id| check(profile, id, authorization::Action::Profile.as_ref())
+                        && check(next, id, authorization::Action::Profile.as_ref())
+                ),
                 "access denied"
             );
         }
         if action == Op::Switch {
             for id in &all {
                 ensure!(
-                    check(profile, id, "stop")
-                        && check(next, id, "start")
-                        && check(profile, id, "switch")
-                        && check(next, id, "switch"),
+                    check(profile, id, authorization::Action::Stop.as_ref())
+                        && check(next, id, authorization::Action::Start.as_ref())
+                        && check(profile, id, authorization::Action::Switch.as_ref())
+                        && check(next, id, authorization::Action::Switch.as_ref()),
                     "access denied"
                 );
             }
         }
     }
-    let mut operation = action.as_ref();
+    let mut operation = action;
     for id in &targets {
         ensure!(
             all.contains(&id.as_str()) && check(profile, id, &right),
@@ -132,13 +139,9 @@ pub(super) fn authorize(
             action,
             Op::Logs | Op::Start | Op::Stop | Op::Restart | Op::ForceStop
         ) {
-            let op = if action == Op::ForceStop {
-                "stop"
-            } else {
-                action.as_ref()
-            };
+            let op = action.permission();
             ensure!(
-                items(&row["allowed"]).any(|v| v == op),
+                items(&row["allowed"]).any(|v| v == op.as_ref()),
                 "operation denied by workspace"
             );
         }
@@ -148,13 +151,13 @@ pub(super) fn authorize(
                 .context("action denied by workspace")?;
             if let Some(op) = named["operation"].as_str() {
                 ensure!(check(profile, id, op), "access denied");
-                operation = op;
+                operation = op.parse().context("unsupported task operation")?;
             }
         }
     }
     let startable: Vec<_> = all
         .into_iter()
-        .filter(|id| check(profile, id, "start"))
+        .filter(|id| check(profile, id, authorization::Action::Start.as_ref()))
         .collect();
     let binding = if action == Op::Bind {
         if request["binding"].is_object() {

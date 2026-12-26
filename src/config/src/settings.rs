@@ -123,10 +123,10 @@ mod tests {
             workspaces::Workspace::resolve(
                 &doc,
                 workspaces::text(&doc["default_profile"]),
-                "development",
+                workspaces::RunMode::Development,
             )?;
             for (id, _) in workspaces::fields(&doc["profiles"]) {
-                workspaces::Workspace::resolve(&doc, id, "development")?;
+                workspaces::Workspace::resolve(&doc, id, workspaces::RunMode::Development)?;
             }
         }
         Ok(())

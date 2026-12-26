@@ -2,6 +2,7 @@ use anyhow::{Result, ensure};
 use serde_json::Value;
 use std::io::{self, IsTerminal};
 use unicode_width::UnicodeWidthStr;
+use workspaces::Operation as Op;
 use workspaces::text;
 
 use super::status_format::StatusFormat;
@@ -22,7 +23,7 @@ fn render(data: &Value) {
             let cells = [
                 {
                     let name = text(&r["name"]);
-                    if r["kind"] == "docker" {
+                    if r["kind"] == workspaces::DisplayKind::Docker.as_ref() {
                         name.strip_prefix("i:").unwrap_or(name)
                     } else {
                         name
@@ -79,7 +80,9 @@ fn render(data: &Value) {
         println!(
             "\n{}   {}/{} running",
             paint(title, "1"),
-            rows.iter().filter(|(r, _)| r["state"] == "running").count(),
+            rows.iter()
+                .filter(|(r, _)| r["state"] == workspaces::ResourceState::Running.as_ref())
+                .count(),
             rows.len()
         );
         println!(
@@ -88,9 +91,11 @@ fn render(data: &Value) {
         );
         for (r, cells) in rows {
             let state = text(&r["state"]);
-            let color = if r["health"] == "unhealthy" || state == "unknown" {
+            let color = if r["health"] == workspaces::Health::Unhealthy.as_ref()
+                || state == workspaces::ResourceState::Unknown.as_ref()
+            {
                 "31"
-            } else if state == "running" {
+            } else if state == workspaces::ResourceState::Running.as_ref() {
                 "32"
             } else {
                 "90"
@@ -121,26 +126,27 @@ fn render(data: &Value) {
                 paint("*", color),
                 columns(cells.each_ref().map(String::as_str), Some(color))
             );
-            if state == "unknown" {
+            if state == workspaces::ResourceState::Unknown.as_ref() {
                 eprintln!("  {}", text(&r["detail"]))
             }
         }
     }
 }
 
-pub(super) fn display(data: &Value, op: &str, format: StatusFormat) -> Result<()> {
+pub(super) fn display(data: &Value, op: Op, format: StatusFormat) -> Result<()> {
     if matches!(format, StatusFormat::Yaml) {
         print!("{}", yaml_serde::to_string(data)?);
     } else if matches!(format, StatusFormat::Json) {
         println!("{data}")
-    } else if matches!(op, "observe" | "bind") {
+    } else if matches!(op, Op::Observe | Op::Bind) {
         render(data)
     } else if let Some(output) = data["output"].as_str().filter(|s| !s.is_empty()) {
         println!("{output}")
     }
     ensure!(data["error"].is_null(), "{}", text(&data["error"]));
     ensure!(
-        !workspaces::items(&data["services"]).any(|r| r["state"] == "unknown"),
+        !workspaces::items(&data["services"])
+            .any(|r| r["state"] == workspaces::ResourceState::Unknown.as_ref()),
         "some resources could not be inspected"
     );
     Ok(())

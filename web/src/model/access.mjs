@@ -1,7 +1,9 @@
+import { GrantKey } from "#model/accessTypes";
+
 export const Permission = Object.freeze({
   Inherit: "",
-  Allow: "allow",
-  Deny: "deny",
+  Allow: GrantKey.Allow,
+  Deny: GrantKey.Deny,
 });
 
 export function permissionFor(rule, action) {

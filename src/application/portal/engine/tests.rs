@@ -6,6 +6,7 @@ use axum::{
     http::HeaderMap,
     routing::{get, post},
 };
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf, time::Duration};
 use tokio::{
@@ -120,7 +121,7 @@ async fn profile_and_revision_are_checked_again_at_execution() -> Result<()> {
     let mut stale = request.clone();
     stale["expected_revision"] = json!("outdated");
     assert!(execute(&p, &actor, &w, &stale).await.is_err());
-    let meta = super::local::read(&w, "describe")?;
+    let meta = super::local::read(&w, workspaces::Operation::Describe)?;
     let approved = super::commands::authorize(&actor, "a", &request, &meta)?;
     let result = execute(&p, &actor, &w, &request).await?;
     assert!(result.to_string().contains("ready"));
@@ -248,7 +249,7 @@ async fn reverse_connection_registration_is_single_use_and_revocable() -> Result
     let connected = || {
         timeout(Duration::from_secs(10), async {
             loop {
-                if let Some(w) = p.db.get("workspace", id).await.unwrap()
+                if let Some(w) = p.db.get(RecordKind::Workspace, id).await.unwrap()
                     && let Ok(result) = execute(&p, &actor, &w, &status).await
                 {
                     assert_eq!(result["profile"], "dev");

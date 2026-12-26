@@ -6,6 +6,8 @@ import { Drawer } from "#ui/Drawer";
 
 import { t } from "#i18n";
 
+import { Op } from "#model/operations";
+import { Control } from "#model/resources";
 import { labels } from "#model/status";
 
 export function ResourceAction({
@@ -19,15 +21,17 @@ export function ResourceAction({
 }) {
   const { data, disabled, run } = workspace;
   const [choice, setChoice] = useState(null);
-  const restart = action === "restart";
+  const restart = action === Op.Restart;
   const names = targets.map((row) => row.name);
   const selected = new Set(names);
   const pending =
-    !selectedOnly && (action === "up" || restart)
+    !selectedOnly && (action === Op.Up || restart)
       ? [
           ...new Set(
             targets.flatMap((row) =>
-              row.control === "api" ? [] : (row.pending_dependencies ?? []),
+              row.control === Control.Api
+                ? []
+                : (row.pending_dependencies ?? []),
             ),
           ),
         ].filter((id) => !selected.has(id))
@@ -56,7 +60,7 @@ export function ResourceAction({
     <>
       <button
         {...button}
-        disabled={!names.length || (disabled && action !== "logs")}
+        disabled={!names.length || (disabled && action !== Op.Logs)}
         aria-haspopup={offerChoice ? "dialog" : undefined}
         onClick={() => {
           if (offerChoice) setChoice({ profile: data.profile, action, names });

@@ -27,7 +27,10 @@ import { ACTIVITY, JOB, OUTPUT, useWorkspace } from "#hooks/useWorkspace";
 
 import { locale, serverMessage, subscribeLanguage, t } from "#i18n";
 
+import { Tone, View } from "#model/appearance";
 import { formatTitle } from "#model/operation";
+import { Op } from "#model/operations";
+import { Control } from "#model/resources";
 import { can } from "#model/workspace";
 
 import "./App.css";
@@ -109,7 +112,9 @@ export function App({ token, portal }) {
         {data.mode && <small className="mode">{t(data.mode)}</small>}
         {data.preview && <span className="demo">{t("common.preview")}</span>}
         <div className="live" role="status">
-          <i className={error ? "red" : pending ? "orange" : "green"} />
+          <i
+            className={error ? Tone.Red : pending ? Tone.Orange : Tone.Green}
+          />
           {error
             ? t("common.disconnected")
             : pending ||
@@ -147,10 +152,10 @@ export function App({ token, portal }) {
           </button>
         </main>
       )}
-      {!route.resource && route.view === "environments" && (
+      {!route.resource && route.view === View.Environments && (
         <Environments workspace={workspace} inspect={inspect} />
       )}
-      {!portal && !route.resource && route.view === "admin" && (
+      {!portal && !route.resource && route.view === View.Admin && (
         <Admin
           resources={all}
           change={workspace.adminChange}
@@ -159,7 +164,7 @@ export function App({ token, portal }) {
           preview={data.preview}
         />
       )}
-      {!route.resource && route.view === "map" && (
+      {!route.resource && route.view === View.Map && (
         <ResourceMap
           key={filterKey(data)}
           selection={selection}
@@ -167,7 +172,7 @@ export function App({ token, portal }) {
           inspect={inspect}
         />
       )}
-      {!route.resource && route.view === "list" && (
+      {!route.resource && route.view === View.List && (
         <ResourceList
           workspace={workspace}
           selection={selection}
@@ -188,7 +193,7 @@ export function App({ token, portal }) {
               selection.setCategory();
               selection.pick("group:" + id);
             } else selection.setCategory(kind, "", [tag]);
-            visit("list");
+            visit(View.List);
           }}
         />
       )}
@@ -202,9 +207,9 @@ export function App({ token, portal }) {
           <ActivityList
             workspace={workspace}
             items={historyItems}
-            logs={(name) => run("logs", [name])}
+            logs={(name) => run(Op.Logs, [name])}
             canRead={(name) =>
-              all.some((r) => r.name === name && can(r, "logs"))
+              all.some((r) => r.name === name && can(r, Op.Logs))
             }
           />
         </Drawer>
@@ -220,7 +225,7 @@ export function App({ token, portal }) {
             key={job.id}
             job={job}
             forceStop={
-              job.action === "stop" &&
+              job.action === Op.Stop &&
               job.names?.length &&
               job.profile === data.profile &&
               !workspace.disabled &&
@@ -228,23 +233,23 @@ export function App({ token, portal }) {
                 all.some(
                   (s) =>
                     s.name === name &&
-                    s.control !== "api" &&
-                    can(s, portal ? "force_stop" : "stop"),
+                    s.control !== Control.Api &&
+                    can(s, portal ? Op.ForceStop : Op.Stop),
                 ),
               )
                 ? workspace.forceStop
                 : undefined
             }
-            logs={(name) => run("logs", [name])}
+            logs={(name) => run(Op.Logs, [name])}
             canRead={(name) =>
-              all.some((r) => r.name === name && can(r, "logs"))
+              all.some((r) => r.name === name && can(r, Op.Logs))
             }
           />
         </Drawer>
       )}
       {panel === OUTPUT && result && (
         <Drawer
-          wide={result.action === "logs"}
+          wide={result.action === Op.Logs}
           title={formatTitle(result.title)}
           close={() => setPanel(null)}
         >

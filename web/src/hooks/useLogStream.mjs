@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 
+import { OutputPhase } from "#model/appearance";
 import { liveLogs, prependLogs } from "#model/logs";
+import { Op } from "#model/operations";
 
 export function useLogStream({
   open,
@@ -16,7 +18,7 @@ export function useLogStream({
       old?.id === id
         ? {
             ...old,
-            phase: error ? "state.error" : "state.done",
+            phase: error ? OutputPhase.Error : OutputPhase.Done,
             ...(error
               ? { output: error, pages: 0, hasMore: false }
               : liveLogs(old, data)),
@@ -33,7 +35,7 @@ export function useLogStream({
     update(() => ({ loading: true, pageError: null }));
     try {
       const page = await socket.current.request({
-        action: "logs",
+        action: Op.Logs,
         names,
         profile: profile.current,
         log_offset: offset,
@@ -51,7 +53,7 @@ export function useLogStream({
       }));
     }
   }
-  const logName = open && result?.action === "logs" ? result.names[0] : null;
+  const logName = open && result?.action === Op.Logs ? result.names[0] : null;
   const logID = logName && result.id;
   useEffect(() => {
     if (!online || !logName) return;
@@ -59,7 +61,7 @@ export function useLogStream({
     const client = socket.current;
     client
       .request(
-        { action: "logs", names: [logName], profile: profile.current },
+        { action: Op.Logs, names: [logName], profile: profile.current },
         logID,
       )
       .then((data) => showLogs(logID, data))
@@ -69,7 +71,7 @@ export function useLogStream({
       });
     return () => {
       watcher.current = null;
-      client.request({ action: "unwatch", names: [] }).catch(() => {});
+      client.request({ action: Op.Unwatch, names: [] }).catch(() => {});
     };
   }, [logID, online, logName]);
   return { watcher, showLogs, loadEarlier };

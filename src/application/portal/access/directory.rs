@@ -3,6 +3,7 @@ use super::admin_kind::AdminKind;
 use crate::portal::Portal;
 use anyhow::{Result, ensure};
 use authorization::{Action, BuiltinRole, valid_grants};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use strum::VariantArray;
 
@@ -21,8 +22,8 @@ pub(super) fn key(v: &Value) -> Result<&str> {
         .ok_or_else(|| anyhow::anyhow!("invalid identifier"))
 }
 
-pub(super) fn configured<'a>(settings: &'a Value, kind: &str, id: &str) -> Option<&'a Value> {
-    settings[kind]
+pub(super) fn configured<'a>(settings: &'a Value, kind: AdminKind, id: &str) -> Option<&'a Value> {
+    settings[kind.as_ref()]
         .as_array()?
         .iter()
         .find(|item| item["id"] == id)
@@ -30,19 +31,13 @@ pub(super) fn configured<'a>(settings: &'a Value, kind: &str, id: &str) -> Optio
 
 // A declared identity, role or group always shadows a stored UI entry with the same id.
 pub(super) async fn list(p: &Portal, settings: &Value, kind: AdminKind) -> Result<Vec<Value>> {
-    let mut entries = p.db.list(kind.as_ref()).await?;
+    let mut entries = p.db.list(kind).await?;
     if matches!(
         kind,
         AdminKind::Users | AdminKind::Groups | AdminKind::Roles
     ) {
-        entries.retain(|r| {
-            configured(
-                settings,
-                kind.as_ref(),
-                r["id"].as_str().unwrap_or_default(),
-            )
-            .is_none()
-        });
+        entries
+            .retain(|r| configured(settings, kind, r["id"].as_str().unwrap_or_default()).is_none());
         for mut row in settings[kind.as_ref()]
             .as_array()
             .into_iter()
@@ -65,9 +60,9 @@ pub(super) async fn list(p: &Portal, settings: &Value, kind: AdminKind) -> Resul
 }
 
 pub(super) async fn user(p: &Portal, settings: &Value, subject: &str) -> Result<Option<Value>> {
-    let entry = match configured(settings, "users", subject) {
+    let entry = match configured(settings, AdminKind::Users, subject) {
         Some(user) => Some(user.clone()),
-        None => p.db.get("users", subject).await?,
+        None => p.db.get(RecordKind::Users, subject).await?,
     };
     if let Some(v) = &entry {
         ensure!(

@@ -23,6 +23,10 @@ import { RuntimeDetails } from "#features/resources/RuntimeDetails";
 
 import { serverMessage, t } from "#i18n";
 
+import { PermissionAction } from "#model/accessTypes";
+import { View } from "#model/appearance";
+import { Op } from "#model/operations";
+import { Control, ResourceKind } from "#model/resources";
 import { describe } from "#model/status";
 import { groups, methods, rowTags, tagInfo } from "#model/workspace";
 
@@ -70,7 +74,8 @@ export function ResourceDetail({
   }
 
   const DetailIcon =
-    selected && iconFor(selected.icon, selected.kind === "app" ? Box : Server);
+    selected &&
+    iconFor(selected.icon, selected.kind === ResourceKind.App ? Box : Server);
   return (
     <main className="pageSheet detailPage">
       <button
@@ -82,9 +87,9 @@ export function ResourceDetail({
         }}
       >
         <ChevronLeft />
-        {route.view === "map"
+        {route.view === View.Map
           ? t("resources.backToMap")
-          : route.view === "environments"
+          : route.view === View.Environments
             ? t("resources.backToEnvironments")
             : t("resources.backToResources")}
       </button>
@@ -163,7 +168,7 @@ export function ResourceDetail({
                 <button
                   key={t.id}
                   disabled={disabled || data.preview}
-                  onClick={() => run("action", [selected.name], { task: t })}
+                  onClick={() => run(Op.Action, [selected.name], { task: t })}
                 >
                   <Play />
                   {t.name}
@@ -203,8 +208,9 @@ export function ResourceDetail({
           )}
         />
         {!data.preview &&
-          (!data.portalScope || selected.allowed.includes("runtime")) &&
-          ["local", "compose"].includes(selected.control) && (
+          (!data.portalScope ||
+            selected.allowed.includes(PermissionAction.Runtime)) &&
+          [Control.Local, Control.Compose].includes(selected.control) && (
             <RuntimeDetails
               key={JSON.stringify([
                 selected.name,
@@ -221,14 +227,14 @@ export function ResourceDetail({
               row={selected}
             />
           )}
-        {selected.control !== "api" &&
+        {selected.control !== Control.Api &&
           (selected.launch ||
             Object.keys(selected.variables ?? {}).length > 0 ||
             !!selected.compose_services?.length) && (
             <section className="launchPanel">
               <h2>{t("resources.launchConfiguration")}</h2>
               {(!data.portalScope ||
-                selected.allowed.includes("variables")) && (
+                selected.allowed.includes(PermissionAction.Variables)) && (
                 <LaunchVariables
                   key={JSON.stringify([
                     selected.name,

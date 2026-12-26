@@ -1,3 +1,4 @@
+use super::system_metric::SystemMetric;
 use super::{Portal, access, api, engine, now};
 use axum::{
     Json, Router,
@@ -8,6 +9,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::{any, get},
 };
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::time::timeout;
@@ -90,7 +92,7 @@ async fn socket(State(p): State<Portal>, ws: WebSocketUpgrade) -> Response {
         })
 }
 async fn ready(State(p): State<Portal>) -> Response {
-    if p.db.get("meta", "version").await.is_ok() && p.settings().is_ok() {
+    if p.db.get(RecordKind::Meta, "version").await.is_ok() && p.settings().is_ok() {
         Json(json!({"ready":true})).into_response()
     } else {
         StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -99,43 +101,26 @@ async fn ready(State(p): State<Portal>) -> Response {
 async fn metrics(State(p): State<Portal>, h: HeaderMap) -> Response {
     if let Ok(a) = access::authenticate(&p, api::bearer(&h)).await
         && a.admin
-        && let Ok(data) = api::system(&p).await
+        && let Ok(data) = SystemMetric::snapshot(&p).await
     {
-        return [
-            "uptime",
-            "workspaces",
-            "operations",
-            "running",
-            "queued",
-            "subscriptions",
-        ]
-        .map(|k| format!("ws_portal_{k} {}\n", data[k]))
-        .concat()
-        .into_response();
+        return SystemMetric::COUNTERS
+            .map(|metric| {
+                let k = metric.as_ref();
+                format!("ws_portal_{k} {}\n", data[k])
+            })
+            .concat()
+            .into_response();
     }
     StatusCode::FORBIDDEN.into_response()
 }
 async fn shell(State(p): State<Portal>, req: Request<Body>) -> Response {
-    if !matches!(
-        req.uri().path().split('/').nth(1),
-        Some(
-            "" | "w"
-                | "workspaces"
-                | "overview"
-                | "favorites"
-                | "servers"
-                | "activity"
-                | "settings"
-                | "admin"
-                | "administration"
-                | "org"
-                | "notifications"
-                | "organizations"
-                | "login"
-                | "setup"
-                | "system"
-        )
-    ) {
+    if !req
+        .uri()
+        .path()
+        .split('/')
+        .nth(1)
+        .is_some_and(|part| part.parse::<portal_domain::PortalPage>().is_ok())
+    {
         return StatusCode::NOT_FOUND.into_response();
     }
     let html = include_str!("../../../web/portal.html");

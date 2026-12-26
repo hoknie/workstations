@@ -38,37 +38,46 @@ import { Toggle } from "#ui/Toggle";
 import { t } from "#i18n";
 
 import { actorName, date, sectionTitle } from "#model/portal";
+import { PortalPage, SettingsPage } from "#model/portalTypes";
 
 import { download } from "#api/portal";
 
 export function PortalSettings({ ctx }) {
   const { api, route, me, prefs, preferences, entries, logout } = ctx;
-  const admin = ["administration", "org"].includes(route.page);
+  const admin = [PortalPage.Administration, PortalPage.Organization].includes(
+    route.page,
+  );
   const people = [
-    "users",
-    "groups",
-    "roles",
-    "invitations",
-    "tokens",
-    "sessions",
+    SettingsPage.Users,
+    SettingsPage.Groups,
+    SettingsPage.Roles,
+    SettingsPage.Invitations,
+    SettingsPage.Tokens,
+    SettingsPage.Sessions,
   ];
   const sections = admin
     ? [
         ...(me.admin
-          ? ["general", ...(me.team ? people : []), "backups", "system"]
+          ? [
+              SettingsPage.General,
+              ...(me.team ? people : []),
+              SettingsPage.Backups,
+              SettingsPage.System,
+            ]
           : []),
-        ...(me.audit ? ["audit"] : []),
+        ...(me.audit ? [SettingsPage.Audit] : []),
       ]
     : [
-        "profile",
-        "notifications",
-        ...(me.team ? ["sessions"] : ["organizations"]),
-        "preferences",
+        SettingsPage.Profile,
+        SettingsPage.Notifications,
+        ...(me.team ? [SettingsPage.Sessions] : [SettingsPage.Organizations]),
+        SettingsPage.Preferences,
       ];
   const page =
-    !admin && route.id === "appearance"
-      ? "profile"
-      : (route.page === "org" ? route.view : route.id) || sections[0];
+    !admin && route.id === SettingsPage.Appearance
+      ? SettingsPage.Profile
+      : (route.page === PortalPage.Organization ? route.view : route.id) ||
+        sections[0];
   const [rows, set] = useState(null);
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -76,8 +85,13 @@ export function PortalSettings({ ctx }) {
   useEffect(() => {
     if (
       !sections.includes(page) ||
-      !["audit", "backups", "system", "sessions"].includes(page) ||
-      (admin && page === "sessions")
+      ![
+        SettingsPage.Audit,
+        SettingsPage.Backups,
+        SettingsPage.System,
+        SettingsPage.Sessions,
+      ].includes(page) ||
+      (admin && page === SettingsPage.Sessions)
     )
       return;
     const controller = new AbortController();
@@ -109,24 +123,24 @@ export function PortalSettings({ ctx }) {
   );
   const title = admin ? t("portal.administration") : t("portal.settings");
   const icons = {
-    general: Settings,
-    users: Users,
-    groups: UsersRound,
-    roles: ShieldCheck,
-    invitations: Mail,
-    tokens: KeyRound,
-    sessions: Monitor,
-    backups: Archive,
-    system: Server,
-    audit: History,
-    profile: UserRound,
-    notifications: Bell,
-    organizations: Building2,
-    preferences: SlidersHorizontal,
+    [SettingsPage.General]: Settings,
+    [SettingsPage.Users]: Users,
+    [SettingsPage.Groups]: UsersRound,
+    [SettingsPage.Roles]: ShieldCheck,
+    [SettingsPage.Invitations]: Mail,
+    [SettingsPage.Tokens]: KeyRound,
+    [SettingsPage.Sessions]: Monitor,
+    [SettingsPage.Backups]: Archive,
+    [SettingsPage.System]: Server,
+    [SettingsPage.Audit]: History,
+    [SettingsPage.Profile]: UserRound,
+    [SettingsPage.Notifications]: Bell,
+    [SettingsPage.Organizations]: Building2,
+    [SettingsPage.Preferences]: SlidersHorizontal,
   };
   function navigate(section) {
     const root =
-      route.page === "org"
+      route.page === PortalPage.Organization
         ? "/org/" + encodeURIComponent(route.id)
         : "/" + route.page;
     route.go(root + "/" + section);
@@ -175,7 +189,7 @@ export function PortalSettings({ ctx }) {
           ) : (
             <>
               <h2>{sectionTitle(page)}</h2>
-              {page === "profile" && (
+              {page === SettingsPage.Profile && (
                 <>
                   <Record
                     title={me.name}
@@ -205,8 +219,10 @@ export function PortalSettings({ ctx }) {
                   {me.team && <Organizations ctx={ctx} />}
                 </>
               )}
-              {page === "organizations" && <Organizations ctx={ctx} />}
-              {page === "preferences" && (
+              {page === SettingsPage.Organizations && (
+                <Organizations ctx={ctx} />
+              )}
+              {page === SettingsPage.Preferences && (
                 <>
                   {checkbox("resetView", t("portal.alwaysOpenTheResourceList"))}
                   {checkbox("offline", t("portal.keepOffline"))}
@@ -220,10 +236,10 @@ export function PortalSettings({ ctx }) {
                   </button>
                 </>
               )}
-              {page === "notifications" && (
+              {page === SettingsPage.Notifications && (
                 <NotificationSettings ctx={ctx} run={run} busy={busy} />
               )}
-              {page === "sessions" &&
+              {page === SettingsPage.Sessions &&
                 rows?.map((row) => (
                   <Record
                     key={row.id}
@@ -250,7 +266,7 @@ export function PortalSettings({ ctx }) {
                     </button>
                   </Record>
                 ))}
-              {page === "backups" && (
+              {page === SettingsPage.Backups && (
                 <>
                   <button
                     disabled={busy || !!error?.reauth}
@@ -288,16 +304,18 @@ export function PortalSettings({ ctx }) {
                   ))}
                 </>
               )}
-              {page === "system" && rows && <SystemInfo data={rows} />}
-              {page === "audit" && rows && (
+              {page === SettingsPage.System && rows && (
+                <SystemInfo data={rows} />
+              )}
+              {page === SettingsPage.Audit && rows && (
                 <Audit rows={rows} entries={entries} />
               )}
               {!error &&
                 rows?.length === 0 &&
-                ["sessions", "backups"].includes(page) && (
-                  <EmptyState>{t("common.noEntries")}</EmptyState>
-                )}
-              {page === "general" && <PortalConfig ctx={ctx} />}
+                [SettingsPage.Sessions, SettingsPage.Backups].includes(
+                  page,
+                ) && <EmptyState>{t("common.noEntries")}</EmptyState>}
+              {page === SettingsPage.General && <PortalConfig ctx={ctx} />}
             </>
           )}
         </section>

@@ -5,7 +5,10 @@ import { iconFor } from "#features/resources/icons";
 
 import { t } from "#i18n";
 
+import { Tone } from "#model/appearance";
+import { Op } from "#model/operations";
 import { actionName, date } from "#model/portal";
+import { DrawerKind, Risk } from "#model/portalTypes";
 import { mutable } from "#model/workspace";
 
 export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
@@ -61,7 +64,11 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
           aria-label={t("portal.workspaceOptions")}
           aria-haspopup="dialog"
           onClick={(event) =>
-            ctx.show({ type: "options", entry: e, anchor: event.currentTarget })
+            ctx.show({
+              type: DrawerKind.Options,
+              entry: e,
+              anchor: event.currentTarget,
+            })
           }
         >
           <Ellipsis />
@@ -73,12 +80,12 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
           className={
             "phase " +
             (unavailable
-              ? "red"
+              ? Tone.Red
               : !e.data
-                ? "gray"
+                ? Tone.Gray
                 : e.problems
-                  ? "orange"
-                  : "green")
+                  ? Tone.Orange
+                  : Tone.Green)
           }
         >
           <i />
@@ -92,7 +99,7 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
         </span>
         {e.environment && (
           <span
-            className={e.criticality === "high" ? "phase red" : "phase gray"}
+            className={e.criticality === Risk.High ? "phase red" : "phase gray"}
           >
             {e.environment}
           </span>
@@ -129,7 +136,7 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
                   actionName(e.operation.action)
                 : e.services.some(mutable) ||
                     e.data?.allowed?.some((v) =>
-                      ["start", "stop", "restart"].includes(v),
+                      [Op.Start, Op.Stop, Op.Restart].includes(v),
                     )
                   ? t("portal.canControlServices")
                   : t("common.readOnly")}

@@ -1,5 +1,7 @@
 import { Graph, layout } from "@dagrejs/dagre";
 
+import { ResourceKind } from "#model/resources";
+
 const width = 188;
 const height = 78;
 
@@ -58,7 +60,7 @@ export function buildDiagram(topology) {
   }
   const columns = new Map();
   for (const [name, , , kind] of entries) {
-    const col = kind === "docker" ? 1 + rank(name) : -rank(name);
+    const col = kind === ResourceKind.Docker ? 1 + rank(name) : -rank(name);
     if (!columns.has(col)) columns.set(col, []);
     columns.get(col).push(ids.get(name));
   }

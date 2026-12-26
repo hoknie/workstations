@@ -14,14 +14,16 @@ import {
 
 import { t } from "#i18n";
 
+import { Tone } from "#model/appearance";
 import { sectionTitle } from "#model/portal";
+import { PortalPage } from "#model/portalTypes";
 
 const pages = [
-  ["overview", LayoutDashboard],
-  ["favorites", Star],
-  ["workspaces", PanelsTopLeft],
-  ["servers", Server],
-  ["activity", Activity],
+  [PortalPage.Overview, LayoutDashboard],
+  [PortalPage.Favorites, Star],
+  [PortalPage.Workspaces, PanelsTopLeft],
+  [PortalPage.Servers, Server],
+  [PortalPage.Activity, Activity],
 ];
 export function PortalNav({ ctx, close }) {
   const {
@@ -44,7 +46,7 @@ export function PortalNav({ ctx, close }) {
       key={section}
       title={sectionTitle(section)}
       aria-current={section === page ? "page" : undefined}
-      onClick={() => go(section === "overview" ? "/" : "/" + section)}
+      onClick={() => go(section === PortalPage.Overview ? "/" : "/" + section)}
     >
       <Icon />
       <span>{sectionTitle(section)}</span>
@@ -53,7 +55,9 @@ export function PortalNav({ ctx, close }) {
   const link = (e) => (
     <button
       key={e.id}
-      aria-current={page === "w" && id === e.id ? "page" : undefined}
+      aria-current={
+        page === PortalPage.Workspace && id === e.id ? "page" : undefined
+      }
       title={e.name}
       onClick={() => {
         close();
@@ -62,7 +66,13 @@ export function PortalNav({ ctx, close }) {
     >
       <i
         className={
-          e.offline ? "red" : e.problems ? "orange" : e.data ? "green" : "gray"
+          e.offline
+            ? Tone.Red
+            : e.problems
+              ? Tone.Orange
+              : e.data
+                ? Tone.Green
+                : Tone.Gray
         }
       />
       <span>{e.name}</span>
@@ -113,8 +123,9 @@ export function PortalNav({ ctx, close }) {
           ))}
       </div>
       <div>
-        {item(["settings", Settings])}
-        {(me.admin || me.audit) && item(["administration", ShieldCheck])}
+        {item([PortalPage.Settings, Settings])}
+        {(me.admin || me.audit) &&
+          item([PortalPage.Administration, ShieldCheck])}
         <button
           className="pt-account"
           onClick={() => go("/settings/profile")}

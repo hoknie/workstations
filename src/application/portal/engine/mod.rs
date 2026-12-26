@@ -18,3 +18,5 @@ mod tests;
 pub(crate) use agent::join;
 pub(crate) use dispatch::{cancel, execute, preflight};
 pub(crate) use routes::routes;
+mod ticket_kind;
+pub use ticket_kind::TicketKind;

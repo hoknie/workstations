@@ -1,6 +1,9 @@
 use super::{Actor, credentials::hash, oidc};
+use crate::portal::audit_event::AuditEvent;
+use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Portal, now};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use infrastructure::portal::private_write;
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
@@ -8,7 +11,7 @@ use subtle::ConstantTimeEq;
 async fn authorize(p: &Portal, code: &str) -> Result<()> {
     ensure!(p.team, "not an organization");
     let state =
-        p.db.get("bootstrap", "owner")
+        p.db.get(RecordKind::Bootstrap, "owner")
             .await?
             .context("missing bootstrap")?;
     let expected = state["digest"].as_str().context("invalid bootstrap")?;
@@ -53,11 +56,21 @@ pub(super) async fn configure(p: &Portal, input: &Value) -> Result<Value> {
     if let Some(secret) = raw["client_secret"].as_str().filter(|s| !s.is_empty()) {
         cfg["client_secret"] = json!(p.save_secret(secret)?);
     }
-    p.audit(&Actor::root(), "bootstrap", "oidc", "requested")
-        .await?;
+    p.audit(
+        &Actor::root(),
+        AuditEvent::Bootstrap,
+        "oidc",
+        AuditOutcome::Requested,
+    )
+    .await?;
     let ciphertext = p.db.encrypt("oidc", &serde_json::to_vec(&cfg)?)?;
     private_write(&path, ciphertext.as_bytes())?;
-    p.audit(&Actor::root(), "bootstrap", "oidc", "succeeded")
-        .await?;
+    p.audit(
+        &Actor::root(),
+        AuditEvent::Bootstrap,
+        "oidc",
+        AuditOutcome::Succeeded,
+    )
+    .await?;
     Ok(json!({"configured":true,"redirect_uri":redirect}))
 }

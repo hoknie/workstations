@@ -5,6 +5,7 @@ use infrastructure::{
     runtime::Runtime,
 };
 use std::hash::{DefaultHasher, Hash, Hasher};
+use workspaces::ControlMethod;
 use workspaces::Diagnostic;
 use workspaces::Resource;
 
@@ -23,7 +24,7 @@ impl<'a> Session<'a> {
             .resolve(r)
             .map_err(|e| Diagnostic::from_error(&e).at(&r.name))?;
         ensure!(
-            r.placement.method != "local" || env.ssh.is_none(),
+            r.placement.method != ControlMethod::Local || env.ssh.is_none(),
             Diagnostic::ssh_local_unsupported().at(&r.name)
         );
         Ok(Runtime {

@@ -1,6 +1,7 @@
 use super::registration;
 use crate::portal::{Portal, backup, operations, registry, server, tls};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use serde_json::Value;
 use std::{
     fs,
@@ -31,8 +32,11 @@ pub(super) async fn control(home: &Path, command: &str) -> Result<String> {
     .await?
 }
 pub(super) async fn stop(home: &Path) -> Result<()> {
-    if let Ok(reply) = control(home, "stop").await {
-        ensure!(reply == "stopping", "portal busy");
+    if let Ok(reply) = control(home, super::PortalCommand::Stop.as_ref()).await {
+        ensure!(
+            reply == super::PortalReply::Stopping.as_ref(),
+            "portal busy"
+        );
         for _ in 0..100 {
             if !socket(home).exists() {
                 return Ok(());
@@ -44,7 +48,7 @@ pub(super) async fn stop(home: &Path) -> Result<()> {
     Ok(())
 }
 pub(super) async fn background(home: &Path, path: &Path, team: bool, port: u16) -> Result<String> {
-    if let Ok(url) = control(home, "link").await {
+    if let Ok(url) = control(home, super::PortalCommand::Link.as_ref()).await {
         return Ok(url);
     }
     let mut cmd = Command::new(std::env::current_exe()?);
@@ -62,7 +66,7 @@ pub(super) async fn background(home: &Path, path: &Path, team: bool, port: u16) 
         .process_group(0)
         .spawn()?;
     for _ in 0..150 {
-        if let Ok(link) = control(home, "link").await {
+        if let Ok(link) = control(home, super::PortalCommand::Link.as_ref()).await {
             return Ok(link);
         }
         ensure!(
@@ -127,12 +131,12 @@ pub(super) async fn foreground(
     };
     println!("{link}");
     if team
-        && p.db.list("users").await?.is_empty()
+        && p.db.list(RecordKind::Users).await?.is_empty()
         && p.cfg["users"].as_array().is_none_or(|v| v.is_empty())
-        && p.db.get("meta", "bootstrapped").await?.is_none()
+        && p.db.get(RecordKind::Meta, "bootstrapped").await?.is_none()
     {
         let setup = crate::portal::access::bootstrap(&p).await?;
-        p.db.put("meta", "bootstrapped", &serde_json::json!(true))
+        p.db.put(RecordKind::Meta, "bootstrapped", &serde_json::json!(true))
             .await?;
         if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
             println!("One-time setup: {setup}");
@@ -154,21 +158,21 @@ pub(super) async fn foreground(
                 if !matches!(timeout(Duration::from_secs(1), read).await, Ok(Ok(_))) {
                     continue;
                 }
-                let response = match command.as_str() {
-                    "url" => &url,
-                    "link" => &link,
-                    "stop" => {
-                        if p.db.list("operation").await?.iter().any(|v| text(&v["status"]) == "running") {
-                            "busy"
+                let response = match command.parse::<super::PortalCommand>() {
+                    Ok(super::PortalCommand::Url) => &url,
+                    Ok(super::PortalCommand::Link) => &link,
+                    Ok(super::PortalCommand::Stop) => {
+                        if p.db.list(RecordKind::Operation).await?.iter().any(|v| text(&v["status"]) == portal_domain::OperationStatus::Running.as_ref()) {
+                            super::PortalReply::Busy.as_ref()
                         } else {
                             p.shutdown.notify_one();
-                            "stopping"
+                            super::PortalReply::Stopping.as_ref()
                         }
                     }
-                    s if !team && s.starts_with("register ") => {
-                        if registration::register(&p, &s[9..]).await.is_ok() { "ok" } else { "failed" }
+                    Err(_) if !team && command.starts_with("register ") => {
+                        if registration::register(&p, &command[9..]).await.is_ok() { super::PortalReply::Ok.as_ref() } else { super::PortalReply::Failed.as_ref() }
                     }
-                    _ => "unsupported",
+                    _ => super::PortalReply::Unsupported.as_ref(),
                 };
                 let _ = io.write_all(response.as_bytes()).await;
             }

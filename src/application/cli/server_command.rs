@@ -1,4 +1,5 @@
 use super::{admin_args::AdminArgs, token_command::TokenCommand};
+use crate::cases::servers::ServerAction;
 
 #[derive(clap::Subcommand)]
 pub(super) enum ServerCommand {
@@ -20,11 +21,14 @@ impl From<ServerCommand> for AdminArgs {
         use ServerCommand::*;
         let mut args = Self::default();
         args.task = match command {
-            Status => "status",
-            Enable => "enable",
-            Disable => "disable",
-            Reset => "reset",
-            Token(TokenCommand::List) => "list",
+            Status => ServerAction::Status,
+            Enable => ServerAction::Enable,
+            Disable => ServerAction::Disable,
+            Reset => ServerAction::Reset,
+            Token(TokenCommand::List) => {
+                args.list = true;
+                ServerAction::Status
+            }
             Token(TokenCommand::Generate {
                 name,
                 grants,
@@ -35,14 +39,13 @@ impl From<ServerCommand> for AdminArgs {
                 args.grants = grants;
                 args.ttl_seconds = ttl_seconds;
                 args.status_only = status_only;
-                "generate"
+                ServerAction::Generate
             }
             Token(TokenCommand::Revoke { name }) => {
                 args.name = name;
-                "revoke"
+                ServerAction::Revoke
             }
-        }
-        .into();
+        };
         args
     }
 }

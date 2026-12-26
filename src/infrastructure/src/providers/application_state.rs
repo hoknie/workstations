@@ -15,14 +15,19 @@ pub struct ApplicationState {
     pub config: Value,
     pub paths: super::paths::Paths,
     pub vars: Vars,
-    pub mode: String,
+    pub mode: workspaces::RunMode,
     pub preview: bool,
     pub profile: String,
     pub store: LocalSelection,
 }
 
 impl ApplicationState {
-    pub fn load(path: &Path, profile: Option<String>, mode: String, vars: Vars) -> Result<Self> {
+    pub fn load(
+        path: &Path,
+        profile: Option<String>,
+        mode: workspaces::RunMode,
+        vars: Vars,
+    ) -> Result<Self> {
         let (path, config) = if path == Path::new(EXAMPLE) {
             (path.to_owned(), config::example()?)
         } else {
@@ -56,7 +61,7 @@ impl ApplicationState {
         } else {
             profile
         };
-        Workspace::resolve(&config, &profile, &mode)?;
+        Workspace::resolve(&config, &profile, mode)?;
         Ok(Self {
             config,
             paths: super::paths::Paths {

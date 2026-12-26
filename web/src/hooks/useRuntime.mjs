@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { Op } from "#model/operations";
+
 export function useRuntime(workspace, name) {
   const { socket, online, data, activeJob } = workspace;
   const [result, setResult] = useState(null);
@@ -9,7 +11,7 @@ export function useRuntime(workspace, name) {
     if (!online || activeJob) return;
     let current = true;
     socket.current
-      .request({ action: "runtime", names: [name], profile })
+      .request({ action: Op.Runtime, names: [name], profile })
       .then((info) => {
         if (current) setResult({ info });
       })

@@ -1,6 +1,7 @@
 use super::{Options, action::Action, config, lifecycle, registration};
 use crate::portal::{Actor, Portal, access, backup, engine, history, organizations};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use workspaces::text;
@@ -20,15 +21,17 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
     let explicit = custom.is_some();
     let (home, path) = config::paths(custom, team)?;
     match &action {
-        Action::Init => return config::setup(&path, "init"),
-        Action::Config { action } => return config::setup(&path, action),
+        Action::Init => return config::init(&path),
+        Action::Config { action } => return config::setup(&path, *action),
         Action::Join {
             url,
             workspace,
             token,
         } => return engine::join(url, workspace, token.as_deref()).await,
         Action::Status => {
-            let url = lifecycle::control(&home, "url").await.ok();
+            let url = lifecycle::control(&home, super::PortalCommand::Url.as_ref())
+                .await
+                .ok();
             return config::output(json!({"running":url.is_some(),"url":url}), json);
         }
         Action::Stop => return lifecycle::stop(&home).await,
@@ -58,7 +61,7 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         println!("{url}");
         return Ok(());
     }
-    let url = if let Ok(s) = lifecycle::control(&home, "url").await {
+    let url = if let Ok(s) = lifecycle::control(&home, super::PortalCommand::Url.as_ref()).await {
         s.trim_end_matches('/').to_string()
     } else {
         lifecycle::origin(&cfg, (std::net::Ipv4Addr::LOCALHOST, port).into())?
@@ -73,7 +76,7 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         } => organizations::session(&p, &id, Some(&code)).await?,
         Action::Login { id, code: None } => {
             let org =
-                p.db.get("organization", &id)
+                p.db.get(RecordKind::Organization, &id)
                     .await?
                     .context("unknown organization")?;
             json!({"url":text(&org["url"])})
@@ -91,8 +94,8 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
             json!({"restored":true})
         }
         Action::Audit { format } => {
-            let list = history::list(&p, &Actor::root(), "audit").await?;
-            if format == "csv" {
+            let list = history::list(&p, &Actor::root(), portal_domain::HistoryKind::Audit).await?;
+            if format == super::AuditFormat::Csv {
                 let cols = ["created", "actor", "target", "action", "outcome"];
                 println!("{}", cols.join(","));
                 for row in workspaces::items(&list) {
@@ -102,11 +105,13 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
             }
             list
         }
-        Action::User(v) => registration::manage(&p, "users", v).await?,
-        Action::Group(v) => registration::manage(&p, "groups", v).await?,
-        Action::Role(v) => registration::manage(&p, "roles", v).await?,
-        Action::Token(v) => registration::manage(&p, "tokens", v).await?,
-        Action::Invitation(v) => registration::manage(&p, "invitations", v).await?,
+        Action::User(v) => registration::manage(&p, access::AdminKind::Users, v).await?,
+        Action::Group(v) => registration::manage(&p, access::AdminKind::Groups, v).await?,
+        Action::Role(v) => registration::manage(&p, access::AdminKind::Roles, v).await?,
+        Action::Token(v) => registration::manage(&p, access::AdminKind::Tokens, v).await?,
+        Action::Invitation(v) => {
+            registration::manage(&p, access::AdminKind::Invitations, v).await?
+        }
         _ => unreachable!(),
     };
     config::output(result, json)

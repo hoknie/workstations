@@ -6,6 +6,9 @@ import { EmptyState } from "#ui/EmptyState";
 
 import { t } from "#i18n";
 
+import { PermissionAction } from "#model/accessTypes";
+import { Tone } from "#model/appearance";
+import { JobStatus } from "#model/operations";
 import { actionName, actorName, date, openStatuses } from "#model/portal";
 
 export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
@@ -51,11 +54,11 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
         >
           <i
             className={
-              o.status === "succeeded"
-                ? "green"
+              o.status === JobStatus.Succeeded
+                ? Tone.Green
                 : openStatuses.includes(o.status)
-                  ? "orange"
-                  : "red"
+                  ? Tone.Orange
+                  : Tone.Red
             }
           />
           <strong>
@@ -90,18 +93,21 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
                   onChange={(e) => setReason(e.target.value)}
                 />
               </label>
-              {active.status === "awaiting_approval" &&
+              {active.status === JobStatus.AwaitingApproval &&
                 active.actor !== ctx.me.id && (
                   <button
                     disabled={pending}
                     className="primary"
-                    onClick={() => send("approve")}
+                    onClick={() => send(PermissionAction.Approve)}
                   >
                     <Check />
                     {t("portal.approve")}
                   </button>
                 )}
-              <button disabled={pending} onClick={() => send("cancel")}>
+              <button
+                disabled={pending}
+                onClick={() => send(PermissionAction.Cancel)}
+              >
                 <OctagonX />
                 {t("common.cancel")}
               </button>

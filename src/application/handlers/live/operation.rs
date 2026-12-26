@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{SystemTime, UNIX_EPOCH};
+use workspaces::Stage;
 
 pub(super) struct Operation {
     pub(super) id: String,
@@ -25,7 +26,7 @@ impl Operation {
 
     pub(super) fn include_stages(summary: &mut Value, history: &[Value]) {
         let mut stages = serde_json::Map::new();
-        for event in history.iter().filter(|e| e["stage"] != "log") {
+        for event in history.iter().filter(|e| e["stage"] != Stage::Log.as_ref()) {
             if let Some(resource) = event["resource"].as_str() {
                 stages.insert(
                     resource.to_owned(),
@@ -35,8 +36,16 @@ impl Operation {
         }
         if summary["legacy"] == true {
             summary["names"] = json!(stages.keys().collect::<Vec<_>>());
-            summary["cancelled"] = json!(stages.values().any(|e| e["stage"] == "cancelled"));
-            if let Some(failed) = history.iter().rev().find(|e| e["stage"] == "failed") {
+            summary["cancelled"] = json!(
+                stages
+                    .values()
+                    .any(|e| e["stage"] == Stage::Cancelled.as_ref())
+            );
+            if let Some(failed) = history
+                .iter()
+                .rev()
+                .find(|e| e["stage"] == Stage::Failed.as_ref())
+            {
                 summary["error"] = failed["message"].clone();
             }
         }

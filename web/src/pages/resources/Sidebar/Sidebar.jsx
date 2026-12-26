@@ -15,6 +15,7 @@ import { ProfileSelector } from "#features/resources/ProfileSelector";
 
 import { t } from "#i18n";
 
+import { ResourceKind } from "#model/resources";
 import { groups } from "#model/workspace";
 
 import "./Sidebar.css";
@@ -85,7 +86,7 @@ export function Sidebar({ workspace, selection, choices }) {
           <h3>{t("common.resources")}</h3>
           {Object.entries(groups).map(([kind, title]) => {
             const options = choices.filter((item) => item.kind === kind);
-            const Icon = kind === "app" ? Boxes : Server;
+            const Icon = kind === ResourceKind.App ? Boxes : Server;
             const count = options.filter((o) => picks.includes(o.key)).length;
             return (
               <details key={kind}>

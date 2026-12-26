@@ -2,14 +2,17 @@ use super::{report::Report, session::Session};
 use anyhow::{Result, ensure};
 use infrastructure::{progress, runtime::Runtime};
 use std::collections::{BTreeMap, BTreeSet};
+use workspaces::Operation as Op;
+use workspaces::Stage;
 use workspaces::{Diagnostic, Resource, fields};
+use workspaces::{Health, Readiness, ResourceState};
 
 impl<'a> Session<'a> {
     fn prepare(&self, r: &'a Resource, dependency: bool) -> Result<Runtime<'a>> {
         if dependency && !r.placement.readonly {
             ensure!(
-                r.permits("start"),
-                Diagnostic::operation_denied("start").at(&r.name)
+                r.permits(Op::Start),
+                Diagnostic::operation_denied(Op::Start).at(&r.name)
             )
         }
         let rt = self.runtime(r)?;
@@ -20,7 +23,7 @@ impl<'a> Session<'a> {
             )
         }
         if r.placement.readonly {
-            rt.wait("available")?
+            rt.wait(Readiness::Available)?
         }
         Ok(rt)
     }
@@ -38,14 +41,15 @@ impl<'a> Session<'a> {
             progress::check()?;
             let dependency = !roots.contains(name);
             if !dependency {
-                progress::emit(name, "preparing", Diagnostic::checking_settings());
+                progress::emit(name, Stage::Preparing, Diagnostic::checking_settings());
             }
             let resource = ws.get(name)?;
             if resource.placement.remote {
                 if required.contains(name) {
                     let (state, health) = self.env.peers.status(resource)?;
                     ensure!(
-                        state == "running" && matches!(health, "" | "healthy"),
+                        state == ResourceState::Running
+                            && matches!(health, Health::Unchecked | Health::Healthy),
                         Diagnostic::remote_dependency_unavailable().at(name)
                     );
                     let published = self.env.peers.endpoints(resource);
@@ -55,7 +59,7 @@ impl<'a> Session<'a> {
                         Diagnostic::remote_endpoint_missing().at(name)
                     );
                 }
-                progress::emit(name, "done", Diagnostic::remote_verified());
+                progress::emit(name, Stage::Done, Diagnostic::remote_verified());
                 continue;
             }
             let prepared = self.prepare(resource, dependency).and_then(|rt| {
@@ -63,7 +67,7 @@ impl<'a> Session<'a> {
                     if rt.fully_running()? {
                         reused.insert(name.clone());
                     } else {
-                        progress::emit(name, "queued", Diagnostic::queued());
+                        progress::emit(name, Stage::Queued, Diagnostic::queued());
                     }
                 }
                 Ok(rt)
@@ -71,16 +75,16 @@ impl<'a> Session<'a> {
             match prepared {
                 Ok(rt) => {
                     if rt.r.placement.readonly {
-                        progress::emit(name, "done", Diagnostic::resource_available());
+                        progress::emit(name, Stage::Done, Diagnostic::resource_available());
                     }
                     runners.insert(name.clone(), rt);
                 }
                 Err(_) if !required.contains(name) => {
-                    progress::emit(name, "failed", Diagnostic::optional_unavailable());
+                    progress::emit(name, Stage::Failed, Diagnostic::optional_unavailable());
                     lines.record(name, Diagnostic::outcome_optional_unavailable())
                 }
                 Err(e) => {
-                    progress::emit(name, "failed", Diagnostic::from_error(&e));
+                    progress::emit(name, Stage::Failed, Diagnostic::from_error(&e));
                     return Err(e);
                 }
             }

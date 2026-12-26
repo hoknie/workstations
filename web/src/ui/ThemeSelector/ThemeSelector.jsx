@@ -6,16 +6,22 @@ import { ThemeContext } from "#ui/ThemeProvider";
 
 import { t } from "#i18n";
 
+import { Theme } from "#model/appearance";
+
 import "./ThemeSelector.css";
 
-const icons = { system: Monitor, light: Sun, dark: Moon };
+const icons = {
+  [Theme.System]: Monitor,
+  [Theme.Light]: Sun,
+  [Theme.Dark]: Moon,
+};
 
 export function ThemeSelector() {
   const { theme, chooseTheme } = useContext(ThemeContext);
   const labels = {
-    system: t("common.system"),
-    light: t("common.light"),
-    dark: t("common.dark"),
+    [Theme.System]: t("common.system"),
+    [Theme.Light]: t("common.light"),
+    [Theme.Dark]: t("common.dark"),
   };
   return (
     <Select

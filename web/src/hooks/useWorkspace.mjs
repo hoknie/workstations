@@ -6,8 +6,10 @@ import { useNamedJob } from "#hooks/useNamedJob";
 
 import { t } from "#i18n";
 
+import { OutputPhase } from "#model/appearance";
 import { cleanOutput } from "#model/logs";
 import { append, formatTitle, operation } from "#model/operation";
+import { Op, SocketEvent } from "#model/operations";
 import { labels } from "#model/status";
 
 import { connect } from "#api/socket";
@@ -77,7 +79,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     try {
       snapshot(
         await socket.current.request({
-          action: "status",
+          action: Op.Status,
           names: [],
           profile: portal && !manual ? undefined : next,
         }),
@@ -102,7 +104,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     }
     const client = (portal?.connect || connect)(token, (event) => {
       switch (event.type) {
-        case "ready": {
+        case SocketEvent.Ready: {
           flush();
           setActivity(event.activity ?? []);
           setOnline(true);
@@ -146,12 +148,12 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
           refresh(false, event.active?.profile ?? null);
           break;
         }
-        case "disconnected":
+        case SocketEvent.Disconnected:
           flush();
           setOnline(false);
           setError(event.error);
           break;
-        case "started":
+        case SocketEvent.Started:
           flush();
           setJob((old) =>
             old?.submitting && old.id === event.requestId
@@ -159,16 +161,16 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
               : operation(event),
           );
           break;
-        case "progress":
+        case SocketEvent.Progress:
           if (!batch.length) frame = requestAnimationFrame(flush);
           batch.push(event);
           if (batch.length >= 400) flush();
           break;
-        case "finished":
+        case SocketEvent.Finished:
           flush();
           setActivity(event.activity ?? []);
           setRecovered(null);
-          if (event.action === "switch") refresh(true, null);
+          if (event.action === Op.Switch) refresh(true, null);
           else if (!busy.current) refresh();
           setJob((old) =>
             old?.id === event.id
@@ -183,20 +185,20 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
               : old,
           );
           break;
-        case "admin_changed":
+        case SocketEvent.AdminChanged:
           setAdminChange((previous) => ({
             tokenRevision: event.token_revision ?? previous.tokenRevision,
           }));
           break;
-        case "bindings_changed":
+        case SocketEvent.BindingsChanged:
           setBindingRevision((revision) => revision + 1);
           break;
-        case "status":
+        case SocketEvent.Status:
           if (event.error) setError(event.error);
           else if (portal || profile.current === event.data?.profile)
             snapshot(event.data);
           break;
-        case "logs":
+        case SocketEvent.Logs:
           if (watcher.current === event.id)
             showLogs(event.id, event.data, event.error);
           break;
@@ -212,7 +214,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     const operation = job.id;
     setJob((old) => ({ ...old, cancelling: true, cancelError: "" }));
     try {
-      await socket.current.request({ action: "cancel", operation, names: [] });
+      await socket.current.request({ action: Op.Cancel, operation, names: [] });
     } catch (e) {
       setJob((old) =>
         old?.id === operation
@@ -239,13 +241,13 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
       name: data.services.find((r) => r.name === id)?.title || id,
     }));
     const target = targets.map((row) => row.name).join(", ");
-    if (action === "logs") {
+    if (action === Op.Logs) {
       setResult({
         id: crypto.randomUUID(),
         title: { key: "common.logs", target },
         names,
         action,
-        phase: "common.inProgress",
+        phase: OutputPhase.Pending,
         output: "",
       });
       setPanel(OUTPUT);
@@ -257,13 +259,13 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
       name: task?.name,
       target: target || data.target,
       profiles:
-        action === "switch" ? [profile.current, nextProfile] : undefined,
+        action === Op.Switch ? [profile.current, nextProfile] : undefined,
     };
-    if (!portal && (task || action === "down" || (batch && !confirmed))) {
+    if (!portal && (task || action === Op.Down || (batch && !confirmed))) {
       const accepted = await confirmation.ask({
         title: task
           ? formatTitle(title) + "?"
-          : action === "down"
+          : action === Op.Down
             ? t("operations.stopConfirmation")
             : t("common.actionOnTarget", {
                 action: t(labels[action]),
@@ -277,7 +279,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     busy.current = true;
     setPending(title);
     const id = crypto.randomUUID();
-    selectionRequest.current = batch || action === "down" ? id : null;
+    selectionRequest.current = batch || action === Op.Down ? id : null;
     setJob({
       ...operation({ id, action, names, profile: profile.current }),
       title,
@@ -319,7 +321,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     } finally {
       busy.current = false;
       setPending("");
-      if (action !== "switch") refresh();
+      if (action !== Op.Switch) refresh();
     }
   }
   async function bind(name, binding) {
@@ -330,7 +332,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     try {
       snapshot(
         await socket.current.request({
-          action: "bind",
+          action: Op.Bind,
           names: [name],
           profile: profile.current,
           binding,
@@ -370,7 +372,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     refresh,
     cancel,
     run,
-    forceStop: (names) => run("stop", names, { force: true }),
+    forceStop: (names) => run(Op.Stop, names, { force: true }),
     bind,
     disabled,
   };

@@ -54,7 +54,7 @@ pub(super) fn visible(
         if actions.iter().any(|op| op == Action::Start.as_ref()) {
             actions.push(Op::Up.as_ref().into());
         }
-        if !legacy && row["state"] != "preview" {
+        if !legacy && row["state"] != workspaces::ResourceState::Preview.as_ref() {
             for op in [
                 Action::Bind,
                 Action::Runtime,
@@ -66,9 +66,9 @@ pub(super) fn visible(
                     && (op != Action::Reveal
                         || (actor.recent() && can(&id, Action::Variables.as_ref())))
                     && (op != Action::ForceStop
-                        || (row["control"] != "api"
+                        || (row["control"] != workspaces::ControlMethod::API
                             && actions.iter().any(|o| o == Action::Stop.as_ref())))
-                    && (row["control"] != "api" || op == Action::Bind)
+                    && (row["control"] != workspaces::ControlMethod::API || op == Action::Bind)
                 {
                     actions.push(op.as_ref().into());
                 }

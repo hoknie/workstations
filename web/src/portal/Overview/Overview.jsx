@@ -19,7 +19,9 @@ import { WorkspaceCard } from "#portal/WorkspaceCard";
 
 import { t } from "#i18n";
 
+import { Tone } from "#model/appearance";
 import { pathFor } from "#model/portal";
+import { DrawerKind, PortalPage } from "#model/portalTypes";
 import { filters } from "#model/status";
 
 // These IDs are persisted in existing user preferences.
@@ -44,24 +46,24 @@ export function Overview({ ctx, entries }) {
           .map((s) => ({ entry: e, service: s })),
   );
   const stats = [
-    [LayoutGrid, t("common.workspaces"), entries.length, "gray"],
+    [LayoutGrid, t("common.workspaces"), entries.length, Tone.Gray],
     [
       Box,
       t("common.resources"),
       entries.reduce((a, e) => a + e.services.length, 0),
-      "green",
+      Tone.Green,
     ],
     [
       TriangleAlert,
       t("common.problems"),
       issues.filter((i) => i.service).length,
-      "orange",
+      Tone.Orange,
     ],
     [
       CloudOff,
       t("state.offline"),
       entries.filter((e) => e.offline).length,
-      "red",
+      Tone.Red,
     ],
   ];
   const favorites = entries.filter((e) => prefs.favorites?.includes(e.id));
@@ -119,8 +121,11 @@ export function Overview({ ctx, entries }) {
               ))}
             </div>
           </details>
-          {me.admin && route.page !== "org" && (
-            <button className="primary" onClick={() => show({ type: "edit" })}>
+          {me.admin && route.page !== PortalPage.Organization && (
+            <button
+              className="primary"
+              onClick={() => show({ type: DrawerKind.Edit })}
+            >
               <Plus />
               {t("portal.addWorkspace")}
             </button>
@@ -148,8 +153,8 @@ export function Overview({ ctx, entries }) {
           <h2>{t("portal.yourWorkspaceDirectory")}</h2>
           <p>{me.team ? t("portal.emptyTeam") : t("portal.welcome")}</p>
           <div className="controls">
-            {me.admin && route.page !== "org" && (
-              <button onClick={() => show({ type: "edit" })}>
+            {me.admin && route.page !== PortalPage.Organization && (
+              <button onClick={() => show({ type: DrawerKind.Edit })}>
                 <Plus />
                 {t("portal.addWorkspace")}
               </button>
@@ -218,7 +223,11 @@ export function Overview({ ctx, entries }) {
                             key={JSON.stringify([entry.id, service?.name])}
                             onClick={() =>
                               route.go(
-                                pathFor(entry.id, "resources", service?.name),
+                                pathFor(
+                                  entry.id,
+                                  PortalPage.Resources,
+                                  service?.name,
+                                ),
                               )
                             }
                           >

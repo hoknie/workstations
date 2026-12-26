@@ -6,7 +6,7 @@ use std::{fmt, io::ErrorKind};
 /// stays local, including details supplied by the OS or third-party libraries.
 #[derive(Clone, Debug, Serialize)]
 pub struct Diagnostic {
-    pub code: &'static str,
+    pub code: DiagnosticCode,
     pub params: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cause: Option<Box<Self>>,
@@ -59,10 +59,13 @@ impl Diagnostic {
 // Constructor names are stable wire codes. The format literal is for the CLI.
 macro_rules! diagnostics {
     ($($code:ident($($param:ident),*) => $text:literal;)*) => {
+        #[allow(non_camel_case_types)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, strum::AsRefStr)]
+        pub enum DiagnosticCode { $($code,)* }
         impl Diagnostic {
             $(pub fn $code($($param: impl fmt::Display + Serialize),*) -> Self {
                 Self {
-                    code: stringify!($code),
+                    code: DiagnosticCode::$code,
                     params: json!({$((stringify!($param)): $param),*}),
                     cause: None,
                     english: format_args!($text, $($param = $param),*).to_string(),

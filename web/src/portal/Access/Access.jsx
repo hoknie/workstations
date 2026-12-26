@@ -20,7 +20,9 @@ import { Toggle } from "#ui/Toggle";
 
 import { t } from "#i18n";
 
+import { AccessSource, AdminAction, BuiltinRole } from "#model/accessTypes";
 import { date, sectionTitle } from "#model/portal";
+import { SettingsPage } from "#model/portalTypes";
 
 export function Access({ ctx, kind }) {
   const { api } = ctx;
@@ -40,14 +42,14 @@ export function Access({ ctx, kind }) {
       .catch((e) => fail(e));
     return () => c.abort();
   }, [revision]);
-  const token = kind === "tokens",
-    invitation = kind === "invitations",
-    session = kind === "sessions",
-    role = kind === "roles",
-    group = kind === "groups";
+  const token = kind === SettingsPage.Tokens,
+    invitation = kind === SettingsPage.Invitations,
+    session = kind === SettingsPage.Sessions,
+    role = kind === SettingsPage.Roles,
+    group = kind === SettingsPage.Groups;
   function open(row) {
     create(!row);
-    edit(row || (role ? { grants: [] } : { roles: [] }));
+    edit(row || (role ? { grants: [] } : { [SettingsPage.Roles]: [] }));
     result(null);
     fail("");
     remove(false);
@@ -57,7 +59,7 @@ export function Access({ ctx, kind }) {
     try {
       const response = await api("/admin", { kind, action, value });
       fail("");
-      if (action === "effective") result(response);
+      if (action === AdminAction.Effective) result(response);
       else {
         reveal(response.secret || response.link || null);
         edit(null);
@@ -70,39 +72,41 @@ export function Access({ ctx, kind }) {
     }
   }
   const icon = {
-    invitations: Mail,
-    groups: UsersRound,
-    tokens: KeyRound,
-    sessions: Monitor,
-    roles: ShieldCheck,
+    [SettingsPage.Invitations]: Mail,
+    [SettingsPage.Groups]: UsersRound,
+    [SettingsPage.Tokens]: KeyRound,
+    [SettingsPage.Sessions]: Monitor,
+    [SettingsPage.Roles]: ShieldCheck,
   }[kind];
   const empty =
     {
-      invitations: t("portal.noInvitationsYet"),
-      groups: t("portal.noGroupsYet"),
-      tokens: t("portal.noApiTokensYet"),
+      [SettingsPage.Invitations]: t("portal.noInvitationsYet"),
+      [SettingsPage.Groups]: t("portal.noGroupsYet"),
+      [SettingsPage.Tokens]: t("portal.noApiTokensYet"),
     }[kind] || t("common.noEntries");
-  const readOnly = ["builtin", "yaml"].includes(item?.source);
+  const readOnly = [AccessSource.Builtin, AccessSource.Yaml].includes(
+    item?.source,
+  );
   const names = {
-    owner: t("common.owner"),
-    admin: t("portal.administrator"),
-    operator: t("portal.operator"),
-    developer: t("portal.developer"),
-    viewer: t("portal.viewer"),
-    auditor: t("portal.auditor"),
+    [BuiltinRole.Owner]: t("common.owner"),
+    [BuiltinRole.Admin]: t("portal.administrator"),
+    [BuiltinRole.Operator]: t("portal.operator"),
+    [BuiltinRole.Developer]: t("portal.developer"),
+    [BuiltinRole.Viewer]: t("portal.viewer"),
+    [BuiltinRole.Auditor]: t("portal.auditor"),
   };
   const descriptions = {
-    owner: t("common.fullAccess"),
-    admin: t("portal.teamAndWorkspaceManagement"),
-    operator: t("portal.serviceControlAndLogs"),
-    developer: t("portal.logsAndRuntimeDetails"),
-    viewer: t("portal.viewResources"),
-    auditor: t("portal.auditLogAndHistory"),
+    [BuiltinRole.Owner]: t("common.fullAccess"),
+    [BuiltinRole.Admin]: t("portal.teamAndWorkspaceManagement"),
+    [BuiltinRole.Operator]: t("portal.serviceControlAndLogs"),
+    [BuiltinRole.Developer]: t("portal.logsAndRuntimeDetails"),
+    [BuiltinRole.Viewer]: t("portal.viewResources"),
+    [BuiltinRole.Auditor]: t("portal.auditLogAndHistory"),
   };
   const roles = data?.roles?.map((role) => ({
     id: role.id,
     name:
-      role.source === "builtin" && Object.hasOwn(names, role.id)
+      role.source === AccessSource.Builtin && Object.hasOwn(names, role.id)
         ? names[role.id]
         : role.name || role.id,
   }));
@@ -131,10 +135,14 @@ export function Access({ ctx, kind }) {
         {rows.map((row) => {
           const title = row.name || row.user || row.email || row.id;
           const name =
-            role && row.source === "builtin" ? roleName(row.id) : title;
+            role && row.source === AccessSource.Builtin
+              ? roleName(row.id)
+              : title;
           const meta = [
-            role && row.source === "builtin" ? descriptions[row.id] : null,
-            row.source === "yaml" ? "YAML" : null,
+            role && row.source === AccessSource.Builtin
+              ? descriptions[row.id]
+              : null,
+            row.source === AccessSource.Yaml ? "YAML" : null,
             row.last_used
               ? t("common.lastUsed") + " · " + date(row.last_used)
               : null,
@@ -160,7 +168,7 @@ export function Access({ ctx, kind }) {
                   {roleName(r)}
                 </span>
               ))}
-              {role && row.source !== "builtin" && (
+              {role && row.source !== AccessSource.Builtin && (
                 <small>
                   {row.grants?.some((g) => g.allow?.includes("*"))
                     ? t("common.fullAccess")
@@ -202,7 +210,7 @@ export function Access({ ctx, kind }) {
           )}
           {readOnly && (
             <span>
-              {item.source === "yaml"
+              {item.source === AccessSource.Yaml
                 ? t("portal.managedInYaml")
                 : t("portal.builtInRole")}
             </span>
@@ -228,7 +236,7 @@ export function Access({ ctx, kind }) {
                 if (fields.days)
                   fields.expires =
                     Math.floor(Date.now() / 1000) + Number(fields.days) * 86400;
-                send("save", {
+                send(AdminAction.Save, {
                   ...item,
                   ...fields,
                   disabled: fields.disabled === "on",
@@ -280,7 +288,7 @@ export function Access({ ctx, kind }) {
                     onChange={(external) => edit({ ...item, external })}
                   />
                 )}
-                {(kind === "users" || invitation) && (
+                {(kind === SettingsPage.Users || invitation) && (
                   <MultiPicker
                     label={t("common.groups")}
                     items={data.groups}
@@ -289,7 +297,7 @@ export function Access({ ctx, kind }) {
                     onChange={(groups) => edit({ ...item, groups })}
                   />
                 )}
-                {kind === "users" && (
+                {kind === SettingsPage.Users && (
                   <Toggle name="disabled" defaultChecked={item.disabled}>
                     {t("common.disabled")}
                   </Toggle>
@@ -344,20 +352,22 @@ export function Access({ ctx, kind }) {
               )}
             </form>
           )}
-          {kind === "users" && !creating && (
+          {kind === SettingsPage.Users && !creating && (
             <EffectiveAccess
               entries={ctx.entries}
               actions={data.actions}
               busy={busy}
               decision={decision}
               reset={() => result(null)}
-              check={(scope) => send("effective", { id: item.id, ...scope })}
+              check={(scope) =>
+                send(AdminAction.Effective, { id: item.id, ...scope })
+              }
             />
           )}
           {token && !creating && (
             <button
               disabled={busy}
-              onClick={() => send("rotate", { id: item.id })}
+              onClick={() => send(AdminAction.Rotate, { id: item.id })}
             >
               {t("portal.rotate")}
             </button>
@@ -366,7 +376,9 @@ export function Access({ ctx, kind }) {
             <button
               disabled={busy}
               onClick={() =>
-                deleting ? send("remove", { id: item.id }) : remove(true)
+                deleting
+                  ? send(AdminAction.Remove, { id: item.id })
+                  : remove(true)
               }
             >
               {deleting ? t("portal.confirmRemoval") : t("common.remove")}

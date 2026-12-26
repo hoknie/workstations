@@ -1,3 +1,4 @@
+use super::{DaemonCommand, DaemonReply};
 use anyhow::{Context, Result, bail, ensure};
 use infrastructure::providers::application_state::EXAMPLE;
 use std::{
@@ -95,18 +96,25 @@ pub(in crate::cli) async fn notify_admin(path: &Path, task: crate::cases::server
     use crate::cases::servers::ServerAction;
     let message = match task {
         ServerAction::Status => return,
-        op if op.changes_default_token() => "token_changed",
-        _ => "admin_changed",
+        op if op.changes_default_token() => DaemonCommand::TokenChanged,
+        _ => DaemonCommand::AdminChanged,
     };
     // The write has committed even if the dashboard exits during notification.
     if let Ok(endpoint) = socket(path) {
-        let _ = timeout(Duration::from_millis(500), request(&endpoint, message)).await;
+        let _ = timeout(
+            Duration::from_millis(500),
+            request(&endpoint, message.as_ref()),
+        )
+        .await;
     }
 }
 
 pub async fn cancel(path: &Path) -> Result<()> {
-    match request(&socket(path)?, "cancel").await?.as_deref() {
-        Some("cancelled") => println!("Cancellation requested"),
+    match request(&socket(path)?, DaemonCommand::Cancel.as_ref())
+        .await?
+        .map(|s| s.parse::<DaemonReply>())
+    {
+        Some(Ok(DaemonReply::Cancelled)) => println!("Cancellation requested"),
         Some(_) => bail!("no cancellable dashboard operation"),
         None => bail!("dashboard is not running"),
     }
@@ -123,8 +131,11 @@ pub async fn stop(path: &Path) -> Result<()> {
 }
 
 pub(super) async fn shutdown(socket: &Path) -> Result<bool> {
-    match request(socket, "stop").await?.as_deref() {
-        Some("stopped") => Ok(true),
+    match request(socket, DaemonCommand::Stop.as_ref())
+        .await?
+        .map(|s| s.parse::<DaemonReply>())
+    {
+        Some(Ok(DaemonReply::Stopped)) => Ok(true),
         None => Ok(false),
         _ => bail!("dashboard busy, wait for completion or run 'ws ui cancel'"),
     }
@@ -179,9 +190,12 @@ pub(super) async fn launch(path: &Path, message: &str, mut cmd: Command) -> Resu
 }
 
 pub async fn status(path: &Path, json: bool) -> Result<()> {
-    let running = match request(&socket(path)?, "status").await?.as_deref() {
+    let running = match request(&socket(path)?, DaemonCommand::Status.as_ref())
+        .await?
+        .map(|s| s.parse::<DaemonReply>())
+    {
         // Older dashboards reply "mismatch" to unknown control messages.
-        Some("running" | "mismatch") => true,
+        Some(Ok(DaemonReply::Running | DaemonReply::Mismatch)) => true,
         None => false,
         _ => bail!("unexpected dashboard response"),
     };

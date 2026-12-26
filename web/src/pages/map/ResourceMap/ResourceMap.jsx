@@ -4,6 +4,7 @@ import { Diagram } from "#pages/map/Diagram";
 import { ActiveFilters } from "#pages/resources/ActiveFilters";
 import { Sidebar } from "#pages/resources/Sidebar";
 
+import { ResourceFilter } from "#model/resources";
 import { filterChoices, matchesResource, tagMenu } from "#model/workspace";
 
 export function ResourceMap({ workspace, selection, inspect }) {
@@ -11,7 +12,7 @@ export function ResourceMap({ workspace, selection, inspect }) {
   const { picks, scope, group, tag, tags } = selection;
   const mapFilters = {
     ...selection,
-    filter: "All",
+    filter: ResourceFilter.All,
     query: "",
     reset: selection.resetShared,
   };

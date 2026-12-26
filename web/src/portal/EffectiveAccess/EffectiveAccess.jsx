@@ -7,6 +7,8 @@ import { SearchPicker } from "#ui/SearchPicker";
 import { t } from "#i18n";
 
 import { accessChoices } from "#model/access";
+import { GrantKey, PermissionAction } from "#model/accessTypes";
+import { Tone } from "#model/appearance";
 import { actionName } from "#model/portal";
 
 export function EffectiveAccess({
@@ -21,18 +23,18 @@ export function EffectiveAccess({
     workspace: "",
     profile: "",
     resource: "",
-    action: "view",
+    action: PermissionAction.View,
   });
   const choices = accessChoices(entries, scope);
   function choose(field, id) {
     reset();
     const next = { ...scope, [field]: id };
-    if (field === "workspace") {
+    if (field === GrantKey.Workspace) {
       next.profile = "";
       next.resource = "";
     }
     if (field !== "action" && next.action.startsWith("action:"))
-      next.action = "view";
+      next.action = PermissionAction.View;
     set(next);
   }
   const items = actions.map((id) => ({ id, name: actionName(id) }));
@@ -64,7 +66,9 @@ export function EffectiveAccess({
       </fieldset>
       {decision && (
         <div className="controls">
-          <span className={"phase " + (decision.allowed ? "green" : "red")}>
+          <span
+            className={"phase " + (decision.allowed ? Tone.Green : Tone.Red)}
+          >
             {decision.allowed ? t("common.allow") : t("common.deny")}
           </span>
           {[...decision.denied_by, ...decision.allowed_by].join(", ")}

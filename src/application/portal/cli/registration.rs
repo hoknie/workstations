@@ -1,13 +1,14 @@
 use super::{config, lifecycle, manage::Manage, object::Object};
 use crate::portal::{Actor, Portal, access, organizations, registry};
 use anyhow::{Context, Result, ensure};
+use infrastructure::portal::RecordKind;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::{Value, json};
 use workspaces::text;
 
 pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Result<Value> {
     let a = Actor::root();
-    if m.action == "list" {
+    if m.action == super::RegistryAction::List {
         return if team {
             organizations::list(p).await
         } else {
@@ -21,17 +22,17 @@ pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Resul
         };
     }
     let target = m.target.unwrap_or_default();
-    if m.action == "remove" {
+    if m.action == super::RegistryAction::Remove {
         if team {
             organizations::session(p, &target, None).await?;
-            p.db.remove("organization", &target).await?;
+            p.db.remove(RecordKind::Organization, &target).await?;
             return Ok(json!({"removed":target}));
         }
         return registry::remove(p, &a, &target).await;
     }
     if team {
         ensure!(
-            m.action == "add",
+            m.action == super::RegistryAction::Add,
             "remove and add the organization to change its origin"
         );
         let url = m.url.unwrap_or(target);
@@ -39,9 +40,9 @@ pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Resul
         return organizations::save(p, &json!({"name":name,"url":url})).await;
     }
     let mut data = json!({"name":m.name,"owner":m.owner,"environment":m.environment,"description":m.description,"url":m.url,"path":m.path,"token":m.token});
-    if m.action == "update" {
+    if m.action == super::RegistryAction::Update {
         ensure!(
-            p.db.get("workspace", &target).await?.is_some(),
+            p.db.get(RecordKind::Workspace, &target).await?.is_some(),
             "unknown registration"
         );
         data["id"] = json!(target)
@@ -50,17 +51,19 @@ pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Resul
     }
     registry::save(p, &a, &data, true).await
 }
-pub(super) async fn manage(p: &Portal, kind: &str, o: Object) -> Result<Value> {
+pub(super) async fn manage(p: &Portal, kind: access::AdminKind, o: Object) -> Result<Value> {
     ensure!(p.team, "use --team on the organization host");
     let value = match o.value {
-        Some(v) if o.action == "save" => serde_json::from_str::<Value>(&v)?,
+        Some(v) if o.action == crate::portal::access::AdminAction::Save => {
+            serde_json::from_str::<Value>(&v)?
+        }
         Some(id) => json!({"id":id}),
         None => json!({}),
     };
     access::manage(
         p,
         &Actor::root(),
-        &json!({"kind":kind,"action":o.action,"value":value}),
+        &json!({"kind":kind.as_ref(),"action":o.action,"value":value}),
     )
     .await
 }
@@ -70,12 +73,12 @@ pub(crate) async fn from_dashboard(station: &ApplicationState, register: bool) -
         return Ok(json!({"available":false}));
     }
     let (home, _) = config::paths(None, false)?;
-    let Ok(link) = lifecycle::control(&home, "url").await else {
+    let Ok(link) = lifecycle::control(&home, super::PortalCommand::Url.as_ref()).await else {
         return Ok(json!({"available":false}));
     };
     if register {
         let path = station.paths.config.canonicalize()?;
-        let loaded = ApplicationState::load(&path, None, station.mode.clone(), Default::default())?;
+        let loaded = ApplicationState::load(&path, None, station.mode, Default::default())?;
         ensure!(
             loaded.paths.state == station.paths.state,
             "use CLI to add a non-default workspace"
@@ -86,7 +89,7 @@ pub(crate) async fn from_dashboard(station: &ApplicationState, register: bool) -
                 &format!("register {}", path.to_str().context("invalid path")?)
             )
             .await?
-                == "ok",
+                == super::PortalReply::Ok.as_ref(),
             "registration failed"
         )
     }

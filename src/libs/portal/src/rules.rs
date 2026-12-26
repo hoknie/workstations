@@ -25,7 +25,7 @@ pub fn high_risk(entry: &Value, q: &Value) -> bool {
         .map(Vec::len)
         .max()
         .unwrap_or(0);
-    entry["criticality"] == "high"
+    entry["criticality"] == crate::Risk::High.as_ref()
         || count > 1
         || (count == 0
             && q["resource"].as_str().is_none_or(str::is_empty)
@@ -33,7 +33,8 @@ pub fn high_risk(entry: &Value, q: &Value) -> bool {
         || operation(q) == Some(Op::ForceStop)
         || q["force"] == true
         || operation(q) == Some(Op::Action)
-            && entry["actions"][q["task"].as_str().unwrap_or("")]["risk"] == "high"
+            && entry["actions"][q["task"].as_str().unwrap_or("")]["risk"]
+                == crate::Risk::High.as_ref()
 }
 pub fn validate_request(entry: &Value, q: &Value, recent: bool) -> Result<()> {
     ensure!(

@@ -13,17 +13,19 @@ import {
 
 import { t } from "#i18n";
 
+import { SystemMetric } from "#model/portalTypes";
+
 export function SystemInfo({ data }) {
   const metrics = [
-    ["workspaces", Boxes, t("common.workspaces")],
-    ["subscriptions", Radio, t("portal.subscriptions")],
-    ["uptime", Clock, t("portal.uptime")],
-    ["operations", Layers, t("portal.operations")],
-    ["running", Activity, t("state.running")],
-    ["queued", Timer, t("state.queued")],
-    ["database", Database, t("portal.database")],
-    ["protocol", Network, t("portal.protocolVersion")],
-    ["version", GitBranch, t("portal.version")],
+    [SystemMetric.Workspaces, Boxes, t("common.workspaces")],
+    [SystemMetric.Subscriptions, Radio, t("portal.subscriptions")],
+    [SystemMetric.Uptime, Clock, t("portal.uptime")],
+    [SystemMetric.Operations, Layers, t("portal.operations")],
+    [SystemMetric.Running, Activity, t("state.running")],
+    [SystemMetric.Queued, Timer, t("state.queued")],
+    [SystemMetric.Database, Database, t("portal.database")],
+    [SystemMetric.Protocol, Network, t("portal.protocolVersion")],
+    [SystemMetric.Version, GitBranch, t("portal.version")],
   ];
   return (
     <dl className="pt-fields pt-metrics">
@@ -34,7 +36,7 @@ export function SystemInfo({ data }) {
             {label}
           </dt>
           <dd>
-            {key === "uptime"
+            {key === SystemMetric.Uptime
               ? t("portal.hoursHMinutesMSecondsS", {
                   hours: Math.floor(data.uptime / 3600),
                   minutes: Math.floor(data.uptime / 60) % 60,
