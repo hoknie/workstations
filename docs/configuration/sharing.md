@@ -1,6 +1,6 @@
 # Share resources
 
-Use the Admin tab or `ws server` to manage access to `GET /api/v1/snapshot`. Run `ws ui` on the server. The dashboard stays on 127.0.0.1. All valid tokens can read local status, health and endpoints. Only named tokens can grant additional operations. Requests require the `Authorization: Bearer <token>` header. Publication is disabled in the example.
+Use the Admin tab or `ws server` to manage access to `GET /api/v1/snapshot`. Run `ws ui process start` on the server. The dashboard stays on 127.0.0.1. All valid tokens can read local status, health and endpoints. Only named tokens can grant additional operations. Requests require the `Authorization: Bearer <token>` header. Publication is disabled in the example.
 
 For a development server at 10.20.0.5, adapt the interface and certificate settings below.
 
@@ -55,7 +55,7 @@ server:
       "i:db": [logs, start, stop, restart]
 ```
 
-Run `ws ui restart` after editing YAML. Removing a policy disables its key.
+Run `ws ui process restart` after editing YAML. Removing a policy disables its key.
 Revoke it permanently before reusing the name. Local restrictions still apply.
 Grant controls only to trusted operators. They run configured hooks and affect
 all users of the resource. Logs may contain sensitive data.

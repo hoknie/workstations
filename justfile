@@ -25,7 +25,7 @@ release:
 ws *args:
     @./ws "$@"
 
-# Start the local dashboard
+# Manage the local dashboard
 [group('run')]
 ui *args:
     @./ws ui "$@"

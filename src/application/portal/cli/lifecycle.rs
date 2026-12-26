@@ -56,9 +56,7 @@ pub(super) async fn background(home: &Path, path: &Path, team: bool, port: u16) 
     if path.exists() {
         cmd.arg("-c").arg(path);
     }
-    if team {
-        cmd.arg("serve");
-    }
+    cmd.arg("process").arg(if team { "serve" } else { "start" });
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -117,7 +115,22 @@ pub(super) async fn foreground(
         "TLS required"
     );
     operations::recover(&p).await?;
-    let routes = server::router(p.clone());
+    let mut routes = server::router(p.clone());
+    let browser = if team {
+        None
+    } else {
+        use sha2::{Digest, Sha256};
+        let scope = Sha256::digest(p.path.as_os_str().as_encoded_bytes());
+        let file = home.join(format!(
+            "browser-{scope:x}-{}.json",
+            listener.local_addr()?.port()
+        ));
+        let access = std::sync::Arc::new(std::sync::Mutex::new(
+            crate::browser::BrowserAccess::new(file, p.origin.clone(), p.token.clone()),
+        ));
+        routes = routes.merge(crate::browser::routes(access.clone()));
+        Some(access)
+    };
     let file = socket(&home);
     if file.try_exists()? {
         fs::remove_file(&file)?
@@ -129,7 +142,13 @@ pub(super) async fn foreground(
     } else {
         format!("{url}#token={}", p.token)
     };
-    println!("{link}");
+    if let Some(access) = &browser
+        && crate::browser::interactive()
+    {
+        crate::browser::launch(&link, &access.lock().unwrap().issue());
+    } else {
+        println!("{link}");
+    }
     if team
         && p.db.list(RecordKind::Users).await?.is_empty()
         && p.cfg["users"].as_array().is_none_or(|v| v.is_empty())
@@ -141,7 +160,7 @@ pub(super) async fn foreground(
         if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
             println!("One-time setup: {setup}");
         } else {
-            eprintln!("Use ws portal recover on this host to obtain the setup URL.");
+            eprintln!("Use ws portal access recover on this host to obtain the setup URL.");
         }
     }
     tokio::spawn(backup::scheduled(p.clone()));
@@ -158,7 +177,12 @@ pub(super) async fn foreground(
                 if !matches!(timeout(Duration::from_secs(1), read).await, Ok(Ok(_))) {
                     continue;
                 }
+                let code;
                 let response = match command.parse::<super::PortalCommand>() {
+                    Ok(super::PortalCommand::Pair) if let Some(access) = &browser => {
+                        code = access.lock().unwrap().issue();
+                        &code
+                    }
                     Ok(super::PortalCommand::Url) => &url,
                     Ok(super::PortalCommand::Link) => &link,
                     Ok(super::PortalCommand::Stop) => {

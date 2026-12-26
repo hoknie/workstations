@@ -55,7 +55,7 @@ pub async fn start(
     if !foreground {
         // Spawn a plain foreground server. Replaying "restart" would stop it twice.
         let mut cmd = Command::new(std::env::current_exe()?);
-        cmd.args(["ui", "--foreground", "--port"])
+        cmd.args(["ui", "process", "start", "--foreground", "--port"])
             .arg(port.to_string());
         if path == Path::new(EXAMPLE) {
             cmd.arg("--example");
@@ -99,17 +99,27 @@ pub async fn start(
     };
     crate::kernel::publication::reconcile(&app).await?;
     let mut refresh = tokio::time::interval(Duration::from_secs(1));
-    let routes = router(
+    let mut routes = router(
         app.clone(),
         local_session,
         include_bytes!(concat!(env!("OUT_DIR"), "/app.js")).to_vec(),
         include_bytes!(concat!(env!("OUT_DIR"), "/app.css")).to_vec(),
     );
+    let browser = Arc::new(std::sync::Mutex::new(crate::browser::BrowserAccess::new(
+        socket.with_extension(format!("{}.browsers", listener.local_addr()?.port())),
+        format!("http://{}", app.host),
+        token,
+    )));
+    if !local_session {
+        routes = routes.merge(crate::browser::routes(browser.clone()));
+    }
     if socket.try_exists()? {
         fs::remove_file(&socket)?;
     }
     let control = UnixListener::bind(&socket)?;
-    show(&link)?;
+    let code =
+        (crate::browser::interactive() && !local_session).then(|| browser.lock().unwrap().issue());
+    show(&link, &socket, code).await?;
     let mut server = Box::pin(axum::serve(listener, routes).into_future());
     loop {
         tokio::select! {
@@ -124,11 +134,16 @@ pub async fn start(
                 if !matches!(timeout(Duration::from_secs(1), (&mut conn).take(64).read_to_string(&mut input)).await, Ok(Ok(_))) {
                     continue;
                 }
+                let code;
                 let response = match input.parse::<DaemonCommand>() {
                     Ok(event @ (DaemonCommand::TokenChanged|DaemonCommand::AdminChanged)) => {
                         let revision = (event == DaemonCommand::TokenChanged).then(|| uuid::Uuid::new_v4().to_string());
                         app.live.admin_changed(revision.as_deref());
                         DaemonReply::Notified.as_ref()
+                    }
+                    Ok(DaemonCommand::Pair) if !local_session => {
+                        code = browser.lock().unwrap().issue();
+                        &code
                     }
                     Ok(DaemonCommand::Status) => DaemonReply::Running.as_ref(),
                     Ok(DaemonCommand::Cancel) if app.live.cancel(None).is_ok() => DaemonReply::Cancelled.as_ref(),

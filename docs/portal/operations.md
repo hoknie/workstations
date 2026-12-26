@@ -2,10 +2,10 @@
 
 ## Start the server
 
-1. Run `ws portal --team init` to create `~/.config/workstation/portal-server.yaml`.
+1. Run `ws portal --team config init` to create `~/.config/workstation/portal-server.yaml`.
 2. Edit the file using the [example](../../config/portal.example.yaml) and
    [schema](../../assets/portal.schema.json). Run `ws portal --team config check`.
-3. Once validation passes, run `ws portal serve` and
+3. Once validation passes, run `ws portal process serve` and
    [set up sign-in](access.md). The default address is local to this machine.
 
 Personal settings use `~/.config/workstation/portal.yaml`. Use `-c` to
@@ -30,7 +30,7 @@ image version without the leading v. From `deploy/portal`, run
 
 ```sh
 docker compose up -d
-docker compose exec portal ws portal recover
+docker compose exec portal ws portal access recover
 ```
 
 Open the private setup URL in the terminal. The [Compose file](../../deploy/portal/compose.yaml)
@@ -62,7 +62,7 @@ SQLite and the generated master key live under
 Set `WS_PORTAL_KEY_FILE` or `WS_PORTAL_KEY` to supply a base64-encoded
 32-byte key. Keep the original key separately. Losing it makes backups unusable.
 
-Run `ws portal --team backup` before an upgrade. Daily encrypted bundles keep
+Run `ws portal --team maintenance backup` before an upgrade. Daily encrypted bundles keep
 14 local copies by default. An optional `backups.s3` object uses an HTTPS
 bucket URL, region and secret references for access_key and secret_key.
 Uploads require curl with AWS SigV4. Back up YAML, external files, certificates
@@ -70,16 +70,16 @@ and the master key separately. Restoring replaces Portal records and signs
 users out. Use the original key and a trusted bundle.
 
 ```sh
-ws portal --team stop
-ws portal --team restore /secure/backup.wsb --confirm
-ws portal serve
+ws portal --team process stop
+ws portal --team maintenance restore /secure/backup.wsb --confirm
+ws portal process serve
 ```
 
 ## Troubleshoot
 
 Check `/health/live` and `/health/ready`. Use an administrator bearer token for
 `/metrics`. Match the response X-Request-ID to the JSON request log.
-Export events with `ws portal --team audit --format csv` or add `--json`
+Export events with `ws portal --team maintenance audit --format csv` or add `--json`
 for JSON. Default retention is seven days for output, 30 days for operations
 and notifications, and 90 days for audit events and approvals.
 

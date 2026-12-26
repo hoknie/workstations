@@ -1,8 +1,8 @@
 # Team access
 
-Run `ws portal serve` on the team host. On the first interactive start with
+Run `ws portal process serve` on the team host. On the first interactive start with
 an empty user directory, copy the private setup link from the terminal.
-For a background server, run `ws portal recover` on that host.
+For a background server, run `ws portal access recover` on that host.
 
 **Open the link within ten minutes.** Whoever completes sign-in with it
 becomes an owner. Keep the link and server logs private.
@@ -19,7 +19,7 @@ becomes an owner. Keep the link and server logs private.
 3. Sign in with the intended owner account. The provider must sign ID tokens
    with RS256, PS256 or ES256. Confidential clients use HTTP Basic authentication.
 
-If the link expires, run `ws portal recover` on the same host with the same
+If the link expires, run `ws portal access recover` on the same host with the same
 configuration. This replaces the previous link. Completing recovery grants the
 signing account the owner role. To change a YAML-managed owner, edit YAML.
 

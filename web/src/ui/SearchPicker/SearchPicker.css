@@ -27,6 +27,13 @@
   padding: var(--space-10);
   box-shadow: var(--shadow-popover);
 }
+dialog .searchPicker .pickerMenu {
+  position: fixed;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .pickerMenu .search {
   min-width: 0;
   flex-shrink: 0;

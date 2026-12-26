@@ -1,4 +1,4 @@
-use super::super::{Actor, Portal, now};
+use super::super::{Actor, Portal, PortalError, access::AdminKind, now};
 use crate::portal::audit_event::AuditEvent;
 use crate::portal::audit_outcome::AuditOutcome;
 use anyhow::{Context, Result, ensure};
@@ -12,18 +12,36 @@ fn hash(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
 }
 
-pub(super) async fn issue(p: &Portal, user: &Actor, requested: &Value) -> Result<Value> {
+fn authorize(p: &Portal, user: &Actor) -> Result<()> {
     ensure!(
-        p.team
-            && user.admin
-            && user.recent()
-            && user.allowed("", "", "", authorization::Action::Tokens),
-        "access denied"
+        p.team && AdminKind::Tokens.permitted(user),
+        PortalError::Denied
     );
+    ensure!(user.recent(), PortalError::SignInAgain);
+    Ok(())
+}
+
+pub(crate) async fn pending(p: &Portal) -> Result<Value> {
+    let mut tickets = p.db.list(RecordKind::Enrollment).await?;
+    tickets.sort_by_key(|r| std::cmp::Reverse(r["expires"].as_i64()));
+    Ok(Value::Array(
+        tickets
+            .into_iter()
+            .map(|r| {
+                json!({
+                    "id":r["id"], "name":r["workspace"]["name"], "expires":r["expires"]
+                })
+            })
+            .collect(),
+    ))
+}
+
+pub(super) async fn issue(p: &Portal, user: &Actor, requested: &Value) -> Result<Value> {
+    authorize(p, user)?;
     let name = requested["name"]
         .as_str()
         .filter(|s| !s.trim().is_empty() && s.len() <= 120)
-        .context("name required")?;
+        .context(PortalError::InvalidEnrollmentName)?;
     let id = Uuid::new_v4().to_string();
     let mut entry = json!({"name":name,"id":id,"server_id":id,"reverse":true});
     for field in [
@@ -142,14 +160,34 @@ pub(super) async fn connected(p: &Portal, token: &str) -> Result<String> {
     Ok(id.to_string())
 }
 
-pub(super) async fn revoke(p: &Portal, user: &Actor, id: &str) -> Result<Value> {
+pub(super) async fn revoke_pending(p: &Portal, user: &Actor, id: &str) -> Result<Value> {
+    authorize(p, user)?;
+    Uuid::parse_str(id)?;
+    let _edit = p.edit.lock().await;
+    p.audit(
+        user,
+        AuditEvent::EnrollmentRevoke,
+        id,
+        AuditOutcome::Pending,
+    )
+    .await?;
+    // Never fall through to device removal if the agent redeemed the ticket first.
     ensure!(
-        p.team
-            && user.admin
-            && user.recent()
-            && user.allowed("", "", "", authorization::Action::Tokens),
-        "access denied"
+        p.db.take(RecordKind::Enrollment, id).await?.is_some(),
+        PortalError::EnrollmentGone
     );
+    p.audit(
+        user,
+        AuditEvent::EnrollmentRevoke,
+        id,
+        AuditOutcome::Succeeded,
+    )
+    .await?;
+    Ok(json!({"ok":true}))
+}
+
+pub(super) async fn revoke(p: &Portal, user: &Actor, id: &str) -> Result<Value> {
+    authorize(p, user)?;
     Uuid::parse_str(id)?;
     let _edit = p.edit.lock().await;
     p.audit(

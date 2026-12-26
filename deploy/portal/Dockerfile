@@ -7,4 +7,4 @@ USER portal
 WORKDIR /home/portal
 EXPOSE 7321
 ENTRYPOINT ["ws", "portal"]
-CMD ["serve"]
+CMD ["process", "serve"]

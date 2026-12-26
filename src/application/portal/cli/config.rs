@@ -23,23 +23,20 @@ pub(super) fn paths(custom: Option<PathBuf>, team: bool) -> Result<(PathBuf, Pat
     private_dir(&dir)?;
     Ok((dir, cfg))
 }
-pub(super) fn init(path: &Path) -> Result<()> {
-    let dir = path.parent().context("missing parent")?;
-
-    fs::create_dir_all(dir)?;
-    let mut file = fs::File::create_new(path)?;
-    use std::io::Write;
-    file.write_all(include_bytes!("../../../../assets/portal.yaml"))?;
-    setup(path, super::ConfigAction::Sync)
-}
 pub(super) fn setup(path: &Path, action: super::ConfigAction) -> Result<()> {
     let dir = path.parent().context("missing parent")?;
+    if action == super::ConfigAction::Init {
+        fs::create_dir_all(dir)?;
+        let mut file = fs::File::create_new(path)?;
+        use std::io::Write;
+        file.write_all(include_bytes!("../../../../assets/portal.yaml"))?;
+    }
     ensure!(path.is_file(), "portal configuration not found");
     let cfg = ::config::load_portal(path)?;
     match action {
         super::ConfigAction::Render => println!("{}", yaml_serde::to_string(&cfg)?),
         super::ConfigAction::Check => println!("OK Valid  -  {}", path.display()),
-        super::ConfigAction::Sync => {
+        super::ConfigAction::Init | super::ConfigAction::Sync => {
             let folder = dir.join(".schemas");
             fs::create_dir_all(&folder)?;
             private_write(

@@ -29,7 +29,7 @@ fn local_sessions_are_opt_in_and_scoped_to_the_dashboard_origin() {
         response
     };
     configure(false);
-    let url = p.run(&[]);
+    let url = p.run(&["start"]);
     let origin = url
         .split_whitespace()
         .last()
@@ -55,7 +55,14 @@ fn local_sessions_are_opt_in_and_scoped_to_the_dashboard_origin() {
         .unwrap();
     let host = origin.strip_prefix("http://").unwrap();
     assert!(session(host, origin).starts_with("HTTP/1.1 404"));
-    assert!(!p.ws().arg("--no-key").output().unwrap().status.success());
+    assert!(
+        !p.ws()
+            .args(["start", "--no-key"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
     assert!(p.run(&["restart", "--no-key"]).trim_end().ends_with('/'));
     assert!(p.run(&["restart"]).contains("/#"));
 }
@@ -68,7 +75,11 @@ fn dashboard_detaches_reuses_and_stops_without_node_or_cargo() {
     fs::write(&config, "version: 1\nscopes:\n  default: local\n  registry:\n    local: {type: local}\nservices:\n  api: {control: {command: demo}}\n").unwrap();
     let occupied = reserve_port();
     let port = occupied.local_addr().unwrap().port().to_string();
-    let conflict = project.ws().args(["--port", &port]).output().unwrap();
+    let conflict = project
+        .ws()
+        .args(["start", "--port", &port])
+        .output()
+        .unwrap();
     assert!(!conflict.status.success());
     assert!(!String::from_utf8_lossy(&conflict.stdout).contains("http://"));
     assert!(project.run(&["status"]).contains("stopped"));
@@ -77,7 +88,7 @@ fn dashboard_detaches_reuses_and_stops_without_node_or_cargo() {
         project.run(&["status", "--json"]).trim(),
         r#"{"running":true}"#
     );
-    assert!(url == project.run(&["--port", "0"]));
+    assert!(url == project.run(&["start", "--port", "0"]));
     let (host, token) = url
         .trim()
         .split_once("http://")
@@ -149,8 +160,8 @@ fn configured_dashboard_url_survives_restart_and_cli_can_override_port() {
     let reserve = reserve_port();
     let port = reserve.local_addr().unwrap().port();
     write(&port.to_string());
-    assert!(!p.ws().output().unwrap().status.success());
-    let temporary = p.run(&["--port", "0"]);
+    assert!(!p.ws().arg("start").output().unwrap().status.success());
+    let temporary = p.run(&["start", "--port", "0"]);
     assert!(!temporary.contains(&format!(":{port}/")));
     drop(reserve);
     let url = p.run(&["restart"]);
@@ -161,5 +172,5 @@ fn configured_dashboard_url_survives_restart_and_cli_can_override_port() {
     write("0");
     let changed = p.run(&["restart"]);
     assert!(changed != url);
-    assert!(changed == p.run(&[]));
+    assert!(changed == p.run(&["start"]));
 }

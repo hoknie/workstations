@@ -46,7 +46,7 @@ backups:
   };
   const { stdout } = await promisify(execFile)(
     bin,
-    ["-c", cfg, "portal", "backup", "--json"],
+    ["-c", cfg, "portal", "maintenance", "backup", "--json"],
     { env },
   );
   const file =

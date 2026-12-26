@@ -231,7 +231,7 @@ async fn pair(State(p): State<Portal>, h: HeaderMap) -> Response {
 }
 
 async fn redeem(State(p): State<Portal>, Json(input): Json<Value>) -> Response {
-    response(login::redeem(&p, input["code"].as_str().unwrap_or_default()).await)
+    response(login::redeem(&p, input["code"].as_str().unwrap_or_default().trim()).await)
 }
 
 async fn setup(State(p): State<Portal>, Json(input): Json<Value>) -> Response {

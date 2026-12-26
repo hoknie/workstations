@@ -12,6 +12,7 @@ import { EffectiveAccess } from "#portal/EffectiveAccess";
 import { GrantEditor } from "#portal/GrantEditor";
 import { PortalError } from "#portal/PortalError";
 
+import { CopyValue } from "#ui/CopyValue";
 import { Drawer } from "#ui/Drawer";
 import { EmptyState } from "#ui/EmptyState";
 import { MultiPicker } from "#ui/MultiPicker";
@@ -47,6 +48,24 @@ export function Access({ ctx, kind }) {
     session = kind === SettingsPage.Sessions,
     role = kind === SettingsPage.Roles,
     group = kind === SettingsPage.Groups;
+  async function revokeJoin(row) {
+    if (!window.confirm(t("portal.revokeToken") + " · " + row.name + "?"))
+      return;
+    wait(true);
+    try {
+      await api(
+        "/enrollments/" + encodeURIComponent(row.id) + "/pending",
+        undefined,
+        { method: "DELETE" },
+      );
+      fail("");
+    } catch (e) {
+      fail(e);
+    } finally {
+      bump((r) => r + 1);
+      wait(false);
+    }
+  }
   function open(row) {
     create(!row);
     edit(row || (role ? { grants: [] } : { [SettingsPage.Roles]: [] }));
@@ -181,13 +200,41 @@ export function Access({ ctx, kind }) {
           );
         })}
       </div>
+      {token && data?.enrollments && (
+        <section className="pt-stack">
+          <h3>{t("portal.joinTokens")}</h3>
+          <small>{t("portal.joinTokenHint")}</small>
+          {!data.enrollments.length && (
+            <EmptyState icon={KeyRound}>{t("common.noEntries")}</EmptyState>
+          )}
+          <div>
+            {data.enrollments.map((row) => (
+              <Record
+                key={row.id}
+                icon={KeyRound}
+                title={row.name}
+                meta={t("common.expires") + " · " + date(row.expires)}
+              >
+                <span className="phase gray">
+                  {row.expires * 1000 <= Date.now()
+                    ? t("sharing.expired")
+                    : t("state.pending")}
+                </span>
+                <button disabled={busy} onClick={() => revokeJoin(row)}>
+                  {t("common.revoke")}
+                </button>
+              </Record>
+            ))}
+          </div>
+        </section>
+      )}
       {secret && (
         <Drawer
           centered
           title={t("portal.copyThisValueNow")}
           close={() => reveal(null)}
         >
-          <pre>{secret}</pre>
+          <CopyValue value={secret} />
         </Drawer>
       )}
       {item && (

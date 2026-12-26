@@ -89,7 +89,7 @@ export function workspaceTransport({
         names.length > 1 ||
         (!names.length && [Op.Start, Op.Restart, Op.Stop].includes(action));
       let confirm;
-      if (high || action !== Op.Start) {
+      if (high || ![Op.Start, Op.Stop, Op.Restart].includes(action)) {
         const answer = await ask({
           title: actionName(action),
           name: entry.name,

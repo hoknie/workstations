@@ -24,5 +24,13 @@ pub(crate) enum PortalError {
     AuditDenied,
     #[strum(serialize = "denied")]
     Denied,
+    #[strum(serialize = "pairing code rejected")]
+    PairRejected,
+    #[strum(serialize = "organization session rejected")]
+    OrgSessionRejected,
+    #[strum(serialize = "invalid enrollment name")]
+    InvalidEnrollmentName,
+    #[strum(serialize = "enrollment no longer pending")]
+    EnrollmentGone,
 }
 impl std::error::Error for PortalError {}

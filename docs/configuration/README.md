@@ -86,7 +86,7 @@ registry: !include ./registry.yaml
 This loads `parts/registry.yaml`. Only include paths follow the containing
 file. Runtime paths still use the main workspace directory. Both workspace
 files expand independently before overrides and validation. Include only
-trusted YAML. Run `ws config check` and reload with `ws ui restart`.
+trusted YAML. Run `ws config check` and reload with `ws ui process restart`.
 
 To load one resource per file, replace the individual entries in the main file:
 

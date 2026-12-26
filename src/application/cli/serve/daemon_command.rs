@@ -15,6 +15,7 @@ pub enum DaemonCommand {
     Status,
     Cancel,
     Stop,
+    Pair,
     AdminChanged,
     TokenChanged,
 }

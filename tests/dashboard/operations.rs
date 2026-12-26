@@ -45,7 +45,7 @@ services:
             .output()
             .unwrap()
     };
-    let launched = cli(&["ui", "--port", "0"]);
+    let launched = cli(&["ui", "start", "--port", "0"]);
     assert!(launched.status.success());
     let url = String::from_utf8(launched.stdout).unwrap();
     let (host, key) = url
@@ -174,7 +174,7 @@ services:
         String::from_utf8(out.stdout).unwrap()
     };
     cli(&["up"]);
-    let url = cli(&["ui", "--port", "0"]);
+    let url = cli(&["ui", "start", "--port", "0"]);
     let (host, key) = url
         .trim()
         .split_once("http://")

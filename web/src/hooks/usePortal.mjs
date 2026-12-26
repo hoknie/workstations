@@ -6,6 +6,7 @@ import {
   cacheLifetime,
   clearOffline,
   describeWorkspace,
+  notificationText,
   offlineCopy,
   portalKey,
   readSaved,
@@ -158,8 +159,9 @@ export function usePortal(api, me, token, route) {
             )
             .slice(0, 3)) {
             try {
-              new Notification(t("portal.workstationPortal"), {
-                body: item.message || item.title || t("portal.newActivity"),
+              const { title, message } = notificationText(item, items);
+              new Notification(title || t("portal.workstationPortal"), {
+                body: message || title || t("portal.newActivity"),
                 tag: item.workspace || item.id,
               });
             } catch {

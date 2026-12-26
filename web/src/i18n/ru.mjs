@@ -410,6 +410,7 @@ export default {
   "portal.noInvitationsYet": "Приглашений пока нет",
   "portal.noIssuesDetected": "Проблем не обнаружено",
   "portal.noMatchingWorkspaces": "Подходящих пространств нет",
+  "portal.markAllAsRead": "Отметить все как прочитанные",
   "portal.noNotifications": "Уведомлений нет",
   "portal.noStatusYet": "Состояние пока неизвестно",
   "portal.notSpecified": "Не указано",
@@ -428,7 +429,24 @@ export default {
   "portal.overrideReservation": "Отмена чужой брони",
   "portal.pairDevice": "Подключение устройства",
   "portal.pairHint":
-    "Войдите на сервере организации и создайте код подключения в настройках.",
+    "Откройте организацию по ссылке выше, войдите и выберите «Настройки → Профиль → Создать код подключения». Вставьте код сюда в течение двух минут.",
+  "portal.pairRejected":
+    "Командный портал отклонил код. Создайте новый в профиле этой организации. Код действует две минуты и только один раз.",
+  "portal.orgSessionRejected":
+    "Сеанс в организации недействителен. Войдите в командный портал заново и создайте новый код.",
+  "portal.organizationUnavailable":
+    "Нет связи с организацией. Проверьте адрес сервера и подключение.",
+  "portal.joinTokens": "Токены подключения агентов",
+  "portal.joinTokenHint":
+    "Неиспользованные токены действуют десять минут. После подключения управляйте агентом в разделе «Рабочие пространства».",
+  "portal.enrollmentGone":
+    "Токен уже использован, отозван или истёк. Агент не отключён.",
+  "portal.invalidEnrollmentName":
+    "Укажите название пространства длиной до 120 байт.",
+  "portal.registrationFailed":
+    "Не удалось зарегистрировать агента. Проверьте сеанс и токен подключения.",
+  "portal.enrollmentDenied":
+    "Для регистрации агента нужны права администратора команды и разрешение на управление токенами.",
   "portal.pairingCode": "Код подключения",
   "portal.permissions": "Права доступа",
   "portal.personalPortal": "Личный портал",
@@ -477,8 +495,12 @@ export default {
   "portal.showMore": "Показать ещё",
   "portal.signIn": "Войти",
   "portal.signInAgainToContinue": "Для продолжения войдите снова.",
+  "common.trustBrowser": "Доверять этому браузеру",
+  "common.pairingCode": "Одноразовый код",
+  "common.pairingFailed":
+    "Код неверный или истёк. Получите новый код и разрешите браузеру сохранять данные.",
   "portal.signInHint":
-    "Для личных пространств откройте приватную ссылку из терминала.",
+    "Выполните команду в терминале на этом компьютере. Введите код в течение двух минут. Подключайте только свой браузер.",
   "portal.signInRequired": "Войдите в систему",
   "portal.signedIn": "Вход в систему",
   "portal.signedOut": "Выход из системы",
@@ -614,7 +636,6 @@ export default {
   "resources.searchByNameOrVisibleValue":
     "Поиск по имени или видимому значению",
   "resources.searchByProfileNameOrId": "Поиск по названию или ID профиля",
-  "resources.seeCountMoreInResourceDetails": "Ещё {count} в карточке ресурса",
   "resources.select": "Выбрать",
   "resources.selectAll": "Выбрать все",
   "resources.shell": "Консоль",

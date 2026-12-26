@@ -417,6 +417,7 @@ export default {
   "portal.noInvitationsYet": "Aún no hay invitaciones",
   "portal.noIssuesDetected": "No se detectaron problemas",
   "portal.noMatchingWorkspaces": "No hay espacios de trabajo coincidentes",
+  "portal.markAllAsRead": "Marcar todo como leído",
   "portal.noNotifications": "Sin notificaciones",
   "portal.noStatusYet": "Aún sin estado",
   "portal.notSpecified": "Sin especificar",
@@ -435,7 +436,24 @@ export default {
   "portal.overrideReservation": "Anular reserva",
   "portal.pairDevice": "Vincular dispositivo",
   "portal.pairHint":
-    "Inicie sesión en el servidor de la organización y cree un código de vinculación en Configuración.",
+    "Abre la organización, inicia sesión y elige Configuración → Perfil → Crear código de vinculación. Pega el código aquí antes de dos minutos.",
+  "portal.pairRejected":
+    "El portal del equipo rechazó el código. Crea otro en tu perfil de equipo. Cada código se usa una vez y dura dos minutos.",
+  "portal.orgSessionRejected":
+    "La sesión del equipo ya no es válida. Vuelve a iniciar sesión y crea otro código.",
+  "portal.organizationUnavailable":
+    "No se puede contactar con la organización. Comprueba la URL y la conexión.",
+  "portal.joinTokens": "Tokens de registro de agentes",
+  "portal.joinTokenHint":
+    "Los tokens sin usar caducan a los diez minutos. Gestiona los agentes conectados en Espacios de trabajo.",
+  "portal.enrollmentGone":
+    "El token ya se usó o caducó. No se desconectó ningún agente.",
+  "portal.invalidEnrollmentName":
+    "Escribe un nombre de espacio de hasta 120 bytes.",
+  "portal.registrationFailed":
+    "No se pudo registrar el agente. Comprueba la sesión y el token.",
+  "portal.enrollmentDenied":
+    "Solo los administradores del equipo con permiso para gestionar tokens pueden registrar agentes.",
   "portal.pairingCode": "Código de vinculación",
   "portal.permissions": "Permisos",
   "portal.personalPortal": "Portal personal",
@@ -485,8 +503,12 @@ export default {
   "portal.showMore": "Mostrar más",
   "portal.signIn": "Iniciar sesión",
   "portal.signInAgainToContinue": "Vuelva a iniciar sesión para continuar.",
+  "common.trustBrowser": "Confiar en este navegador",
+  "common.pairingCode": "Código de un solo uso",
+  "common.pairingFailed":
+    "Código no válido o caducado. Solicita otro y permite el almacenamiento en el navegador.",
   "portal.signInHint":
-    "Para espacios personales, abra el enlace privado de la terminal.",
+    "Ejecuta este comando en una terminal de este equipo. Introduce el código en dos minutos. Usa solo un navegador de confianza.",
   "portal.signInRequired": "Se requiere iniciar sesión",
   "portal.signedIn": "Inicio de sesión",
   "portal.signedOut": "Cierre de sesión",
@@ -622,8 +644,6 @@ export default {
   "resources.searchByEnvironmentNameOrId": "Buscar por nombre o ID del entorno",
   "resources.searchByNameOrVisibleValue": "Buscar por nombre o valor visible",
   "resources.searchByProfileNameOrId": "Buscar por nombre o ID del perfil",
-  "resources.seeCountMoreInResourceDetails":
-    "Ver {count} más en los detalles del recurso",
   "resources.select": "Seleccionar",
   "resources.selectAll": "Seleccionar todo",
   "resources.shell": "Consola",

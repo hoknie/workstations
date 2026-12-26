@@ -7,8 +7,12 @@ use workspaces::text;
 
 use super::status_format::StatusFormat;
 
+pub(super) fn color_enabled() -> bool {
+    io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none()
+}
+
 pub(super) fn paint(s: &str, color: &str) -> String {
-    if io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
+    if color_enabled() {
         format!("\x1b[{color}m{s}\x1b[0m")
     } else {
         s.into()

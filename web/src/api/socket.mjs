@@ -1,3 +1,4 @@
+import { BrowserEvent } from "#model/localApp";
 import { SocketEvent } from "#model/operations";
 
 // Requests are never replayed. The server reports any surviving operation on reconnect.
@@ -71,7 +72,9 @@ export function connect(token, receive) {
       requests.clear();
       if (closed) return;
       receive({ type: SocketEvent.Disconnected, error: message });
-      if (!denied) {
+      if (denied) {
+        window.dispatchEvent(new Event(BrowserEvent.LoginRequired));
+      } else {
         retry = setTimeout(open, delay);
         delay = Math.min(delay * 2, 8000);
       }

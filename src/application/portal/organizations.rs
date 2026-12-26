@@ -45,6 +45,8 @@ pub async fn session(p: &Portal, id: &str, code: Option<&str>) -> Result<Value> 
             .await?
             .context("unknown organization")?;
     if let Some(code) = code {
+        let code = code.trim();
+        ensure!(!code.is_empty(), PortalError::PairRejected);
         let data = fetch(p, &entry, "redeem", "", Some(&json!({"code":code}))).await?;
         let token = data["token"].as_str().context("invalid response")?;
         let me = fetch(p, &entry, "me", token, None).await?;
@@ -83,7 +85,10 @@ async fn fetch(
     if !token.is_empty() {
         builder = builder.bearer_auth(token)
     }
-    let mut response = builder.send().await?;
+    let mut response = builder
+        .send()
+        .await
+        .context(PortalError::OrganizationUnavailable)?;
     if response.status() == 401 && !token.is_empty() {
         let id = text(&org["id"]);
         if let Some(current) = p.db.get(RecordKind::OrgSession, id).await?
@@ -98,6 +103,8 @@ async fn fetch(
         }
     }
     match response.status().as_u16() {
+        401 | 403 if path == "redeem" => anyhow::bail!(PortalError::PairRejected),
+        401 | 403 if path == "me" => anyhow::bail!(PortalError::OrgSessionRejected),
         401 | 403 => anyhow::bail!(PortalError::Denied),
         404 => anyhow::bail!(PortalError::NotFound),
         409 => anyhow::bail!(PortalError::Busy),

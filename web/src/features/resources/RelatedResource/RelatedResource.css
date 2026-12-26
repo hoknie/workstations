@@ -1,0 +1,8 @@
+button.link.relatedResource {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  text-align: left;
+  gap: var(--space-8);
+  overflow-wrap: anywhere;
+  padding: var(--compact-padding);
+}

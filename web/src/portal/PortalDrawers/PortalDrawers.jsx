@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  CheckCheck,
   Clipboard,
   ExternalLink,
   FolderOpen,
@@ -21,7 +22,13 @@ import { Select } from "#ui/Select";
 import { t } from "#i18n";
 
 import { BulkStrategy } from "#model/operations";
-import { actionName, date, pathFor, searchable } from "#model/portal";
+import {
+  actionName,
+  date,
+  notificationText,
+  pathFor,
+  searchable,
+} from "#model/portal";
 import { DrawerKind, PortalPage } from "#model/portalTypes";
 
 export function PortalDrawers({ drawer, ctx }) {
@@ -45,12 +52,13 @@ export function PortalDrawers({ drawer, ctx }) {
         .map((s) => ({ entry: e, s })),
     )
     .slice(0, 25);
-  async function send(fn) {
+  async function send(fn, { dismiss = true } = {}) {
+    fail("");
     wait(true);
     try {
       await fn();
       refresh();
-      close();
+      if (dismiss) close();
     } catch (e) {
       fail(e.message);
     } finally {
@@ -125,26 +133,42 @@ export function PortalDrawers({ drawer, ctx }) {
         {notifications.length === 0 && (
           <EmptyState>{t("portal.noNotifications")}</EmptyState>
         )}
-        {notifications.map((n) => (
+        {notifications.length > 0 && (
           <button
-            key={n.id}
-            className="pt-notice"
+            className="pt-read-all"
+            disabled={busy || !notifications.some((n) => !n.read)}
             onClick={() =>
-              send(async () => {
-                await api("/notifications/" + encodeURIComponent(n.id), {});
-                if (n.workspace) go(pathFor(n.workspace));
-              })
+              send(() => api("/notifications/read-all", {}), { dismiss: false })
             }
           >
-            <b>
-              {!n.read && <i />}
-              {n.title}
-            </b>
-            {n.message}
-            <small>{date(n.created)}</small>
+            <CheckCheck />
+            {t("portal.markAllAsRead")}
           </button>
-        ))}
+        )}
         {message && <p role="alert">{message}</p>}
+        {notifications.map((n) => {
+          const text = notificationText(n, entries);
+          return (
+            <button
+              key={n.id}
+              disabled={busy}
+              className="pt-notice"
+              onClick={() =>
+                send(async () => {
+                  await api("/notifications/" + encodeURIComponent(n.id), {});
+                  if (n.workspace) go(pathFor(n.workspace));
+                })
+              }
+            >
+              <b>
+                {!n.read && <i />}
+                {text.title}
+              </b>
+              {text.message}
+              <small>{date(n.created)}</small>
+            </button>
+          );
+        })}
       </Drawer>
     );
   if (type === DrawerKind.Config)

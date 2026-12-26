@@ -98,14 +98,6 @@
     font-size: var(--text-heading);
   }
 }
-.pageGrid .relatedResource {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  text-align: left;
-  gap: var(--space-8);
-  overflow-wrap: anywhere;
-  padding: var(--compact-padding);
-}
 .facts .profileTrigger {
   font-size: var(--text-body);
   min-height: var(--control-sm);

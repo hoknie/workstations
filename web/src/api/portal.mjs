@@ -22,9 +22,12 @@ export function credentials() {
       history.replaceState(null, "", path);
     }
   }
+  const pair = params.get("pair");
+  if (pair) forgetToken();
   if (key) sessionStorage.setItem(tokenKey, key);
   return {
     token: key || sessionStorage.getItem(tokenKey) || "",
+    pair,
     bootstrap: params.get("bootstrap"),
     invite: params.get("invite"),
   };

@@ -9,6 +9,7 @@ import {
   PortalPage,
   SettingsPage,
 } from "#model/portalTypes";
+import { Health } from "#model/resources";
 import { active, filters } from "#model/status";
 
 export function date(value) {
@@ -74,8 +75,20 @@ export function actorName(id) {
   return id === "local" ? t("common.local") : id?.replace(/^oidc:[^:]+:/, "");
 }
 
+export function notificationText(item, entries) {
+  const name = entries.find((e) => e.id === item.workspace)?.name;
+  const prefix = item.workspace + ": ";
+  const message = item.message?.startsWith(prefix)
+    ? actionName(item.message.slice(prefix.length))
+    : item.message;
+  return { title: name || item.title, message };
+}
+
 export function actionName(status) {
   const labels = {
+    [Availability.Online]: "state.online",
+    [Availability.Offline]: "state.offline",
+    [Health.Unhealthy]: "state.unhealthy",
     [AuditEvent.Login]: "portal.signedIn",
     [AuditEvent.Logout]: "portal.signedOut",
     [AuditOutcome.Accepted]: "portal.accepted",

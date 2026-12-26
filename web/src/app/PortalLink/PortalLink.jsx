@@ -7,7 +7,7 @@ import { t } from "#i18n";
 
 import { Op, PortalTask } from "#model/operations";
 
-const command = "ws portal";
+const command = "ws portal process start";
 export function PortalLink({ socket, online }) {
   const [info, set] = useState(null);
   async function open(register = false) {

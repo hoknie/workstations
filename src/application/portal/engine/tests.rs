@@ -15,7 +15,7 @@ use tokio::{
 };
 use uuid::Uuid;
 
-async fn fixture() -> Result<(Portal, PathBuf, Value)> {
+pub(super) async fn fixture() -> Result<(Portal, PathBuf, Value)> {
     let dir = std::env::temp_dir().join(format!("ws-engine-{}", Uuid::new_v4()));
     let p = Portal::new(
         dir.clone(),

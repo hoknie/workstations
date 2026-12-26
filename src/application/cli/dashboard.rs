@@ -1,15 +1,40 @@
+use crate::cli::{browser::Browser, process::Process};
 use clap::Subcommand;
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Clone, Copy)]
 pub(super) enum Dashboard {
-    /// Start the dashboard or recover its URL
+    /// Start, inspect, restart or stop the server
+    #[command(subcommand, arg_required_else_help = true)]
+    Process(Process),
+    /// Connect another browser
+    #[command(subcommand, arg_required_else_help = true)]
+    Browser(Browser),
+    #[command(hide = true)]
     Start,
-    /// Check whether the dashboard is running without printing its key
+    #[command(hide = true)]
+    Pair,
+    #[command(hide = true)]
     Status,
-    /// Reload the dashboard and print its URL, leaving services running
+    #[command(hide = true)]
     Restart,
     /// Cancel the current dashboard operation immediately
     Cancel,
-    /// Stop only the dashboard for this workspace
+    #[command(hide = true)]
     Stop,
+}
+
+impl Dashboard {
+    // Keep the original short forms working in scripts.
+    pub(super) fn into_action(self) -> Self {
+        match self {
+            Self::Browser(Browser::Pair) => Self::Pair,
+            Self::Process(command) => match command {
+                Process::Start => Self::Start,
+                Process::Status => Self::Status,
+                Process::Restart => Self::Restart,
+                Process::Stop => Self::Stop,
+            },
+            other => other,
+        }
+    }
 }

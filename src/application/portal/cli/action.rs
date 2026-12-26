@@ -1,67 +1,46 @@
-use super::{manage::Manage, object::Object};
-use std::path::PathBuf;
+use super::{
+    ConfigAction, access::Access, catalog::Catalog, maintenance::Maintenance,
+    process::PortalProcess, shortcuts::Shortcuts,
+};
+use crate::cli::browser::Browser;
+
 #[derive(clap::Subcommand)]
 pub(crate) enum Action {
-    /// Create a starter portal.yaml without overwriting existing settings
-    Init,
-    /// Check, render or synchronize the Portal schema
-    Config {
-        #[arg(value_enum)]
-        action: super::ConfigAction,
-    },
-    /// Start the personal portal
-    Start,
-    /// Print the running state without exposing session tokens
-    Status,
-    /// Stop the Portal process without stopping workspace services
-    Stop,
-    /// Restart only the Portal process
-    Restart,
-    /// Serve the organization Portal in the foreground
-    Serve,
-    /// Register or connect an outbound workspace agent
-    Join {
-        url: String,
-        #[arg(long)]
-        workspace: PathBuf,
-        #[arg(long)]
-        token: Option<String>,
-    },
-    /// Register, update or forget a workspace
-    Workspace(Manage),
-    /// Register an organization origin
-    Organization(Manage),
-    /// Exchange a one-time pairing code, or print the login URL
-    Login {
-        id: String,
-        #[arg(long)]
-        code: Option<String>,
-    },
-    /// Revoke a paired session
-    Logout { id: String },
-    /// Issue an owner recovery link on the server
-    Recover,
-    /// Manage users
-    User(Object),
-    /// Manage roles
-    Role(Object),
-    /// Manage groups
-    Group(Object),
-    /// Manage service credentials
-    Token(Object),
-    /// Manage invitations
-    Invitation(Object),
-    /// Review audit records
-    Audit {
-        #[arg(long, default_value = "json", value_enum)]
-        format: super::AuditFormat,
-    },
-    /// Export an encrypted database snapshot
-    Backup,
-    /// Restore an encrypted snapshot while stopped
-    Restore {
-        file: PathBuf,
-        #[arg(long)]
-        confirm: bool,
-    },
+    // Register the hidden flat syntax before adding the public command groups.
+    #[command(flatten)]
+    Shortcuts(Shortcuts),
+    /// Start, inspect, restart or stop Portal
+    #[command(subcommand, arg_required_else_help = true)]
+    Process(PortalProcess),
+    /// Connect another browser
+    #[command(subcommand, arg_required_else_help = true)]
+    Browser(Browser),
+    /// Create, validate or render Portal settings
+    #[command(subcommand, arg_required_else_help = true, alias = "configuration")]
+    Config(ConfigAction),
+    /// Manage workspaces, organizations and agent connections
+    #[command(subcommand, arg_required_else_help = true, alias = "workspaces")]
+    Catalog(Catalog),
+    /// Manage team members, permissions and credentials
+    #[command(subcommand, arg_required_else_help = true, alias = "team-access")]
+    Access(Access),
+    /// Review audit events, back up or restore Portal
+    #[command(subcommand, arg_required_else_help = true)]
+    Maintenance(Maintenance),
+}
+
+impl Action {
+    pub(super) fn into_action(self) -> Self {
+        match self {
+            Self::Shortcuts(old) => match old {
+                Shortcuts::Process(action) => Self::Process(action),
+                Shortcuts::Browser(action) => Self::Browser(action),
+                Shortcuts::Init => Self::Config(ConfigAction::Init),
+                Shortcuts::Catalog(action) => Self::Catalog(action),
+                Shortcuts::Access(action) => Self::Access(action),
+                Shortcuts::Maintenance(action) => Self::Maintenance(action),
+            },
+            other => other,
+        }
+    }
 }

@@ -23,6 +23,7 @@ export function SearchPicker({
 }) {
   const listId = useId();
   const trigger = useRef(null);
+  const menu = useRef(null);
   const highlight = useRef(null);
   const [query, setQuery] = useState(null);
   const [index, setIndex] = useState(0);
@@ -43,7 +44,51 @@ export function SearchPicker({
   const cursor = Math.min(Math.max(0, index), matches.length - 1);
 
   useLayoutEffect(() => {
-    highlight.current?.scrollIntoView({ block: "nearest" });
+    if (!open) return;
+    const anchor = trigger.current;
+    const panel = menu.current;
+    const dialog = anchor.closest("dialog");
+    function place() {
+      if (!dialog) return;
+      const box = anchor.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const top = viewport?.offsetTop || 0;
+      const bottom = top + (viewport?.height || innerHeight);
+      const below = bottom - box.bottom - 14;
+      const above = box.top - top - 14;
+      const up = below < 320 && above > below;
+      panel.style.width = box.width + "px";
+      panel.style.left = box.left + "px";
+      panel.style.maxHeight = Math.max(0, up ? above : below) + "px";
+      panel.style.top = up ? "auto" : box.bottom + 6 + "px";
+      panel.style.bottom = up ? innerHeight - box.top + 6 + "px" : "auto";
+    }
+    place();
+    panel.querySelector("input").focus({ preventScroll: true });
+    if (!dialog) return;
+    const observer = new ResizeObserver(place);
+    observer.observe(dialog);
+    observer.observe(anchor);
+    dialog.addEventListener("scroll", place);
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      dialog.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    const row = highlight.current;
+    if (!row) return;
+    const list = row.parentElement;
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom)
+      list.scrollTop += item.bottom - bounds.bottom;
   }, [cursor, query]);
 
   function toggle() {
@@ -109,11 +154,10 @@ export function SearchPicker({
         <ChevronDown />
       </button>
       {open && (
-        <div className="pickerMenu">
+        <div className="pickerMenu" ref={menu}>
           <label className="search">
             <Search />
             <input
-              autoFocus
               type="search"
               autoComplete="off"
               role="combobox"

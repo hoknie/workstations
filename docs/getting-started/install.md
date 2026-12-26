@@ -47,8 +47,8 @@ install -m 755 target/release/ws "$HOME/.local/bin/ws"
 ## Update, roll back or remove
 
 Rerun the installer for the latest release or specify an older tag.
-Run [`ws ui restart`](../usage/cli.md#control-the-dashboard) in each open workspace.
+Run [`ws ui process restart`](../usage/cli.md#control-the-dashboard) in each open workspace.
 
 Before uninstalling, run `ws down` if you want to stop managed resources,
-then `ws ui stop`. Remove the verified executable or uninstall `workstation`
+then `ws ui process stop`. Remove the verified executable or uninstall `workstation`
 with your package manager. Workspace files, state and tokens remain on disk.

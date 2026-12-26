@@ -17,17 +17,17 @@ ws --version
 
 ## Try it without starting services
 
-Run `ws --example ui --port 0` and open the full private URL.
-Explore **Map** in read-only mode. Close the panel with `ws --example ui stop`.
+Run `ws --example ui process start --port 0` in a terminal to open the dashboard in your browser.
+Explore **Map** in read-only mode. Close the panel with `ws --example ui process stop`.
 
 ## Manage several projects
 
-Run `ws portal workspace add ./workspace.yaml` in each trusted project.
-Then run `ws portal` anywhere to open your [personal or team catalog](docs/portal/README.md).
+Run `ws portal catalog workspace add ./workspace.yaml` in each trusted project.
+Then run `ws portal process start` anywhere to open your [personal or team catalog](docs/portal/README.md).
 
 ## Run a project
 
-In a directory with a trusted `workspace.yaml`, run `ws config check`, then `ws ui`.
+In a directory with a trusted `workspace.yaml`, run `ws config check`, then `ws ui process start`.
 Choose **Start** for one service or **Start stack** for the selected profile.
 For a new project, [run your first service](docs/getting-started/first-service.md).
 

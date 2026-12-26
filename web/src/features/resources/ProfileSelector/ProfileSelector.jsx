@@ -10,19 +10,18 @@ import { t } from "#i18n";
 
 import { PermissionAction } from "#model/accessTypes";
 import { Op } from "#model/operations";
+import { profileName } from "#model/workspace";
 
 export function ProfileSelector({ workspace, apply, disabled = false }) {
   const { data, pending, activeJob, online, refresh } = workspace;
   const [choice, setChoice] = useState(null);
-  const profileName = (id) =>
-    data.profiles.find((p) => p.id === id)?.name || id || t("common.default");
   const restart =
     !data.portalScope || data.allowed.includes(PermissionAction.Switch);
   const applyOnly =
     !data.portalScope || data.allowed.includes(PermissionAction.Profile);
   if (!restart && !applyOnly)
     return apply === undefined ? (
-      <span>{profileName(data.profile)}</span>
+      <span>{profileName(data, data.profile)}</span>
     ) : null;
   function selectProfile(next) {
     if (next === data.profile) return;
@@ -40,9 +39,9 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
           >
             <p>
               {t("resources.stopManagedResourcesForProfile")}{" "}
-              <strong>{profileName(choice.from)}</strong>{" "}
+              <strong>{profileName(data, choice.from)}</strong>{" "}
               {t("resources.andStartTheStackFor")}{" "}
-              <strong>{profileName(choice.to)}</strong>.
+              <strong>{profileName(data, choice.to)}</strong>.
             </p>
             <button
               className="primary"

@@ -9,11 +9,11 @@ Clippy and `just`. From the repository root, run
 npm --prefix web ci
 just dev
 ./ws --example config check
-./ws --example ui restart --port 0
+./ws --example ui process restart --port 0
 ```
 
 Expect a valid configuration and a private preview URL. Use `./ws` for the
-checkout. Close the preview with `./ws --example ui stop`.
+checkout. Close the preview with `./ws --example ui process stop`.
 
 Cargo embeds the dashboard. Rebuild after edits and restart the panel.
 `just dev` selects a debug binary allowing inline styles for Annotate.

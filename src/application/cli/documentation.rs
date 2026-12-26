@@ -120,8 +120,7 @@ fn scan(errors: &mut Vec<String>) -> usize {
 fn documented_commands_match_clap() {
     let mut errors = Vec::new();
     assert!(scan(&mut errors) > 0, "no CLI examples found");
-    let help = Cli::command().get_after_help().unwrap().to_string();
-    assert!(check_text("ws --help", &help, &mut errors) > 0);
+    assert!(Cli::command().get_after_help().is_none());
     assert_eq!(
         check_text(
             "config sync hint",

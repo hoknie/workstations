@@ -1,4 +1,14 @@
-use super::{Options, action::Action, config, lifecycle, registration};
+use super::{
+    Options,
+    access::Access,
+    action::Action,
+    catalog::Catalog,
+    config, lifecycle,
+    maintenance::Maintenance,
+    process::PortalProcess::{Common, Serve},
+    registration,
+};
+use crate::cli::{browser::Browser, process::Process};
 use crate::portal::{Actor, Portal, access, backup, engine, history, organizations};
 use anyhow::{Context, Result, ensure};
 use infrastructure::portal::RecordKind;
@@ -16,25 +26,35 @@ fn csv(v: &Value) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Result<()> {
-    let action = opt.action.unwrap_or(Action::Start);
-    let team = opt.team || matches!(action, Action::Serve | Action::Recover);
+    let action = opt.action.into_action();
+    let team = opt.team
+        || matches!(
+            action,
+            Action::Process(Serve) | Action::Access(Access::Recover)
+        );
     let explicit = custom.is_some();
     let (home, path) = config::paths(custom, team)?;
     match &action {
-        Action::Init => return config::init(&path),
-        Action::Config { action } => return config::setup(&path, *action),
-        Action::Join {
+        Action::Config(action) => return config::setup(&path, *action),
+        Action::Catalog(Catalog::Join {
             url,
             workspace,
             token,
-        } => return engine::join(url, workspace, token.as_deref()).await,
-        Action::Status => {
+        }) => return engine::join(url, workspace, token.as_deref()).await,
+        Action::Browser(Browser::Pair) => {
+            ensure!(!team, "team portals require SSO");
+            let code = lifecycle::control(&home, super::PortalCommand::Pair.as_ref())
+                .await
+                .context("run ws portal process start first")?;
+            return crate::browser::print_code(&code);
+        }
+        Action::Process(Common(Process::Status)) => {
             let url = lifecycle::control(&home, super::PortalCommand::Url.as_ref())
                 .await
                 .ok();
             return config::output(json!({"running":url.is_some(),"url":url}), json);
         }
-        Action::Stop => return lifecycle::stop(&home).await,
+        Action::Process(Common(Process::Stop)) => return lifecycle::stop(&home).await,
         _ => {}
     }
     ensure!(
@@ -47,18 +67,23 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         .port
         .or_else(|| cfg["port"].as_u64().map(|n| n as u16))
         .unwrap_or(if team { 7321 } else { 7320 });
-    if matches!(action, Action::Start | Action::Restart | Action::Serve) {
-        if matches!(action, Action::Restart) {
+    if let Action::Process(process) = action {
+        if matches!(process, Common(Process::Restart)) {
             lifecycle::stop(&home).await?;
         }
-        if opt.foreground || matches!(action, Action::Serve) {
+        if opt.foreground || matches!(process, Serve) {
             return lifecycle::foreground(home, path, cfg, team, port).await;
         }
         let url = lifecycle::background(&home, &path, team, port).await?;
         if json {
             return config::output(json!({"url":url}), true);
         }
-        println!("{url}");
+        if !team && crate::browser::interactive() {
+            let code = lifecycle::control(&home, super::PortalCommand::Pair.as_ref()).await?;
+            crate::browser::launch(&url, &code);
+        } else {
+            println!("{url}");
+        }
         return Ok(());
     }
     let url = if let Ok(s) = lifecycle::control(&home, super::PortalCommand::Url.as_ref()).await {
@@ -68,23 +93,27 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
     };
     let p = Portal::new(home, path, cfg, team, url).await?;
     let result = match action {
-        Action::Workspace(m) => registration::registry_command(&p, m, false).await?,
-        Action::Organization(m) => registration::registry_command(&p, m, true).await?,
-        Action::Login {
+        Action::Catalog(Catalog::Workspace(m)) => {
+            registration::registry_command(&p, m, false).await?
+        }
+        Action::Catalog(Catalog::Organization(m)) => {
+            registration::registry_command(&p, m, true).await?
+        }
+        Action::Catalog(Catalog::Login {
             id,
             code: Some(code),
-        } => organizations::session(&p, &id, Some(&code)).await?,
-        Action::Login { id, code: None } => {
+        }) => organizations::session(&p, &id, Some(&code)).await?,
+        Action::Catalog(Catalog::Login { id, code: None }) => {
             let org =
                 p.db.get(RecordKind::Organization, &id)
                     .await?
                     .context("unknown organization")?;
             json!({"url":text(&org["url"])})
         }
-        Action::Logout { id } => organizations::session(&p, &id, None).await?,
-        Action::Recover => json!({"url":access::bootstrap(&p).await?}),
-        Action::Backup => backup::create(&p).await?,
-        Action::Restore { file, confirm } => {
+        Action::Catalog(Catalog::Logout { id }) => organizations::session(&p, &id, None).await?,
+        Action::Access(Access::Recover) => json!({"url":access::bootstrap(&p).await?}),
+        Action::Maintenance(Maintenance::Backup) => backup::create(&p).await?,
+        Action::Maintenance(Maintenance::Restore { file, confirm }) => {
             ensure!(
                 confirm,
                 "review the backup and pass --confirm to replace Portal state"
@@ -93,7 +122,7 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
             backup::restore(&p, &file).await?;
             json!({"restored":true})
         }
-        Action::Audit { format } => {
+        Action::Maintenance(Maintenance::Audit { format }) => {
             let list = history::list(&p, &Actor::root(), portal_domain::HistoryKind::Audit).await?;
             if format == super::AuditFormat::Csv {
                 let cols = ["created", "actor", "target", "action", "outcome"];
@@ -105,11 +134,19 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
             }
             list
         }
-        Action::User(v) => registration::manage(&p, access::AdminKind::Users, v).await?,
-        Action::Group(v) => registration::manage(&p, access::AdminKind::Groups, v).await?,
-        Action::Role(v) => registration::manage(&p, access::AdminKind::Roles, v).await?,
-        Action::Token(v) => registration::manage(&p, access::AdminKind::Tokens, v).await?,
-        Action::Invitation(v) => {
+        Action::Access(Access::User(v)) => {
+            registration::manage(&p, access::AdminKind::Users, v).await?
+        }
+        Action::Access(Access::Group(v)) => {
+            registration::manage(&p, access::AdminKind::Groups, v).await?
+        }
+        Action::Access(Access::Role(v)) => {
+            registration::manage(&p, access::AdminKind::Roles, v).await?
+        }
+        Action::Access(Access::Token(v)) => {
+            registration::manage(&p, access::AdminKind::Tokens, v).await?
+        }
+        Action::Access(Access::Invitation(v)) => {
             registration::manage(&p, access::AdminKind::Invitations, v).await?
         }
         _ => unreachable!(),

@@ -64,19 +64,20 @@ Check that `ws config check` reports your file and one resource. After startup,
 ```sh
 ws logs api
 ws action api version
-ws ui --port 0
+ws ui process start --port 0
 ```
 
-Look for `Ready` in the logs. The action prints the Node.js version. Open
-the full URL printed by the last command. Select **Hello API** to see its
-endpoint, health and actions. The URL grants local control, so keep it private.
+Look for `Ready` in the logs. The action prints the Node.js version. The
+dashboard opens in your browser. Select **Hello API** to see its endpoint,
+health and actions. To use [another browser](../usage/dashboard.md), run
+`ws ui browser pair` in the same directory.
 
 ## 4. Clean up
 
 ```sh
 ws stop api
 ws status
-ws ui stop
+ws ui process stop
 ```
 
 The API should now be stopped. You can start it again with `ws up api`.

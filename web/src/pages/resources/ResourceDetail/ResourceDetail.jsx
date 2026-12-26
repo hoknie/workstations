@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Box,
-  ChevronLeft,
-  ChevronRight,
-  Network,
-  Play,
-  Server,
-  Tag,
-} from "lucide-react";
+import { Box, ChevronLeft, Network, Play, Server, Tag } from "lucide-react";
 
 import { RelatedList } from "#pages/resources/RelatedList";
 
@@ -18,6 +10,7 @@ import { EnvironmentSelector } from "#features/resources/EnvironmentSelector";
 import { iconFor } from "#features/resources/icons";
 import { LaunchVariables } from "#features/resources/LaunchVariables";
 import { ProfileSelector } from "#features/resources/ProfileSelector";
+import { RelatedResource } from "#features/resources/RelatedResource";
 import { ResourceBadge } from "#features/resources/ResourceBadge";
 import { RuntimeDetails } from "#features/resources/RuntimeDetails";
 
@@ -56,16 +49,7 @@ export function ResourceDetail({
       ? names.map((name) => {
           const dep = all.find((s) => s.name === name);
           return dep ? (
-            <button
-              key={name}
-              className="link relatedResource"
-              title={name}
-              onClick={() => inspect(name)}
-            >
-              <span>{dep.title || name.replace(/^i:/, "")}</span>
-              <ResourceBadge s={dep} />
-              <ChevronRight />
-            </button>
+            <RelatedResource key={name} resource={dep} inspect={inspect} />
           ) : (
             name
           );

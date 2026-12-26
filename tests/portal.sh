@@ -6,7 +6,7 @@ tmp=$(mktemp -d /tmp/ws-portal.XXXXXXXX)
 docker_home=$HOME
 db=
 cleanup() {
-    HOME="$tmp" "$bin" portal --team stop >/dev/null 2>&1 || true
+    HOME="$tmp" "$bin" portal --team process stop >/dev/null 2>&1 || true
     if [ -n "$db" ]; then HOME="$docker_home" docker rm -fv "$db" >/dev/null; fi
     rm -rf "$tmp"
 }
@@ -25,7 +25,7 @@ printf '%s\n' '[req]' 'distinguished_name=dn' 'x509_extensions=ext' '[dn]' '[ext
 openssl req -config "$tmp/openssl.cnf" -newkey rsa:2048 -nodes -x509 -days 1 -subj /CN=localhost \
     -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
 portal() { "$bin" portal --team "$@"; }
-portal init
+portal config init
 cfg=$tmp/.config/workstation/portal-server.yaml
 cat >> "$cfg" <<EOF
 port: 0
@@ -37,18 +37,18 @@ EOF
 portal config check
 portal config render | grep -q env:TEST_DATABASE
 portal config sync
-origin=$(portal start)
+origin=$(portal process start)
 curl --cacert "$tmp/cert.pem" -fsS "${origin}health/ready" | grep -q true
 curl --cacert "$tmp/cert.pem" -fsS "${origin}docs" | grep -q 'Portal API'
 test "$(curl --cacert "$tmp/cert.pem" -s -H 'Host: wrong.test' -o /dev/null -w '%{http_code}' "${origin}metrics")" = 403
-portal stop
-portal backup
+portal process stop
+portal maintenance backup
 snapshot=$(find "$tmp" -name '*.wsb' | head -1)
-portal restore "$snapshot" --confirm
-if WS_PORTAL_KEY=$(openssl rand -base64 32) portal audit >/dev/null 2>&1; then
+portal maintenance restore "$snapshot" --confirm
+if WS_PORTAL_KEY=$(openssl rand -base64 32) portal maintenance audit >/dev/null 2>&1; then
     echo "A different master key must fail" >&2
     exit 1
 fi
-portal audit >/dev/null
+portal maintenance audit >/dev/null
 echo "Portal PostgreSQL, HTTPS and restore passed"
 node tests/portal-backup.mjs "$bin" "$tmp"

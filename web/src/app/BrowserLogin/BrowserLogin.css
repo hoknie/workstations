@@ -1,0 +1,54 @@
+.browserLogin {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-16);
+}
+.browserLogin form {
+  display: grid;
+  width: min(100%, 420px);
+  min-width: 0;
+  gap: var(--space-16);
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-panel);
+  padding: clamp(var(--space-16), 5vw, var(--space-32));
+}
+.browserLogin label {
+  display: grid;
+  gap: var(--space-8);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+.browserLogin code {
+  padding: var(--space-12);
+  background: var(--pale);
+  border-radius: var(--radius-card);
+  user-select: all;
+}
+.browserLogin input {
+  text-transform: uppercase;
+  min-height: 46px;
+  text-align: center;
+  font: var(--weight-semibold) var(--text-brand) var(--font-mono);
+  letter-spacing: 0.12em;
+}
+.browserLogin input::placeholder {
+  font-weight: var(--weight-normal);
+  font-size: var(--text-body);
+}
+.browserLogin input:focus {
+  border-color: var(--accent);
+  outline: var(--space-3) solid var(--pale);
+  outline-offset: 0;
+}
+.browserLogin input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.browserLogin .brand {
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  gap: var(--space-8);
+  font-weight: var(--weight-bold);
+}

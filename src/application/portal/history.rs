@@ -25,6 +25,20 @@ pub async fn observe(p: &Portal, a: &Actor, id: &str, state: Availability) -> Re
     }
     Ok(())
 }
+fn own_notification(a: &Actor, row: &Value) -> bool {
+    row["actor"] == a.id && a.visible(text(&row["workspace"]))
+}
+
+pub async fn mark_all(p: &Portal, a: &Actor) -> Result<Value> {
+    let updated =
+        p.db.mark_notifications_read(|row| own_notification(a, row))
+            .await?;
+    if updated > 0 {
+        let _ = p.events.send(());
+    }
+    Ok(json!({"updated": updated}))
+}
+
 pub async fn list(p: &Portal, a: &Actor, kind: HistoryKind) -> Result<Value> {
     let mut rows = Vec::new();
     if kind == HistoryKind::Audit {
@@ -44,7 +58,7 @@ pub async fn list(p: &Portal, a: &Actor, kind: HistoryKind) -> Result<Value> {
                 continue;
             }
             rows.push(operations::redact(a, row));
-        } else if kind == HistoryKind::Audit || row["actor"] == a.id && a.visible(id) {
+        } else if kind == HistoryKind::Audit || own_notification(a, &row) {
             rows.push(row)
         }
     }
@@ -56,7 +70,7 @@ pub async fn mark(p: &Portal, a: &Actor, id: &str) -> Result<Value> {
         p.db.get(RecordKind::Notifications, id)
             .await?
             .unwrap_or_default();
-    ensure!(row["actor"] == a.id, PortalError::Denied);
+    ensure!(own_notification(a, &row), PortalError::Denied);
     row["read"] = json!(true);
     p.db.put(RecordKind::Notifications, id, &row).await?;
     Ok(row)
@@ -75,6 +89,7 @@ pub async fn prune(p: &Portal) -> Result<()> {
         RecordKind::Invitations,
         RecordKind::Bootstrap,
         RecordKind::Pair,
+        RecordKind::Enrollment,
     ] {
         for v in p.db.list(k).await? {
             if let Some(id) = v["id"].as_str()

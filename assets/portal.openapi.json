@@ -311,6 +311,25 @@
         }
       }
     },
+    "/api/portal/notifications/read-all": {
+      "post": {
+        "summary": "Mark all visible notifications for the current user as read",
+        "responses": {
+          "200": {
+            "description": "Number of newly read notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "updated": { "type": "integer" } }
+                }
+              }
+            }
+          },
+          "default": { "description": "Request refused" }
+        }
+      }
+    },
     "/api/portal/notifications/{id}": {
       "post": {
         "responses": {
@@ -883,6 +902,29 @@
     },
     "/api/portal/enrollments/{id}": {
       "delete": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Request refused"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/portal/enrollments/{id}/pending": {
+      "delete": {
+        "summary": "Revoke an unused join token without disconnecting an enrolled agent",
         "responses": {
           "200": {
             "description": "Success"

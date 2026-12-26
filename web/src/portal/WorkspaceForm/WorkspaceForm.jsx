@@ -1,17 +1,19 @@
 import React, { useState } from "react";
 
+import { PortalError } from "#portal/PortalError";
 import { WorkspaceFields } from "#portal/WorkspaceFields";
 
+import { CopyValue } from "#ui/CopyValue";
 import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
 
 import { date } from "#model/portal";
-import { ConnectionKind } from "#model/portalTypes";
+import { ConnectionKind, PortalPage, SettingsPage } from "#model/portalTypes";
 
 import "./WorkspaceForm.css";
 
-const command = "ws portal workspace add ./workspace.yaml";
+const command = "ws portal catalog workspace add ./workspace.yaml";
 export function WorkspaceForm({ entry, ctx }) {
   const { api, me, refresh, show } = ctx;
   const [type, choose] = useState(
@@ -43,7 +45,7 @@ export function WorkspaceForm({ entry, ctx }) {
       if (type === ConnectionKind.Reverse) set(result);
       else show(null);
     } catch (e) {
-      fail(e.message);
+      fail(e);
     } finally {
       wait(false);
     }
@@ -52,10 +54,21 @@ export function WorkspaceForm({ entry, ctx }) {
     return (
       <div className="pt-stack">
         <p>{t("portal.copyThisOneTimeTokenNow")}</p>
-        <pre>{ticket.token}</pre>
+        <CopyValue value={ticket.token} />
         <small>
           {t("common.expires")} · {date(ticket.expires)}
         </small>
+        <button
+          type="button"
+          onClick={() => {
+            show(null);
+            ctx.route.go(
+              "/" + PortalPage.Administration + "/" + SettingsPage.Tokens,
+            );
+          }}
+        >
+          {t("portal.joinTokens")}
+        </button>
       </div>
     );
   return (
@@ -127,7 +140,9 @@ export function WorkspaceForm({ entry, ctx }) {
             />
           </>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <PortalError error={error} reauthenticate={ctx.reauthenticate} />
+        )}
       </fieldset>
       <div className="controls">
         <button type="button" disabled={pending} onClick={() => show(null)}>
@@ -145,7 +160,11 @@ export function WorkspaceForm({ entry, ctx }) {
             {t("common.refresh")}
           </button>
         ) : (
-          <button type="submit" disabled={pending} className="primary">
+          <button
+            type="submit"
+            disabled={pending || !!error?.reauth}
+            className="primary"
+          >
             {type === ConnectionKind.Reverse
               ? t("common.createToken")
               : t("common.save")}

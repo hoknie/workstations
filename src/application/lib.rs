@@ -1,3 +1,4 @@
+mod browser;
 mod cases;
 pub mod cli;
 mod handlers;

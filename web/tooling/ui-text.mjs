@@ -12,8 +12,8 @@ const invariant = new Set([
   "GET",
   "Compose",
   "/api/v1/snapshot",
-  "ws portal",
-  "ws portal workspace add ./workspace.yaml",
+  "ws portal process start",
+  "ws portal catalog workspace add ./workspace.yaml",
   "⌘ K",
   "Ctrl K",
 ]);

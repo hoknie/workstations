@@ -8,21 +8,25 @@ import { LogIn, Waypoints } from "lucide-react";
 
 import { Portal } from "#portal/Portal";
 
+import { BrowserLogin } from "#app/BrowserLogin";
+
 import { LanguageSelector } from "#ui/LanguageSelector";
 import { ThemeSelector } from "#ui/ThemeSelector";
 
 import { locale, subscribeLanguage, t } from "#i18n";
 
+import { LocalApp } from "#model/localApp";
 import { clearOffline } from "#model/portal";
 import { IdentityField } from "#model/portalTypes";
 
+import { forgetBrowser } from "#api/browser";
 import { forgetToken, portalApi, repeatLogin } from "#api/portal";
 
-const command = "ws portal";
 const language = () => locale;
 export function PortalSession({ credentials }) {
   const team = document.documentElement.hasAttribute("data-team");
-  const { token } = credentials;
+  const [token, setToken] = useState(credentials.token);
+  const [pair, setPair] = useState(credentials.pair);
   const bootstrap = team && credentials.bootstrap;
   const invite = team && credentials.invite;
   const lang = useSyncExternalStore(subscribeLanguage, language, language);
@@ -36,6 +40,7 @@ export function PortalSession({ credentials }) {
         forgetToken();
         clearOffline();
         setMe(null);
+        if (!team) setToken("");
         setMessage(team ? t("portal.signInAgainToContinue") : "");
       }),
     [token],
@@ -92,6 +97,7 @@ export function PortalSession({ credentials }) {
   async function logout(reauth = false) {
     try {
       if (me.team) await api("/logout", {});
+      else await forgetBrowser(LocalApp.Portal);
     } catch (e) {
       setMessage(e.message);
     } finally {
@@ -101,6 +107,18 @@ export function PortalSession({ credentials }) {
       else location.replace("/");
     }
   }
+  if (!team && !token)
+    return (
+      <BrowserLogin
+        app={LocalApp.Portal}
+        initialCode={pair}
+        onLogin={(key) => {
+          setPair(null);
+          setLoading(true);
+          setToken(key);
+        }}
+      />
+    );
   if (me)
     return (
       <Portal
@@ -173,11 +191,6 @@ export function PortalSession({ credentials }) {
                   {t("portal.continueWithSingleSignOn")}
                 </button>
               </form>
-            )}
-            {!team && (
-              <p>
-                {t("portal.signInHint")} <code>{command}</code>
-              </p>
             )}
           </>
         )}

@@ -76,7 +76,10 @@ export async function withStack(
     try {
       // An empty argument list starts the full stack. Null starts only the UI.
       if (resources !== null) ws("up", ...resources);
-      const address = ws("ui", "--port", "0").trim().split(/\s+/).at(-1);
+      const address = ws("ui", "start", "--port", "0")
+        .trim()
+        .split(/\s+/)
+        .at(-1);
       try {
         await use({ address, cwd, ws });
       } finally {

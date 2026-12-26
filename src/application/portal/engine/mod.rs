@@ -6,7 +6,9 @@ mod commands;
 mod connections;
 mod directory;
 mod dispatch;
-mod enrollment;
+pub(super) mod enrollment;
+#[cfg(test)]
+mod enrollment_tests;
 mod local;
 mod projection;
 mod remote;

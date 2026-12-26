@@ -1,11 +1,16 @@
+mod access;
 mod action;
+mod catalog;
 mod config;
 mod lifecycle;
+mod maintenance;
 mod manage;
 mod object;
 mod options;
+mod process;
 mod registration;
 mod run;
+mod shortcuts;
 pub(crate) use options::Options;
 pub(crate) use registration::from_dashboard;
 pub(crate) use run::run;

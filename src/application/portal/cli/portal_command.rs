@@ -15,4 +15,5 @@ pub enum PortalCommand {
     Url,
     Link,
     Stop,
+    Pair,
 }

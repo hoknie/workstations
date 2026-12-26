@@ -17,11 +17,24 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
   const [reason, setReason] = useState("");
   const [pending, wait] = useState(false);
   const [query, search] = useState("");
+  const catalog = new Map(entries.map((entry) => [entry.id, entry]));
+  const workspaceName = (o) => catalog.get(o.workspace)?.name || o.workspace;
+  const resourceName = (o) =>
+    catalog.get(o.workspace)?.services?.find((s) => s.name === o.resource)
+      ?.title || o.resource?.replace(/^i:/, "");
   const matches = operations.filter(
     (o) =>
       (!workspace || o.workspace === workspace) &&
       (!preview || entries.some((e) => e.id === o.workspace)) &&
-      [o.action, o.actor, o.workspace, o.resource, o.status]
+      [
+        o.action,
+        o.actor,
+        o.workspace,
+        o.resource,
+        o.status,
+        workspaceName(o),
+        resourceName(o),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -61,11 +74,9 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
                   : Tone.Red
             }
           />
-          <strong>
-            {entries.find((e) => e.id === o.workspace)?.name || o.workspace}
-          </strong>
+          <strong>{workspaceName(o)}</strong>
           <span>
-            {actionName(o.action)} {o.resource}
+            {actionName(o.action)} {resourceName(o)}
           </span>
           <small title={o.actor}>{actorName(o.actor)}</small>
           <span>{actionName(o.status)}</span>
@@ -76,10 +87,11 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
       {active && (
         <Drawer title={actionName(active.action)} close={() => choose(null)}>
           <h3>
-            {active.workspace} · {active.resource || t("common.entireStack")}
+            {workspaceName(active)} ·{" "}
+            {resourceName(active) || t("common.entireStack")}
           </h3>
           <p>
-            {active.actor} · {date(active.created)} ·{" "}
+            {actorName(active.actor)} · {date(active.created)} ·{" "}
             {actionName(active.status)}
           </p>
           {active.error && <p role="alert">{String(active.error)}</p>}

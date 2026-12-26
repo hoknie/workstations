@@ -3,7 +3,10 @@ mod admin_args;
 mod arguments;
 mod auto_complete;
 mod binding_command;
+pub(crate) mod browser;
 mod command;
+#[cfg(test)]
+mod command_tests;
 mod config_command;
 mod dashboard;
 #[cfg(test)]
@@ -16,6 +19,7 @@ mod include_sync;
 mod include_watch;
 mod initialize;
 mod output;
+pub(crate) mod process;
 mod profile_command;
 mod render_format;
 mod run;

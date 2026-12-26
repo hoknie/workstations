@@ -217,6 +217,18 @@ async fn notifications_are_scoped_and_grouped() -> Result<()> {
     let mut second = a.clone();
     second.id = "other".into();
     assert!(history::mark(&p, &second, id).await.is_err());
+    history::notify(&p, &second, "one", "job", "failed").await?;
+    history::notify(&p, &a, "two", "job", "failed").await?;
+    assert_eq!(history::mark_all(&p, &a).await?["updated"], 2);
+    assert_eq!(history::mark_all(&p, &a).await?["updated"], 0);
+    assert_eq!(history::mark_all(&p, &second).await?["updated"], 1);
+    history::observe(&p, &a, "one", portal_domain::Availability::Offline).await?;
+    assert_eq!(
+        p.db.get(infrastructure::portal::RecordKind::Notifications, id)
+            .await?
+            .unwrap()["read"],
+        false
+    );
     assert_eq!(history::mark(&p, &a, id).await?["read"], true);
     fs::remove_dir_all(p.home)?;
     Ok(())

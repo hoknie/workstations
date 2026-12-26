@@ -26,12 +26,16 @@ pub async fn run() -> Result<()> {
         Err(error)
             if error.kind() == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand =>
         {
-            print!("{error}");
+            if super::output::color_enabled() {
+                print!("{}", error.render().ansi());
+            } else {
+                print!("{error}");
+            }
             return Ok(());
         }
         Err(error) => error.exit(),
     };
-    let Some(command) = cli.command else {
+    let Some(mut command) = cli.command else {
         Cli::command().print_help()?;
         return Ok(());
     };
@@ -43,6 +47,9 @@ pub async fn run() -> Result<()> {
             "workspace flags cannot be used with portal"
         );
         return crate::portal::run(options, cli.workspace.config, cli.json).await;
+    }
+    if let Command::Ui { action, .. } = &mut command {
+        *action = (*action).into_action();
     }
     let format = match &command {
         Command::Status {
@@ -60,7 +67,7 @@ pub async fn run() -> Result<()> {
                     | Command::Profile(_)
                     | Command::Binding(_)
                     | Command::Ui {
-                        action: Some(Dashboard::Status),
+                        action: Dashboard::Status,
                         ..
                     }
             ),
@@ -113,10 +120,12 @@ pub async fn run() -> Result<()> {
     }
     if let Command::Ui { action, .. } = &command {
         match action {
-            Some(Dashboard::Cancel) => return serve::cancel(&path).await,
-            Some(Dashboard::Stop) => return serve::stop(&path).await,
-            Some(Dashboard::Status) => return serve::status(&path, cli.json).await,
-            Some(Dashboard::Start | Dashboard::Restart) | None => {}
+            Dashboard::Pair => return serve::pair(&path).await,
+            Dashboard::Cancel => return serve::cancel(&path).await,
+            Dashboard::Stop => return serve::stop(&path).await,
+            Dashboard::Status => return serve::status(&path, cli.json).await,
+            Dashboard::Start | Dashboard::Restart => {}
+            Dashboard::Process(_) | Dashboard::Browser(_) => unreachable!(),
         }
     }
     if matches!(command, Command::Config(ConfigCommand::Check))
@@ -198,7 +207,7 @@ pub async fn run() -> Result<()> {
                 port,
                 foreground,
                 no_key,
-                matches!(action, Some(Dashboard::Restart)),
+                matches!(action, Dashboard::Restart),
                 cli.workspace.profile.as_deref(),
             )
             .await;

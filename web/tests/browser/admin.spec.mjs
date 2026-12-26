@@ -492,7 +492,10 @@ test("close all tabs and reopen without replaying the secret", async ({
 
 base("example Admin stays read-only after a reload", async ({ page }) => {
   await withStack(config(), null, async ({ ws }) => {
-    const url = ws("--example", "ui", "--port", "0").trim().split(/\s+/).at(-1);
+    const url = ws("--example", "ui", "start", "--port", "0")
+      .trim()
+      .split(/\s+/)
+      .at(-1);
     try {
       await page.goto(url);
       await button(page, "Admin").click();
@@ -525,7 +528,7 @@ for (const revoke of [false, true]) {
         await check(page, true, !revoke);
         await page.close();
         ws("ui", "stop");
-        const url = ws("ui", "--port", "0").trim().split(/\s+/).at(-1);
+        const url = ws("ui", "start", "--port", "0").trim().split(/\s+/).at(-1);
         const { page: reopened } = await open(context, url);
         await check(reopened, true, !revoke);
         await expect(box(reopened)).toHaveCount(0);

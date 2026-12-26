@@ -26,15 +26,3 @@
   padding: var(--space-4);
   cursor: pointer;
 }
-.workspaceForm .multiPicker .pickerMenu {
-  inset: auto 0 calc(100% + var(--space-5));
-}
-.workspaceForm .pickerMenu [role="listbox"] {
-  max-height: min(180px, 24dvh);
-}
-@media (max-width: 580px), (max-height: 660px) {
-  .workspaceForm .pickerMenu {
-    position: static;
-    margin-top: var(--space-5);
-  }
-}

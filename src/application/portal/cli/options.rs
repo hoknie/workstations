@@ -1,5 +1,6 @@
 use super::action::Action;
 #[derive(clap::Args)]
+#[command(arg_required_else_help = true)]
 pub(crate) struct Options {
     /// Use the organization database for management commands
     #[arg(long, global = true)]
@@ -11,5 +12,5 @@ pub(crate) struct Options {
     #[arg(long, global = true)]
     pub foreground: bool,
     #[command(subcommand)]
-    pub action: Option<Action>,
+    pub action: Action,
 }

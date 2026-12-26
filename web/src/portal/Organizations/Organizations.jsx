@@ -3,15 +3,23 @@ import { Plus, Trash2 } from "lucide-react";
 
 import { PortalError } from "#portal/PortalError";
 
+import { CopyValue } from "#ui/CopyValue";
+
 import { t } from "#i18n";
+
+import { PortalPage, SettingsPage } from "#model/portalTypes";
 
 export function Organizations({ ctx }) {
   const { me, api, refresh, organizations } = ctx;
   const [code, issue] = useState("");
   const [busy, wait] = useState(false);
-  const [error, fail] = useState("");
-  async function submit(request, form) {
+  const [error, fail] = useState(null);
+  const [target, select] = useState(null);
+  async function submit(request, form, id = null) {
     wait(true);
+    select(id);
+    fail(null);
+    if (me.team) issue("");
     try {
       const result = await request();
       if (result?.code) issue(result.code);
@@ -26,7 +34,7 @@ export function Organizations({ ctx }) {
   }
   return (
     <div className="pt-stack">
-      {error && (
+      {error && !target && (
         <PortalError error={error} reauthenticate={ctx.reauthenticate} />
       )}
       {me.team ? (
@@ -37,7 +45,9 @@ export function Organizations({ ctx }) {
           >
             {t("portal.createPairingCode")}
           </button>
-          {code && <pre>{code}</pre>}
+          {code && (
+            <CopyValue value={code} fallback={t("portal.pairingCode")} />
+          )}
         </>
       ) : (
         <>
@@ -45,7 +55,17 @@ export function Organizations({ ctx }) {
             const path = "/organizations/" + encodeURIComponent(o.id);
             return (
               <section className="pt-panel pt-stack" key={o.id}>
-                <a href={o.url} rel="noreferrer" target="_blank">
+                <a
+                  href={
+                    o.url +
+                    "/" +
+                    PortalPage.Settings +
+                    "/" +
+                    SettingsPage.Profile
+                  }
+                  rel="noreferrer"
+                  target="_blank"
+                >
                   {o.name}
                 </a>
                 <small>{o.url}</small>
@@ -63,34 +83,52 @@ export function Organizations({ ctx }) {
                 {o.connected && (
                   <span className="phase green">{t("portal.connected")}</span>
                 )}
-                <p>{t("portal.pairHint")}</p>
+                {!o.connected && <p>{t("portal.pairHint")}</p>}
+                {target === o.id && error && (
+                  <PortalError
+                    error={error}
+                    reauthenticate={ctx.reauthenticate}
+                  />
+                )}
                 <form
                   className="controls"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const code = new FormData(e.target).get("code");
-                    submit(() => api(path + "/session", { code }), e.target);
+                    const code = new FormData(e.target).get("code").trim();
+                    submit(
+                      () => api(path + "/session", { code }),
+                      e.target,
+                      o.id,
+                    );
                   }}
                 >
-                  <input
-                    name="code"
-                    type="password"
-                    autoComplete="off"
-                    placeholder={t("portal.pairingCode")}
-                    required
-                  />
-                  <button disabled={busy}>{t("portal.connect")}</button>
-                  <button
-                    type="button"
-                    disabled={busy || !o.connected}
-                    onClick={() =>
-                      submit(() =>
-                        api(path + "/session", undefined, { method: "DELETE" }),
-                      )
-                    }
-                  >
-                    {t("common.signOut")}
-                  </button>
+                  {!o.connected && (
+                    <>
+                      <input
+                        name="code"
+                        type="password"
+                        autoComplete="off"
+                        placeholder={t("portal.pairingCode")}
+                        required
+                      />
+                      <button disabled={busy}>{t("portal.connect")}</button>
+                    </>
+                  )}
+                  {o.connected && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        submit(() =>
+                          api(path + "/session", undefined, {
+                            method: "DELETE",
+                          }),
+                        )
+                      }
+                    >
+                      {t("common.signOut")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="icon"

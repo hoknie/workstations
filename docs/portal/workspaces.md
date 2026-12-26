@@ -18,21 +18,21 @@ Run these commands in a trusted project directory. Commands and hooks in the
 YAML run as the Portal user.
 
 ```sh
-ws portal workspace add ./workspace.yaml --name Demo
-ws portal
+ws portal catalog workspace add ./workspace.yaml --name Demo
+ws portal process start
 ```
 
 Open **Demo** to see the active profile and services. The CLI and Portal share
 the same saved profile and bindings. Selecting a profile leaves running services
 alone. Switching stops the current stack and starts the new one.
 
-For a team workspace, run `ws portal --team workspace add ./workspace.yaml --name Demo`
+For a team workspace, run `ws portal --team catalog workspace add ./workspace.yaml --name Demo`
 on the organization host. Review [access rules](access.md) before granting control.
 
 ### Moved the project?
 
-Find the registration with `ws portal workspace list`. From the new directory,
-run `ws portal workspace update ID --path ./workspace.yaml` with that ID.
+Find the registration with `ws portal catalog workspace list`. From the new directory,
+run `ws portal catalog workspace update ID --path ./workspace.yaml` with that ID.
 Removing an entry only forgets the registration.
 
 ## Connect to a published API
@@ -41,7 +41,7 @@ Removing an entry only forgets the registration.
 publishing host. Make the token available as `WS_PEER_KEY` in the Portal process.
 
 ```sh
-ws portal workspace add --name Demo --url https://demo.example.org --token env:WS_PEER_KEY
+ws portal catalog workspace add --name Demo --url https://demo.example.org --token env:WS_PEER_KEY
 ```
 
 Use the HTTPS origin of the snapshot server. Portal refuses redirects.
@@ -57,8 +57,11 @@ authorize access.
 2. On the workspace host, put the token in a private file and run the agent.
 
 ```sh
-ws portal join https://portal.example.org --workspace ./workspace.yaml --token file:/run/secrets/portal-join
+ws portal catalog join https://portal.example.org --workspace ./workspace.yaml --token file:/run/secrets/portal-join
 ```
+
+To cancel an unused token, open **Administration > API tokens > Agent join tokens**
+and click **Revoke** next to the workspace. The secret is only shown once.
 
 After `Connected` appears, remove the ticket file. Keep the agent running.
 It reconnects automatically over secure WebSocket. To restart it, repeat the

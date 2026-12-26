@@ -28,7 +28,7 @@ fn snapshot_server_controls_share_private_state_with_cli() {
             .unwrap()
     };
     let launch = || {
-        let out = cli(&["ui", "--port", "0"]);
+        let out = cli(&["ui", "start", "--port", "0"]);
         assert!(
             out.status.success(),
             "{}",
@@ -152,7 +152,7 @@ services:
     let out = p
         .ws()
         .env_remove("WS_PEER_KEY")
-        .args(["--port", "0"])
+        .args(["start", "--port", "0"])
         .output()
         .unwrap();
     assert!(

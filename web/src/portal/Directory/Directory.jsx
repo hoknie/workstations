@@ -247,7 +247,6 @@ export function Directory({ ctx }) {
                         onClick={() => ctx.route.go(pathFor(row.id))}
                       >
                         {t("portal.openWorkspace")}
-                        {row.data.profile && <small>{row.data.profile}</small>}
                         <ChevronRight />
                       </button>
                     )}

@@ -111,6 +111,36 @@ impl Store {
             .map(|(id, v)| self.decode(kind, &id, &v))
             .collect()
     }
+    pub async fn mark_notifications_read(&self, visible: impl Fn(&Value) -> bool) -> Result<u64> {
+        let kind = RecordKind::Notifications.as_ref();
+        let mut tx = self.pool.begin().await?;
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id,data FROM portal_records WHERE kind=$1 ORDER BY id")
+                .bind(kind)
+                .fetch_all(&mut *tx)
+                .await?;
+        let mut updated = 0;
+        for (id, data) in rows {
+            let mut row = self.decode(kind, &id, &data)?;
+            if row["read"] == true || !visible(&row) {
+                continue;
+            }
+            row["read"] = json!(true);
+            // A new health event can replace the same ID during a bulk update.
+            updated += sqlx::query(
+                "UPDATE portal_records SET data=$1 WHERE kind=$2 AND id=$3 AND data=$4",
+            )
+            .bind(self.encode(kind, &id, &row)?)
+            .bind(kind)
+            .bind(id)
+            .bind(data)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        }
+        tx.commit().await?;
+        Ok(updated)
+    }
     pub async fn snapshot(&self) -> Result<Vec<u8>> {
         let rows: Vec<(String, String, String)> =
             sqlx::query_as("SELECT kind,id,data FROM portal_records ORDER BY kind,id")

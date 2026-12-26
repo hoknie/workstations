@@ -83,32 +83,37 @@ pub async fn handle(
     }
     match request(&p, &a, token, method, &parts, &value).await {
         Ok(v) => Json(v).into_response(),
-        Err(e) => {
-            use PortalError::*;
-            let (code, msg) = match e.downcast_ref::<PortalError>() {
-                Some(SignInAgain) => return reauthenticate(),
-                Some(Busy) => (409, "Workspace busy"),
-                Some(RevisionConflict | RequestConflict) => (409, "Revision conflict"),
-                Some(NotFound) => (404, "Not found"),
-                Some(WorkspaceUnavailable | OrganizationUnavailable) => {
-                    (503, "Workspace unavailable")
-                }
-                Some(
-                    ConfigurationAccessDenied
-                    | PermissionDeniedOrInvalidSelection
-                    | AdminRequired
-                    | AuditDenied
-                    | Denied,
-                ) => (403, "Access denied"),
-                None => (400, "Request refused"),
-            };
-            (
-                StatusCode::from_u16(code).unwrap(),
-                Json(json!({"error":msg})),
-            )
-                .into_response()
-        }
+        Err(e) => error_response(e),
     }
+}
+
+pub(super) fn error_response(e: anyhow::Error) -> Response {
+    use PortalError::*;
+    let (code, msg) = match e.downcast_ref::<PortalError>() {
+        Some(SignInAgain) => return reauthenticate(),
+        Some(Busy) => (409, "Workspace busy"),
+        Some(RevisionConflict | RequestConflict) => (409, "Revision conflict"),
+        Some(NotFound) => (404, "Not found"),
+        Some(WorkspaceUnavailable) => (503, "Workspace unavailable"),
+        Some(OrganizationUnavailable) => (503, "portal.organizationUnavailable"),
+        Some(PairRejected) => (403, "portal.pairRejected"),
+        Some(OrgSessionRejected) => (403, "portal.orgSessionRejected"),
+        Some(InvalidEnrollmentName) => (400, "portal.invalidEnrollmentName"),
+        Some(EnrollmentGone) => (409, "portal.enrollmentGone"),
+        Some(
+            ConfigurationAccessDenied
+            | PermissionDeniedOrInvalidSelection
+            | AdminRequired
+            | AuditDenied
+            | Denied,
+        ) => (403, "Access denied"),
+        None => (400, "Request refused"),
+    };
+    (
+        StatusCode::from_u16(code).unwrap(),
+        Json(json!({"error":msg})),
+    )
+        .into_response()
 }
 async fn request(
     p: &Portal,
@@ -229,6 +234,7 @@ async fn request(
             organizations::merge(p, rows.as_array_mut().unwrap(), remote).await;
             Ok(rows)
         }
+        (Method::POST, ["notifications", "read-all"]) => history::mark_all(p, a).await,
         (Method::POST, ["notifications", id]) => history::mark(p, a, id).await,
         (Method::GET, ["preferences"]) => Ok(p
             .db

@@ -91,6 +91,36 @@ const test = base.extend({
     }),
 });
 
+test("resource links stay open across the hover gap and support keyboard navigation", async ({
+  stack,
+}) => {
+  const { page } = await stack.open(null);
+  await page.setViewportSize({ width: 794, height: 854 });
+  const trigger = page
+    .locator(".row")
+    .filter({ hasText: "Website" })
+    .locator(".deps");
+  const popup = page.getByRole("dialog", { name: "Dependencies - 2" });
+  await trigger.hover();
+  const database = popup.getByRole("button", { name: /Database/ });
+  await database.hover();
+  await expect(database).toBeVisible();
+  await database.click();
+  await detail(page, "i:db");
+  await page.goBack();
+  await trigger.focus();
+  await trigger.press("Enter");
+  const backend = popup.getByRole("button", { name: /Backend/ });
+  await expect(backend).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.press("ArrowDown");
+  await expect(backend).toBeFocused();
+  await page.keyboard.press("Enter");
+  await detail(page, "api");
+});
+
 async function panel(page) {
   await summary(page).click();
   await expect(button(page, "Show PIN")).toBeVisible();

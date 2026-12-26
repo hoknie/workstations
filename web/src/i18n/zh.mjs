@@ -395,6 +395,7 @@ export default {
   "portal.noInvitationsYet": "暂无邀请",
   "portal.noIssuesDetected": "未发现问题",
   "portal.noMatchingWorkspaces": "没有匹配的工作区",
+  "portal.markAllAsRead": "全部标为已读",
   "portal.noNotifications": "暂无通知",
   "portal.noStatusYet": "暂无状态",
   "portal.notSpecified": "未指定",
@@ -412,7 +413,20 @@ export default {
   "portal.outboundConnection": "出站连接",
   "portal.overrideReservation": "覆盖预订",
   "portal.pairDevice": "配对设备",
-  "portal.pairHint": "请登录组织服务器并在设置中创建配对码。",
+  "portal.pairHint":
+    "点击上方组织名称，登录后选择「设置 → 个人资料 → 创建配对码」。请在两分钟内将配对码粘贴到此处。",
+  "portal.pairRejected":
+    "团队门户拒绝了配对码。请在团队个人资料中重新生成。配对码仅可使用一次，有效期两分钟。",
+  "portal.orgSessionRejected": "团队会话已失效。请重新登录组织并生成新配对码。",
+  "portal.organizationUnavailable":
+    "无法连接组织。请检查服务器地址和网络连接。",
+  "portal.joinTokens": "代理注册令牌",
+  "portal.joinTokenHint":
+    "未使用的令牌十分钟后失效。代理连接后可在工作区中管理。",
+  "portal.enrollmentGone": "令牌已使用或已过期。未断开任何代理。",
+  "portal.invalidEnrollmentName": "请输入不超过 120 字节的工作区名称。",
+  "portal.registrationFailed": "代理注册失败。请检查会话和注册令牌。",
+  "portal.enrollmentDenied": "只有具备令牌管理权限的团队管理员才能注册代理。",
   "portal.pairingCode": "配对码",
   "portal.permissions": "权限",
   "portal.personalPortal": "个人门户",
@@ -459,7 +473,12 @@ export default {
   "portal.showMore": "显示更多",
   "portal.signIn": "登录",
   "portal.signInAgainToContinue": "请重新登录以继续。",
-  "portal.signInHint": "要访问个人工作区，请打开终端中的私有链接。",
+  "common.trustBrowser": "信任此浏览器",
+  "common.pairingCode": "一次性验证码",
+  "common.pairingFailed":
+    "验证码无效或已过期。请获取新验证码并允许浏览器存储数据。",
+  "portal.signInHint":
+    "在此电脑的终端中运行以下命令，并在两分钟内输入验证码。请只信任自己的浏览器。",
   "portal.signInRequired": "请先登录",
   "portal.signedIn": "登录",
   "portal.signedOut": "退出登录",
@@ -584,7 +603,6 @@ export default {
   "resources.searchByEnvironmentNameOrId": "按环境名称或 ID 搜索",
   "resources.searchByNameOrVisibleValue": "按名称或可见值搜索",
   "resources.searchByProfileNameOrId": "按配置名称或 ID 搜索",
-  "resources.seeCountMoreInResourceDetails": "在资源详情中查看其余 {count} 项",
   "resources.select": "选择",
   "resources.selectAll": "全选",
   "resources.shell": "终端",

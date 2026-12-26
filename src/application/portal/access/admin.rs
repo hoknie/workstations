@@ -55,6 +55,9 @@ pub(super) async fn overview(p: &Portal, actor: &Actor) -> Result<Value> {
             result[kind.as_ref()] = json!(rows(p, &cfg, kind, None).await?);
         }
     }
+    if p.team && AdminKind::Tokens.permitted(actor) {
+        result["enrollments"] = crate::portal::engine::enrollment::pending(p).await?;
+    }
     Ok(result)
 }
 
@@ -221,6 +224,9 @@ async fn change(
         if item["disabled"] == true {
             super::session::revoke_for_user(p, &id).await?;
         }
+    }
+    if p.team && AdminKind::Tokens.permitted(actor) {
+        result["enrollments"] = crate::portal::engine::enrollment::pending(p).await?;
     }
     Ok(result)
 }

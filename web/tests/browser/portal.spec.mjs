@@ -33,16 +33,24 @@ async function portalFixture(page, run, { docs = false } = {}) {
           name +
           " service, tags: [shared], control: {local: {read_only: false, run: 'exec sleep 60'}}}\n",
       );
-      execFileSync(bin, ["portal", "workspace", "add", file, "--name", name], {
+      execFileSync(
+        bin,
+        ["portal", "catalog", "workspace", "add", file, "--name", name],
+        {
+          cwd: home,
+          env,
+          timeout: 10000,
+        },
+      );
+    }
+    child = spawn(
+      bin,
+      ["portal", "process", "start", "--foreground", "--port", "0"],
+      {
         cwd: home,
         env,
-        timeout: 10000,
-      });
-    }
-    child = spawn(bin, ["portal", "--foreground", "--port", "0"], {
-      cwd: home,
-      env,
-    });
+      },
+    );
     let output = "";
     for (const stream of [child.stdout, child.stderr])
       stream.on("data", (b) => (output += b));
@@ -90,14 +98,17 @@ test("Portal isolates matching workspace names, filters, deep links and expired 
     await expect(
       alpha.getByRole("button", { name: "Favorite", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
-    const shortcuts = page.locator(".pt-tree button");
-    await expect(shortcuts).toHaveText(["Alpha"]);
+    await expect(page.locator("#portal-nav")).not.toContainText("Alpha");
+    await choose("Favorites");
+    await expect(page.locator(".pt-card")).toHaveCount(1);
+    await expect(alpha).toBeVisible();
+    await choose("Workspaces");
     await page
       .locator(".pt-card")
       .filter({ hasText: "Beta" })
       .getByRole("button", { name: "Favorite", exact: true })
       .click();
-    await choose("Alpha");
+    await alpha.locator(".pt-open").click();
     await expect(page.locator(".pt-workspace")).toContainText("Alpha service");
     const box = page.getByRole("searchbox");
     await box.fill("api");
@@ -120,7 +131,11 @@ test("Portal isolates matching workspace names, filters, deep links and expired 
       .getByRole("button", { name: "Refresh" })
       .click();
     await waiting;
-    await choose("Beta");
+    await page.keyboard.press("Control+k");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Beta/ })
+      .click();
     resume();
     await expect(page.locator(".pt-workspace")).toContainText("Beta service");
     await expect(box).toHaveValue("");
@@ -147,7 +162,9 @@ test("Portal isolates matching workspace names, filters, deep links and expired 
     await expect(
       page.getByRole("button", { name: "Continue with single sign-on" }),
     ).toHaveCount(0);
-    await expect(page.getByText("ws portal", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("ws portal browser pair", { exact: true }),
+    ).toBeVisible();
     expect(
       await page.evaluate(() => sessionStorage.getItem("portal.token")),
     ).toBeNull();
@@ -172,11 +189,32 @@ test("Portal starts and stops an isolated process, validates configuration and r
     await close();
     await expect(stop).toBeEnabled();
     await stop.click();
-    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "Confirm", exact: true }),
+    ).toHaveCount(0);
     await expect(page.locator(".liveBar")).toHaveCount(0, { timeout: 10000 });
     await close();
     await expect(start).toBeEnabled();
+    const bell = page.locator(".pt-bell");
+    await bell.click();
+    const mark = page.getByRole("button", { name: "Mark all as read" });
+    const notices = page.locator(".pt-notice").filter({ hasText: "Succeeded" });
+    await expect(notices).toHaveCount(2);
+    await expect(notices.first()).toContainText("Alpha");
+    await mark.click();
+    await expect(page.locator(".pt-notice i")).toHaveCount(0);
+    await expect(notices).toHaveCount(2);
+    await close();
+    await page.reload();
+    await bell.click();
+    await expect(notices).toHaveCount(2);
+    await expect(mark).toBeDisabled();
+    await close();
     await choose("Activity");
+    await expect(
+      page.locator(".pt-row").filter({ hasText: "Start Alpha service" }),
+    ).toHaveCount(1);
     await expect(
       page.locator(".pt-row").filter({ hasText: "Succeeded" }),
     ).toHaveCount(2);
@@ -328,6 +366,11 @@ test("Portal inventory groups aliases inside one organization and filters publis
     ).toBeVisible();
     const link = alias.getByRole("link", { name: /Beta service/ });
     await expect(link).toHaveAttribute("href", /^\/w\/[^/]+\/resources\/api$/);
+    await expect(link.locator("small b")).toHaveText([
+      "Local",
+      "Process",
+      "Default",
+    ]);
     await link.click();
     await expect(page.locator(".pt-workspace .detailPage")).toContainText(
       "Beta service",
@@ -714,7 +757,7 @@ test("Portal workspace modal offers suggestions and preserves custom metadata", 
     await page
       .getByRole("button", { name: "Add workspace", exact: true })
       .click();
-    await expect(dialog).toContainText("ws portal workspace add");
+    await expect(dialog).toContainText("ws portal catalog workspace add");
     await dialog.getByLabel("Connection").selectOption("remote");
     const bounds = await dialog.boundingBox();
     expect(Math.abs(bounds.x * 2 + bounds.width - 794)).toBeLessThan(2);
@@ -774,4 +817,60 @@ test("Portal workspace modal offers suggestions and preserves custom metadata", 
     await expect(dialog.getByRole("button", { name: "Owner" })).toHaveText(
       "Operations",
     );
+  }));
+
+test("Portal keeps pickers in view and revokes only pending join tokens", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    await page.route("**/api/portal/me", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), team: true },
+      });
+    });
+    await page.setViewportSize({ width: 652, height: 854 });
+    await page.goto(new URL("/servers", page.url()).href);
+    const pending = [
+      { id: "one", name: "Demo", expires: Date.now() / 1000 + 600 },
+    ];
+    await page.route("**/api/portal/enrollments", (route) =>
+      route.fulfill({
+        json: { token: "join.test.value", expires: pending[0].expires },
+      }),
+    );
+    await page.route("**/api/portal/admin", (route) =>
+      route.fulfill({ json: { tokens: [], enrollments: pending } }),
+    );
+    await page.route("**/api/portal/enrollments/one/pending", (route) => {
+      expect(route.request().method()).toBe("DELETE");
+      pending.pop();
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.getByRole("button", { name: "Add workspace" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Connection").selectOption("reverse");
+    await dialog.getByLabel("Name", { exact: true }).fill("Demo");
+    const scroll = () =>
+      dialog.evaluate((el) => [el.scrollHeight, el.scrollTop]);
+    const initial = await scroll();
+    for (const name of ["Environment", "Platform"]) {
+      await dialog.getByRole("button", { name, exact: true }).click();
+      const menu = dialog.locator(".pickerMenu");
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      expect(await scroll()).toEqual(initial);
+      await dialog.getByRole("combobox", { name: /Search/ }).press("Escape");
+    }
+    await dialog.getByRole("button", { name: "Create token" }).click();
+    await expect(
+      dialog.getByRole("button", { name: "Copy", exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Agent join tokens" }).click();
+    await expect(page.locator("body")).not.toContainText("join.test.value");
+    const ticket = page.locator(".record").filter({ hasText: "Demo" });
+    page.once("dialog", (d) => d.accept());
+    await ticket.getByRole("button", { name: "Revoke" }).click();
+    await expect(ticket).toHaveCount(0);
+    expect(pending).toHaveLength(0);
   }));

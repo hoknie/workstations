@@ -34,7 +34,8 @@ pub(super) enum Command {
         #[arg(long, value_enum, conflicts_with = "json")]
         format: Option<StatusFormat>,
     },
-    /// Start the local dashboard in the background or print its URL
+    /// Manage the local dashboard
+    #[command(arg_required_else_help = true)]
     Ui {
         /// Override ui.port (default 7310, 0 selects a free port)
         #[arg(long, global = true)]
@@ -42,11 +43,11 @@ pub(super) enum Command {
         /// Keep the server attached to the current terminal
         #[arg(long, global = true)]
         foreground: bool,
-        /// Allow any local user to open the dashboard without a private link
+        /// Allow any local user to control the dashboard without pairing
         #[arg(long, global = true)]
         no_key: bool,
         #[command(subcommand)]
-        action: Option<Dashboard>,
+        action: Dashboard,
     },
     /// Start resources in dependency order
     Up {

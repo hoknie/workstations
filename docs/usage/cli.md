@@ -31,26 +31,31 @@ run `ws config sync` to update schemas after changing includes.
 
 | Command | Result |
 | --- | --- |
-| `ws ui` or `ws ui start` | Start in the background or recover the private URL. |
-| `ws ui status` | Check whether the panel is running without revealing its private URL. |
-| `ws ui restart` | Reload the binary and YAML, or start the panel if stopped. |
-| `ws ui stop` | Close only the dashboard. Managed services keep running. |
+| `ws ui` | Show dashboard commands. |
+| `ws ui process start` | Start in the background and open the dashboard. |
+| `ws ui browser pair` | Print a single-use code for another browser. |
+| `ws ui process status` | Check whether the panel is running without revealing its private URL. |
+| `ws ui process restart` | Reload the binary and YAML, or start the panel if stopped. |
+| `ws ui process stop` | Close only the dashboard. Managed services keep running. |
 | `ws ui cancel` | [Cancel the active operation](dashboard.md#cancel-or-reconnect). |
-| `ws ui --foreground` | Stay attached for a supervisor. |
+| `ws ui process start --foreground` | Stay attached for a supervisor. |
 
 Restart checks the configuration first and refuses to interrupt an active
 operation. Repeat any launch options such as `-c PATH`, `-p PROFILE` or `--port`.
-Open the full printed URL and keep it private. Restart affected services
-separately to apply new launch settings.
+Restart affected services separately to apply new launch settings.
+
+For both `ws ui process start` and personal `ws portal process start`, set `WS_NO_OPEN=1` to skip opening
+a browser. This prints a private link, as does redirecting stdout. Keep that
+link secret. Opening it grants access for that session without pairing.
 
 The panel listens on loopback. `--port` overrides `ui.port` (default 7310).
-Use `--port 0` for a free port. To bookmark the full URL across restarts,
-set an explicit nonzero `ui.port` in YAML.
+Use `--port 0` for a free port. Browser trust is specific to the workspace and
+port. Keep the same port to reuse a bookmark.
 
-On a trusted single-user machine, run `ws ui restart --no-key` to open the
+On a trusted single-user machine, run `ws ui process restart --no-key` to open the
 loopback URL without a key. Set `ui.require_key: false` for future launches.
 **Any local user can then run commands and reveal secrets.** Restore `true`
-and restart without the flag to require the private link again.
+and restart without the flag to require a trusted browser or private link again.
 
 ## Run and stop resources
 
@@ -94,7 +99,7 @@ review grants. See [sharing](../configuration/sharing.md) before enabling access
 
 ## Use JSON in scripts
 
-`--json` works with `status`, `ps`, `profile`, `binding`, `server` and `ui status`.
+`--json` works with `status`, `ps`, `profile`, `binding`, `server` and `ui process status`.
 Check health explicitly. A successful query alone does not imply readiness.
 
 ```sh

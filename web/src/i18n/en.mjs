@@ -402,6 +402,7 @@ export default {
   "portal.noInvitationsYet": "No invitations yet",
   "portal.noIssuesDetected": "No issues detected",
   "portal.noMatchingWorkspaces": "No matching workspaces",
+  "portal.markAllAsRead": "Mark all as read",
   "portal.noNotifications": "No notifications",
   "portal.noStatusYet": "No status yet",
   "portal.notSpecified": "Not specified",
@@ -420,7 +421,23 @@ export default {
   "portal.overrideReservation": "Override reservation",
   "portal.pairDevice": "Pair device",
   "portal.pairHint":
-    "Sign in on the organization server and create a pairing code in Settings.",
+    "Open the organization above, sign in and choose Settings → Profile → Create pairing code. Paste the code here within two minutes.",
+  "portal.pairRejected":
+    "The team portal rejected this code. Create a new code in your team profile. Each code works once for two minutes.",
+  "portal.orgSessionRejected":
+    "The team session is no longer valid. Sign in to the organization again and create a new code.",
+  "portal.organizationUnavailable":
+    "Cannot reach the organization. Check the server URL and connection.",
+  "portal.joinTokens": "Agent join tokens",
+  "portal.joinTokenHint":
+    "Unused tokens expire after ten minutes. Once an agent connects, manage it in Workspaces.",
+  "portal.enrollmentGone":
+    "This token was already used or expired. No agent was disconnected.",
+  "portal.invalidEnrollmentName": "Enter a workspace name of up to 120 bytes.",
+  "portal.registrationFailed":
+    "Agent registration failed. Check the session and the join token.",
+  "portal.enrollmentDenied":
+    "Only team administrators with token management permission can register agents.",
   "portal.pairingCode": "Pairing code",
   "portal.permissions": "Permissions",
   "portal.personalPortal": "Personal Portal",
@@ -469,8 +486,12 @@ export default {
   "portal.showMore": "Show more",
   "portal.signIn": "Sign in",
   "portal.signInAgainToContinue": "Sign in again to continue.",
+  "common.trustBrowser": "Trust this browser",
+  "common.pairingCode": "One-time code",
+  "common.pairingFailed":
+    "Code invalid or expired. Request a new code and allow browser storage.",
   "portal.signInHint":
-    "For personal workspaces, open the private link from the terminal.",
+    "Run this command in a terminal on this computer. Enter the code within two minutes. Only trust a browser you control.",
   "portal.signInRequired": "Sign in required",
   "portal.signedIn": "Signed in",
   "portal.signedOut": "Signed out",
@@ -603,8 +624,6 @@ export default {
   "resources.searchByEnvironmentNameOrId": "Search by environment name or ID",
   "resources.searchByNameOrVisibleValue": "Search by name or visible value",
   "resources.searchByProfileNameOrId": "Search by profile name or ID",
-  "resources.seeCountMoreInResourceDetails":
-    "See {count} more in resource details",
   "resources.select": "Select",
   "resources.selectAll": "Select all",
   "resources.shell": "Shell",

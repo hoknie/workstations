@@ -2,8 +2,13 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "#app/App";
+import { BrowserLogin } from "#app/BrowserLogin";
 
 import { ThemeProvider } from "#ui/ThemeProvider";
+
+import { BrowserEvent, LocalApp } from "#model/localApp";
+
+import { browserSession } from "#api/browser";
 
 async function localSession() {
   const response = await fetch("/session", {
@@ -17,23 +22,41 @@ async function localSession() {
 }
 
 const local = document.documentElement.hasAttribute("data-local-session");
-const token = local
-  ? localSession
-  : location.hash.slice(1) || sessionStorage.getItem("key");
-sessionStorage.removeItem("ws.activity");
-if (local) sessionStorage.removeItem("key");
-else if (location.hash) sessionStorage.setItem("key", token);
-if (location.hash) {
-  if (token !== sessionStorage.getItem("key"))
-    sessionStorage.removeItem("ws.activity");
-  sessionStorage.setItem("key", token);
-}
-if (location.hash) {
+const fragment = location.hash.slice(1);
+const code = new URLSearchParams(fragment).get("pair");
+if (fragment)
   history.replaceState(null, "", location.pathname + location.search);
+sessionStorage.removeItem("ws.activity");
+if (local || code) sessionStorage.removeItem("key");
+else if (fragment) sessionStorage.setItem("key", fragment);
+const root = createRoot(document.getElementById("root"));
+function render(token, initialCode) {
+  root.render(
+    <ThemeProvider>
+      {token ? (
+        <App token={token} />
+      ) : (
+        <BrowserLogin
+          app={LocalApp.Dashboard}
+          initialCode={initialCode}
+          onLogin={connected}
+        />
+      )}
+    </ThemeProvider>,
+  );
 }
-
-createRoot(document.getElementById("root")).render(
-  <ThemeProvider>
-    <App token={token} />
-  </ThemeProvider>,
-);
+function connected(token) {
+  let first = true;
+  render(() => {
+    if (first) {
+      first = false;
+      return token;
+    }
+    return browserSession(LocalApp.Dashboard);
+  });
+}
+window.addEventListener(BrowserEvent.LoginRequired, () => {
+  sessionStorage.removeItem("key");
+  render(null);
+});
+render(local ? localSession : sessionStorage.getItem("key"), code);

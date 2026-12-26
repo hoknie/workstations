@@ -22,7 +22,7 @@ services:
 "#,
     )
     .unwrap();
-    let url = p.run(&["--port", "0"]);
+    let url = p.run(&["start", "--port", "0"]);
     let (host, key) = url
         .trim()
         .split_once("http://")
@@ -94,7 +94,7 @@ services:
             ),
         )
         .unwrap();
-        let url = p.run(&["--port", "0"]);
+        let url = p.run(&["start", "--port", "0"]);
         let (host, token) = url
             .trim()
             .split_once("http://")

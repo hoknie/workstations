@@ -1,4 +1,4 @@
-import { locale } from "#i18n";
+import { locale, t } from "#i18n";
 
 import { Op } from "#model/operations";
 import { Control, ResourceGroup, ResourceKind } from "#model/resources";
@@ -13,6 +13,10 @@ export const methods = {
   [Control.Command]: "common.command",
   [Control.Api]: "API",
 };
+export const environmentName = (data, id) =>
+  data?.scopes?.find((s) => s.id === id)?.name || id;
+export const profileName = (data, id) =>
+  data?.profiles?.find((p) => p.id === id)?.name || id || t("common.default");
 export const can = (s, action) => s.allowed?.includes(action) === true;
 export const mutable = (s) =>
   s.control !== Control.Api &&

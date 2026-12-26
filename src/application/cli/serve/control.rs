@@ -109,6 +109,15 @@ pub(in crate::cli) async fn notify_admin(path: &Path, task: crate::cases::server
     }
 }
 
+async fn pairing_code(socket: &Path) -> Result<String> {
+    request(socket, DaemonCommand::Pair.as_ref())
+        .await?
+        .context("dashboard is not running")
+}
+pub async fn pair(path: &Path) -> Result<()> {
+    crate::browser::print_code(&pairing_code(&socket(path)?).await?)
+}
+
 pub async fn cancel(path: &Path) -> Result<()> {
     match request(&socket(path)?, DaemonCommand::Cancel.as_ref())
         .await?
@@ -141,18 +150,26 @@ pub(super) async fn shutdown(socket: &Path) -> Result<bool> {
     }
 }
 
-pub(super) fn show(response: &str) -> Result<()> {
+pub(super) async fn show(response: &str, socket: &Path, code: Option<String>) -> Result<()> {
     ensure!(
         response.starts_with("http://127.0.0.1:"),
-        "dashboard already running with different settings; run 'ws ui restart'"
+        "dashboard already running with different settings; run 'ws ui process restart'"
     );
-    println!("Workstation    {response}");
+    if crate::browser::interactive() && response.contains('#') {
+        let code = match code {
+            Some(value) => value,
+            None => pairing_code(socket).await?,
+        };
+        crate::browser::launch(response, &code);
+    } else {
+        println!("Workstation    {response}");
+    }
     Ok(())
 }
 
 pub(super) async fn launch(path: &Path, message: &str, mut cmd: Command) -> Result<()> {
     if let Some(link) = request(path, message).await? {
-        return show(&link);
+        return show(&link, path, None).await;
     }
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -168,7 +185,7 @@ pub(super) async fn launch(path: &Path, message: &str, mut cmd: Command) -> Resu
             break anyhow::anyhow!("dashboard did not start within 5 seconds");
         }
         match request(path, message).await {
-            Ok(Some(link)) => match show(&link) {
+            Ok(Some(link)) => match show(&link, path, None).await {
                 Ok(()) => return Ok(()),
                 Err(e) => break e,
             },

@@ -1,14 +1,19 @@
 # Use the dashboard
 
-Run `ws ui` and open the full printed URL. Anyone with local access and the
-link can run configured commands and reveal secrets. Keep it private.
+Run `ws ui process start` in your project. Your default browser opens and remembers the
+workspace. Bookmark the printed address to return after a restart.
+
+To connect another browser, open the address, run `ws ui browser pair` in the same
+project and enter the code within two minutes. For the preview, use
+`ws --example ui browser pair`. Only trust a browser you control. It can run commands
+and reveal secrets. Clear site data to forget the browser.
 
 ## Trace the Orders dependencies
 
-Run `ws --example ui --port 0` for a read-only preview without probes or commands.
+Run `ws --example ui process start --port 0` for a read-only preview without probes or commands.
 In **Map**, select **Orders**. Follow its arrows to PostgreSQL and Kafka.
 Open PostgreSQL and check **Used by** before planning a stop.
-Close the preview with `ws --example ui stop`.
+Close the preview with `ws --example ui process stop`.
 
 ## Run Hello API
 

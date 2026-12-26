@@ -11,6 +11,7 @@ import { cleanOutput } from "#model/logs";
 import { append, formatTitle, operation } from "#model/operation";
 import { Op, SocketEvent } from "#model/operations";
 import { labels } from "#model/status";
+import { environmentName } from "#model/workspace";
 
 import { connect } from "#api/socket";
 
@@ -350,7 +351,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     JSON.stringify([data?.profile, bindingRevision, job?.id]),
     !!disabled,
   );
-  const scopeName = (id) => data.scopes?.find((s) => s.id === id)?.name || id;
+  const scopeName = (id) => environmentName(data, id);
   return {
     scopeName,
     confirmation,

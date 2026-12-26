@@ -1,94 +1,73 @@
-import React, { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useState } from "react";
 import { Network } from "lucide-react";
 
-import { ResourceBadge } from "#features/resources/ResourceBadge";
+import { RelatedResource } from "#features/resources/RelatedResource";
+
+import { ActionMenu } from "#ui/ActionMenu";
 
 import { t } from "#i18n";
 
 import "./Dependencies.css";
 
 export function Dependencies({ row, all, inspect }) {
-  const names = [...row.dependencies, ...(row.links || [])];
-  const anchor = useRef(null);
-  const id = useId();
-  const [position, setPosition] = useState(null);
-  function show() {
-    const box = anchor.current.getBoundingClientRect();
-    const above = box.top > innerHeight / 2;
-    setPosition({
-      "--anchor-left": `${box.left}px`,
-      [above ? "bottom" : "top"]:
-        `calc(${above ? innerHeight - box.top : box.bottom}px + var(--space-8))`,
-    });
+  const names = [...new Set([...row.dependencies, ...(row.links || [])])];
+  const [menu, setMenu] = useState(null);
+  const close = () => setMenu(null);
+  const label =
+    t(row.links?.length ? "common.links" : "common.dependencies") +
+    " - " +
+    names.length;
+  function open(event) {
+    setMenu({ anchor: event.currentTarget, preview: false });
   }
-  function hide() {
-    setPosition(null);
+  function follow(name) {
+    close();
+    inspect(name);
   }
-  const open = !!position;
-  useEffect(() => {
-    if (!open) return;
-    window.addEventListener("scroll", hide, true);
-    window.addEventListener("resize", hide);
-    return () => {
-      window.removeEventListener("scroll", hide, true);
-      window.removeEventListener("resize", hide);
-    };
-  }, [open]);
   return (
     <>
       <button
+        type="button"
         className="deps"
-        ref={anchor}
-        aria-describedby={open ? id : undefined}
-        onMouseEnter={show}
-        onFocus={show}
-        onMouseLeave={hide}
-        onBlur={hide}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") hide();
+        aria-haspopup="dialog"
+        aria-expanded={!!menu}
+        onMouseEnter={(event) => {
+          if (!menu) setMenu({ anchor: event.currentTarget, preview: true });
         }}
-        onClick={() => inspect(row.name)}
+        onClick={open}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            open(event);
+          }
+        }}
       >
         <Network />
         {t("common.links")} - {names.length}
       </button>
-      {open &&
-        createPortal(
-          <div
-            role="tooltip"
-            className="dependencyTip"
-            style={position}
-            id={id}
-          >
-            <h3>
-              <Network />
-              {t(
-                row.links?.length ? "common.links" : "common.dependencies",
-              )} - {names.length}
-            </h3>
-            {names.slice(0, 5).map((name) => {
-              const dep = all.find((r) => r.name === name);
-              return (
-                <div key={name}>
-                  <strong>
-                    {dep?.title || name}
-                    {row.links?.includes(name) && " ⋯ " + t("common.links")}
-                  </strong>
-                  {dep && <ResourceBadge s={dep} />}
-                </div>
-              );
-            })}
-            {names.length > 5 && (
-              <small>
-                {t("resources.seeCountMoreInResourceDetails", {
-                  count: names.length - 5,
-                })}
-              </small>
-            )}
-          </div>,
-          document.body,
-        )}
+      {menu && (
+        <ActionMenu
+          {...menu}
+          label={label}
+          className="dependencyTip"
+          close={close}
+        >
+          <h3>
+            <Network />
+            {label}
+          </h3>
+          {names.map((name) => {
+            const dep = all.find((r) => r.name === name);
+            return dep ? (
+              <RelatedResource key={name} resource={dep} inspect={follow}>
+                {row.links?.includes(name) && " ⋯ " + t("common.links")}
+              </RelatedResource>
+            ) : (
+              <small key={name}>{name}</small>
+            );
+          })}
+        </ActionMenu>
+      )}
     </>
   );
 }
