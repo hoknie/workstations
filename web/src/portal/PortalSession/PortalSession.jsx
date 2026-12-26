@@ -1,0 +1,187 @@
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { LogIn, Waypoints } from "lucide-react";
+
+import { Portal } from "#portal/Portal";
+
+import { LanguageSelector } from "#ui/LanguageSelector";
+import { ThemeSelector } from "#ui/ThemeSelector";
+
+import { locale, subscribeLanguage, t } from "#i18n";
+
+import { clearOffline } from "#model/portal";
+
+import { forgetToken, portalApi, repeatLogin } from "#api/portal";
+
+const command = "ws portal";
+const language = () => locale;
+export function PortalSession({ credentials }) {
+  const team = document.documentElement.hasAttribute("data-team");
+  const { token } = credentials;
+  const bootstrap = team && credentials.bootstrap;
+  const invite = team && credentials.invite;
+  const lang = useSyncExternalStore(subscribeLanguage, language, language);
+  const [setup, configure] = useState(null);
+  const [me, setMe] = useState(null);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const api = useMemo(
+    () =>
+      portalApi(token, () => {
+        forgetToken();
+        clearOffline();
+        setMe(null);
+        setMessage(team ? t("portal.signInAgainToContinue") : "");
+      }),
+    [token],
+  );
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  useEffect(() => {
+    if (bootstrap) {
+      api("/bootstrap", { bootstrap })
+        .then((info) => {
+          if (!info.configured) configure(info);
+        })
+        .catch((e) => setMessage(e.message))
+        .finally(() => setLoading(false));
+      return;
+    }
+    if (invite || !token) {
+      setLoading(false);
+      return;
+    }
+    api("/me")
+      .then(setMe)
+      .catch((e) => {
+        if (e.status !== 401) setMessage(e.message);
+      })
+      .finally(() => setLoading(false));
+  }, [api]);
+  async function login(event) {
+    event.preventDefault();
+    if (!bootstrap && !invite) {
+      location.assign("/api/portal/login");
+      return;
+    }
+    setLoading(true);
+    try {
+      if (setup) {
+        const oidc = Object.fromEntries(
+          [...new FormData(event.currentTarget)].filter(([, v]) => v.trim()),
+        );
+        await api("/bootstrap", { bootstrap, oidc });
+        configure(null);
+      }
+      const { url } = await api(
+        "/login",
+        bootstrap ? { bootstrap } : { invite },
+      );
+      location.assign(url);
+    } catch (e) {
+      setMessage(e.message);
+      setLoading(false);
+    }
+  }
+  async function logout(reauth = false) {
+    try {
+      if (me.team) await api("/logout", {});
+    } catch (e) {
+      setMessage(e.message);
+    } finally {
+      forgetToken();
+      clearOffline();
+      if (reauth) repeatLogin();
+      else location.replace("/");
+    }
+  }
+  if (me)
+    return (
+      <Portal
+        me={me}
+        api={api}
+        logout={() => logout()}
+        reauthenticate={() => logout(true)}
+        token={token}
+      />
+    );
+  return (
+    <main className="pt-login">
+      <section className="pt-panel">
+        <div className="brand">
+          <b>
+            <Waypoints />
+          </b>
+          {t("portal.workstationPortal")}
+        </div>
+        <h1>
+          {loading
+            ? t("portal.connecting")
+            : !team
+              ? t("portal.personalPortal")
+              : bootstrap
+                ? t("portal.setUpYourOrganization")
+                : invite
+                  ? t("portal.acceptInvitation")
+                  : t("portal.signIn")}
+        </h1>
+        {message && <p role="alert">{message}</p>}
+        {!loading && (
+          <>
+            {team && (
+              <form onSubmit={login} className="pt-stack">
+                {setup && (
+                  <>
+                    <p>{t("portal.redirectUri")}</p>
+                    <pre>{setup.redirect_uri}</pre>
+                    {[
+                      "issuer",
+                      "client_id",
+                      "client_secret",
+                      "groups_claim",
+                      "scope",
+                    ].map((name) => (
+                      <label className="pt-field" key={name}>
+                        {name}
+                        <input
+                          type={
+                            name === "client_secret"
+                              ? "password"
+                              : name === "issuer"
+                                ? "url"
+                                : "text"
+                          }
+                          autoComplete="off"
+                          name={name}
+                          required={["issuer", "client_id"].includes(name)}
+                        />
+                      </label>
+                    ))}
+                  </>
+                )}
+                <button className="primary">
+                  <LogIn />
+                  {t("portal.continueWithSingleSignOn")}
+                </button>
+              </form>
+            )}
+            {!team && (
+              <p>
+                {t("portal.signInHint")} <code>{command}</code>
+              </p>
+            )}
+          </>
+        )}
+        <div className="controls">
+          <LanguageSelector />
+          <ThemeSelector />
+        </div>
+      </section>
+    </main>
+  );
+}

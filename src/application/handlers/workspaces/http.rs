@@ -47,7 +47,19 @@ pub(crate) async fn resource(
 pub(crate) async fn snapshot(
     State(app): State<App>,
     axum::Extension(grants): axum::Extension<infrastructure::storage::server::Grants>,
+    headers: axum::http::HeaderMap,
 ) -> Response {
+    // Only clients explicitly negotiating the extension with a resource grant
+    // can see the active profile. Keep ordinary/legacy snapshots unchanged.
+    let negotiated = !grants.is_empty()
+        && headers
+            .get("x-workstation-portal")
+            .is_some_and(|v| v == "1");
+    let profile = if negotiated {
+        Some(app.station.lock().await.profile.clone())
+    } else {
+        None
+    };
     let mut result = read(
         &app,
         Input {
@@ -55,7 +67,7 @@ pub(crate) async fn snapshot(
             names: vec![],
             force: false,
             no_deps: false,
-            profile: None,
+            profile: profile.clone(),
             next_profile: None,
             task: None,
             token_name: None,
@@ -66,6 +78,12 @@ pub(crate) async fn snapshot(
         },
     )
     .await;
+    if let (Ok(data), Some(profile)) = (&mut result, profile) {
+        data["portal"] = serde_json::json!({
+            "protocol":1, "version":env!("CARGO_PKG_VERSION"), "profile":profile,
+            "capabilities":["status","resource","expected_profile"]
+        });
+    }
     if let Ok(data) = &mut result
         && let Some(rows) = data["services"].as_array_mut()
     {

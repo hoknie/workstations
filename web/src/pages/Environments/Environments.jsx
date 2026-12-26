@@ -27,13 +27,18 @@ export function Environments({ workspace, inspect }) {
     () => globalThis.history?.state?.previewProfile,
   );
   const [preview, setPreview] = useState(null);
+  const previewAllowed =
+    !data.portalScope || data.allowed.includes("placement");
   const profiles = data.default_profile
     ? data.profiles
     : [
-        { id: "", name: t("Base settings"), scope: data.default_scope },
+        { id: "", name: t("profiles.baseSettings"), scope: data.default_scope },
         ...data.profiles,
       ];
-  const profile = profiles.some((p) => p.id === choice) ? choice : data.profile;
+  const profile =
+    previewAllowed && profiles.some((p) => p.id === choice)
+      ? choice
+      : data.profile;
   const active = profile === data.profile;
   const selected = profiles.find((item) => item.id === profile);
 
@@ -65,17 +70,13 @@ export function Environments({ workspace, inspect }) {
   const details = new Map(data.services.map((row) => [row.name, row]));
   return (
     <main className="pageSheet environmentPage">
-      <h1>{t("Environments and profiles")}</h1>
-      <p>
-        {t(
-          "Select a profile to preview its resources without switching the stack.",
-        )}
-      </p>
+      <h1>{t("profiles.environmentsAndProfiles")}</h1>
+      <p>{t("profiles.previewHint")}</p>
       <div className="pageGrid environmentLayout">
-        <section className="profileBrowser" aria-label={t("Profiles")}>
+        <section className="profileBrowser" aria-label={t("common.profiles")}>
           <h2>
             <Layers />
-            {t("Profiles")}
+            {t("common.profiles")}
             <small>{profiles.length}</small>
           </h2>
           <ProfilePicker
@@ -83,12 +84,14 @@ export function Environments({ workspace, inspect }) {
             value={profile}
             active={data.profile}
             defaultId={data.default_profile}
+            disabled={!previewAllowed}
             onSelect={select}
           />
           <div className="profileOptions">
             {profiles.map((item) => (
               <button
                 key={item.id}
+                disabled={!previewAllowed}
                 aria-pressed={item.id === profile}
                 onClick={() => select(item.id)}
               >
@@ -96,10 +99,12 @@ export function Environments({ workspace, inspect }) {
                 <code>{item.id}</code>
                 {item.id === profile && <Check />}
                 {item.id === data.profile && (
-                  <small className="activeProfile">{t("Active profile")}</small>
+                  <small className="activeProfile">
+                    {t("common.activeProfile")}
+                  </small>
                 )}
                 {item.id === data.default_profile && (
-                  <small>{t("Default")}</small>
+                  <small>{t("common.default")}</small>
                 )}
               </button>
             ))}
@@ -110,12 +115,10 @@ export function Environments({ workspace, inspect }) {
             <div>
               <h2>{selected?.name || profile}</h2>
               <small>
-                {t("Profile scope")} ·{" "}
+                {t("profiles.profileScope")} ·{" "}
                 {scopeName(active ? data.target : selected?.scope)}
               </small>
-              {!active && (
-                <p>{t("Resource details open in the active profile.")}</p>
-              )}
+              {!active && <p>{t("resources.detailsHint")}</p>}
             </div>
             {!active && (
               <ProfileSelector
@@ -126,11 +129,13 @@ export function Environments({ workspace, inspect }) {
             )}
           </div>
           {!online ? (
-            <p role="status">{t("Disconnected")}</p>
+            <p role="status">{t("common.disconnected")}</p>
           ) : (
             !resources && (
               <p role="status">
-                {result?.error ? serverMessage(result.error) : t("Loading...")}
+                {result?.error
+                  ? serverMessage(result.error)
+                  : t("common.loading")}
               </p>
             )
           )}
@@ -138,7 +143,7 @@ export function Environments({ workspace, inspect }) {
             data.scopes.map((scope) => {
               const local = scope.type === "local";
               const title = scope.name || scope.id;
-              const type = local ? t("Local") : scope.type;
+              const type = local ? t("common.local") : scope.type;
               const Icon = local ? Monitor : Cloud;
               const rows = resources.filter((row) => row.scope === scope.id);
               return (
@@ -159,11 +164,13 @@ export function Environments({ workspace, inspect }) {
                     {(!local || scope.read_only || data.preview) && (
                       <small>
                         <LockKeyhole />
-                        {t("Read only")}
+                        {t("common.readOnly")}
                       </small>
                     )}
                   </div>
-                  {!rows.length && <p>{t("No resources in this profile")}</p>}
+                  {!rows.length && (
+                    <p>{t("profiles.noResourcesInThisProfile")}</p>
+                  )}
                   {Object.entries(groups).map(([kind, label]) => {
                     const items = rows.filter(
                       (row) => details.get(row.name)?.kind === kind,
@@ -186,12 +193,16 @@ export function Environments({ workspace, inspect }) {
                               <li key={row.name} title={row.name}>
                                 <button
                                   onClick={() => inspect(row.name)}
-                                  aria-label={t("Details") + " - " + row.name}
+                                  aria-label={
+                                    t("common.details") + " - " + row.name
+                                  }
                                 >
                                   <ResourceIcon />
                                   <span>{detail.title || row.name}</span>
                                   {row.binding && (
-                                    <Pin aria-label={t("Manual binding")} />
+                                    <Pin
+                                      aria-label={t("common.manualBinding")}
+                                    />
                                   )}
                                   <small>{t(methods[row.control])}</small>
                                   <ChevronRight />

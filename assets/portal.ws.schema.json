@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portal browser events (/ws/portal) and device protocol 2 (/ws/portal/agent)",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "token"
+      ],
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event"
+      ],
+      "properties": {
+        "event": {
+          "enum": [
+            "heartbeat",
+            "refresh",
+            "expired"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "protocol",
+        "request",
+        "command"
+      ],
+      "properties": {
+        "protocol": {
+          "const": 2
+        },
+        "request": {
+          "type": "string"
+        },
+        "command": {
+          "type": "object",
+          "required": [
+            "action"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "protocol",
+        "cancel"
+      ],
+      "properties": {
+        "protocol": {
+          "const": 2
+        },
+        "cancel": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "request",
+        "ok"
+      ],
+      "properties": {
+        "request": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object"
+        }
+      }
+    }
+  ]
+}

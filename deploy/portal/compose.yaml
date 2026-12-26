@@ -1,0 +1,15 @@
+services:
+  portal:
+    image: ghcr.io/hoknie/workstations:${WS_VERSION:?Set WS_VERSION to the published version}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7321:7321"
+    volumes:
+      - state:/home/portal
+      - ./portal.yaml:/home/portal/.config/workstation/portal-server.yaml:ro
+      - ./tls:/etc/portal/tls:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  state: {}

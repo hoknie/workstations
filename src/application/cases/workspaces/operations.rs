@@ -5,6 +5,7 @@ use infrastructure::runtime::StartOutcome;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use workspaces::Diagnostic;
+use workspaces::{ControlMethod, Operation as Op};
 
 impl<'a> Session<'a> {
     pub(super) fn run(
@@ -16,7 +17,7 @@ impl<'a> Session<'a> {
     ) -> Result<Value> {
         let ws = self.env.ws;
         let mut op = operation(action);
-        if op == "action" {
+        if op == Op::Action.as_ref() {
             let r = ws.get(&names[0])?;
             let t = &r.placement.control["actions"][task.context(Diagnostic::action_required())?];
             ensure!(r.permits_task(t), Diagnostic::action_forbidden());
@@ -38,9 +39,9 @@ impl<'a> Session<'a> {
             ws.resources
                 .values()
                 .filter(|r| {
-                    r.placement.method != "command"
+                    r.placement.method != ControlMethod::Command.as_ref()
                         && r.permits(op)
-                        && (op == "stop" || r.raw["autostart"] != false)
+                        && (op == Op::Stop.as_ref() || r.raw["autostart"] != false)
                 })
                 .map(|r| r.name.clone())
                 .collect()
@@ -57,17 +58,17 @@ impl<'a> Session<'a> {
                 Diagnostic::operation_denied(op).at(name)
             )
         }
-        if op == "logs" {
+        if op == Op::Logs.as_ref() {
             return self.runtime(ws.get(&roots[0])?)?.logs(log_offset);
         }
         // Keep dependency metadata available for endpoint interpolation.
-        let standalone = matches!(action, "up_only" | "restart_only");
+        let standalone = matches!(action.parse::<Op>(), Ok(Op::UpOnly | Op::RestartOnly));
         // Order selected dependencies before consumers, even for a partial group.
         let mut order = ws.order(&roots)?;
-        if standalone || op == "stop" {
+        if standalone || op == Op::Stop.as_ref() {
             order.retain(|n| roots.contains(n));
         }
-        if op == "stop" && action != "force_stop" {
+        if op == Op::Stop.as_ref() && action != Op::ForceStop.as_ref() {
             for other in ws
                 .resources
                 .values()
@@ -102,7 +103,7 @@ impl<'a> Session<'a> {
                 database_env = rt.postgres_environment(self.env.root, ws, Some(&order))?;
             }
         }
-        if matches!(op, "stop" | "restart") {
+        if matches!(op.parse::<Op>(), Ok(Op::Stop | Op::Restart)) {
             for n in order.iter().rev().filter(|n| roots.contains(n)) {
                 progress::check()?;
                 progress::emit(n, "stopping", Diagnostic::stopping());
@@ -113,7 +114,7 @@ impl<'a> Session<'a> {
                 lines.record(n, Diagnostic::outcome_stopped());
             }
         }
-        if op == "stop" {
+        if op == Op::Stop.as_ref() {
             return Ok(lines.finish());
         }
         let mut launched = Vec::new();
@@ -181,7 +182,7 @@ impl<'a> Session<'a> {
                     }
                     progress::check()?;
                     progress::emit(name, "starting", Diagnostic::starting());
-                    if progress::active() && rt.r.permits("stop") && !rt.any_running()? {
+                    if progress::active() && rt.r.permits(Op::Stop.as_ref()) && !rt.any_running()? {
                         launched.push(name);
                     }
                     progress::check()?;

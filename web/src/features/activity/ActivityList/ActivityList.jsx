@@ -36,20 +36,13 @@ export function ActivityList({ items, logs, canRead, workspace }) {
     return (
       <div className="activityEmpty">
         <History />
-        <strong>{t("No completed actions yet")}</strong>
-        <p>
-          {t("Results of starts, stops and other commands will appear here.")}
-        </p>
+        <strong>{t("activity.noCompletedActionsYet")}</strong>
+        <p>{t("activity.empty")}</p>
       </div>
     );
   return (
     <>
-      <p>
-        {t(
-          "Last {count} operations in this workspace. History and logs are shared across dashboard sessions.",
-          { count: activityLimit },
-        )}
-      </p>
+      <p>{t("activity.historyHint", { count: activityLimit })}</p>
       <ol className="activityList">
         {items.map((item) => {
           const open = expanded === item.id;
@@ -94,11 +87,9 @@ export function ActivityList({ items, logs, canRead, workspace }) {
               {open && (
                 <div className="activityDetails">
                   {loading ? (
-                    <p>{t("Loading...")}</p>
+                    <p>{t("common.loading")}</p>
                   ) : (
-                    job.restored && (
-                      <p>{t("Summary without command output or logs")}</p>
-                    )
+                    job.restored && <p>{t("activity.summaryHint")}</p>
                   )}
                   <Timeline
                     job={job}

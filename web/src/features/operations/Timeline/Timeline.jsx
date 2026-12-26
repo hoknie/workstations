@@ -67,7 +67,11 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
           }
         >
           <i />
-          {cancelled ? t("Cancelled") : job.error ? t("Error") : t("Done")}
+          {cancelled
+            ? t("state.cancelled")
+            : job.error
+              ? t("state.error")
+              : t("state.done")}
         </p>
       )}
       {job.error && (
@@ -81,31 +85,29 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
             />
-            {t("Force stop")}
+            {t("operations.forceStop")}
           </label>
-          <p>
-            {t("Dependent resources will keep running and may stop working.")}
-          </p>
+          <p>{t("resources.dependentsWarning")}</p>
           <button disabled={!confirmed} onClick={() => forceStop(job.names)}>
-            {t("Stop")} - {job.title.target}
+            {t("common.stop")} - {job.title.target}
           </button>
         </div>
       )}
       {resources.length > 0 && (
         <details className="jobResources">
           <summary className="jobSummary">
-            <strong>{t("Resources")}</strong>
+            <strong>{t("common.resources")}</strong>
             {!job.complete && (
               <progress
                 max={resources.length}
                 value={settled.length}
-                aria-label={t("Operation progress")}
+                aria-label={t("operations.operationProgress")}
               />
             )}
             <span>
               {job.complete
                 ? resources.length
-                : t("{count} of {total}", {
+                : t("common.countOfTotal", {
                     count: settled.length,
                     total: resources.length,
                   })}
@@ -126,7 +128,7 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
                     onClick={() =>
                       setFilter(filter === resource ? "" : resource)
                     }
-                    title={t("Filter by resource")}
+                    title={t("operations.filterByResource")}
                   >
                     {label?.(resource) ?? resource}
                   </button>
@@ -143,9 +145,11 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
                 {canRead(resource) && (
                   <button
                     className="icon"
-                    title={t("Logs") + " " + (label?.(resource) ?? resource)}
+                    title={
+                      t("common.logs") + " " + (label?.(resource) ?? resource)
+                    }
                     aria-label={
-                      t("Logs") + " " + (label?.(resource) ?? resource)
+                      t("common.logs") + " " + (label?.(resource) ?? resource)
                     }
                     onClick={() => logs(resource)}
                   >
@@ -158,7 +162,9 @@ export function Timeline({ job, logs, canRead, showResult = true, forceStop }) {
         </details>
       )}
       {filter && (
-        <button onClick={() => setFilter("")}>{t("Show all resources")}</button>
+        <button onClick={() => setFilter("")}>
+          {t("operations.showAllResources")}
+        </button>
       )}
       {rows.length > 0 && <LogView rows={rows} total={rows.length} />}
       {output && <pre>{output}</pre>}

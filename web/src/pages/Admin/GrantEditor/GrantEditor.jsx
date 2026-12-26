@@ -13,10 +13,10 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
     Object.assign(Object.create(null), item?.grants),
   );
   const actions = [
-    ["logs", t("Logs")],
-    ["start", t("Start")],
-    ["stop", t("Stop")],
-    ["restart", t("Restart")],
+    ["logs", t("common.logs")],
+    ["start", t("common.start")],
+    ["stop", t("common.stop")],
+    ["restart", t("common.restart")],
   ];
   const valid =
     item?.yaml ||
@@ -50,11 +50,11 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
           <strong>{id}</strong>
         ) : (
           <label>
-            {t("Token name")}
+            {t("sharing.tokenName")}
             <input
               type="text"
-              aria-label={t("Token name")}
-              placeholder={t("Token name")}
+              aria-label={t("sharing.tokenName")}
+              placeholder={t("sharing.tokenName")}
               maxLength={64}
               value={name}
               disabled={locked}
@@ -64,16 +64,16 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
         )}
         {item?.issued ? (
           <span>
-            <Expiry entry={item} /> · {t("Read only")}
+            <Expiry entry={item} /> · {t("common.readOnly")}
           </span>
         ) : (
           <Lifetime value={ttl} change={setTtl} locked={locked} />
         )}
       </div>
-      {item?.yaml && <p>{t("Permissions are managed in YAML.")}</p>}
+      {item?.yaml && <p>{t("sharing.permissionsAreManagedInYaml")}</p>}
       <div className="grantRows">
         <div className="grantHead">
-          <span>{t("Resources")}</span>
+          <span>{t("common.resources")}</span>
           {actions.map(([op, label]) => (
             <span key={op}>{label}</span>
           ))}
@@ -114,7 +114,7 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
             onClick={issue}
           >
             <KeyRound />
-            {t("Issue token")}
+            {t("sharing.issueToken")}
           </button>
         </div>
       )}

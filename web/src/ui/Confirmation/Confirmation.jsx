@@ -25,7 +25,7 @@ export function Confirmation({ request }) {
         </ul>
       )}
       <div className="controls confirmation">
-        <button onClick={cancel}>{t("Cancel")}</button>
+        <button onClick={cancel}>{t("common.cancel")}</button>
         <button className="primary" onClick={() => answer(true)}>
           {label}
         </button>

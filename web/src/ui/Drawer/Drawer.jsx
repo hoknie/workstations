@@ -46,7 +46,7 @@ export function Drawer({ title, close, children, wide, centered }) {
           <button
             autoFocus
             className="icon"
-            aria-label={t("Close")}
+            aria-label={t("common.close")}
             onClick={close}
           >
             <X />

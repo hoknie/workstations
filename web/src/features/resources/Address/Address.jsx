@@ -24,7 +24,7 @@ export function Address({ name, value, compact = false }) {
     <div className="address">
       {manual === value ? (
         <label>
-          {t("Copy the address")}
+          {t("resources.copyTheAddress")}
           <input
             readOnly
             autoFocus
@@ -36,8 +36,8 @@ export function Address({ name, value, compact = false }) {
         <code>{label}</code>
       )}
       <button
-        title={t("Copy") + " " + name}
-        aria-label={t("Copy") + " " + name}
+        title={t("common.copy") + " " + name}
+        aria-label={t("common.copy") + " " + name}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value);

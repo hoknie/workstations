@@ -16,10 +16,9 @@ export function useAdmin(socket, online, preview, change) {
       !token_name &&
       (task === "revoke" || (task === "generate" && status?.has_token)) &&
       !(await confirmation.ask({
-        title: t(
-          "The current token will stop working for all clients. Continue?",
-        ),
-        label: task === "revoke" ? t("Revoke") : t("Replace token"),
+        title: t("sharing.revokeWarning"),
+        label:
+          task === "revoke" ? t("common.revoke") : t("common.replaceToken"),
       }))
     )
       return;

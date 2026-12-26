@@ -12,7 +12,17 @@
 }
 .layout:has(.mapPage) nav {
   min-height: 0;
-  overflow: auto;
+}
+@media (width > 1030px) {
+  .layout:has(.mapPage) nav {
+    display: flex;
+    flex-direction: column;
+  }
+  .layout:has(.mapPage) .navbody {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
 }
 .layout:has(.mapPage) .navbody .pickerMenu {
   position: static;
@@ -34,7 +44,6 @@
 .resourceMap .mapStage {
   min-height: 0;
   flex: 1;
-  max-height: 940px;
 }
 @media (max-width: 1030px) {
   .layout:has(.mapPage) {

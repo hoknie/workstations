@@ -17,11 +17,12 @@ export function LaunchVariables({ row, workspace }) {
   const { socket, online, data } = workspace;
   const profile = data.profile;
   const name = row.name;
+  const canReveal = !data.portalScope || row.allowed.includes("reveal");
   const active = open && online && !data.preview && row.control !== "api";
   const key = revealed?.key;
 
   useEffect(() => {
-    if (!active || (!key && values)) return;
+    if (!active || (key && !canReveal) || (!key && values)) return;
     let cancelled = false;
     let timer;
     socket.current
@@ -44,7 +45,7 @@ export function LaunchVariables({ row, workspace }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, name, profile, socket, key, values]);
+  }, [active, name, profile, socket, key, values, canReveal]);
 
   useEffect(() => {
     if (!copy) return;
@@ -73,38 +74,41 @@ export function LaunchVariables({ row, workspace }) {
   if (row.control === "api") return null;
   const vars = Object.entries(row.variables || {});
   if (!vars.length && !row.compose_services?.length) return null;
-  const matches = filterLaunchVariables(vars, values, revealed, query);
+  const matches = filterLaunchVariables(
+    vars,
+    values,
+    canReveal ? revealed : null,
+    query,
+  );
   const dotenv = active && values ? formatDotenv(matches) : "";
   const copiedEnv = copy?.name === ".env" && copy.ok;
   const sources = {
-    control: t("Control"),
-    profile: t("Profile"),
-    workspace: t("Workspace"),
-    cli: t("Command line"),
-    inherited: t("Inherited"),
+    control: t("common.control"),
+    profile: t("common.profile"),
+    workspace: t("common.workspace"),
+    cli: t("resources.commandLine"),
+    inherited: t("resources.inherited"),
   };
   return (
     <details className="launchVariables" onToggle={toggle}>
       <summary>
-        {t("Launch variables")} ({vars.length})
+        {t("resources.launchVariables")} ({vars.length})
       </summary>
       {row.compose_services?.length > 0 && (
         <p>Compose - {row.compose_services.join(", ")}</p>
       )}
       <p>
         {row.control === "compose"
-          ? t(
-              "Inputs for Compose interpolation. Container variables depend on the Compose file.",
-            )
-          : t("Configured for the next launch. Running processes may differ.")}
+          ? t("resources.composeVariables")
+          : t("profiles.nextLaunch")}
       </p>
       {vars.length > 0 && (
         <>
-          <p>{t("Local admins can reveal masked values for 30 seconds.")}</p>
+          {canReveal && <p>{t("resources.revealHint")}</p>}
           {failed && (
-            <p role="alert">{t("Could not load launch variables.")}</p>
+            <p role="alert">{t("resources.couldNotLoadLaunchVariables")}</p>
           )}
-          {active && !values && !failed && <p>{t("Loading...")}</p>}
+          {active && !values && !failed && <p>{t("common.loading")}</p>}
           <div className="variableTools">
             <label className="search">
               <Search />
@@ -112,8 +116,8 @@ export function LaunchVariables({ row, workspace }) {
                 type="search"
                 autoComplete="off"
                 spellCheck={false}
-                aria-label={t("Search by name or visible value")}
-                placeholder={t("Search by name or visible value")}
+                aria-label={t("resources.searchByNameOrVisibleValue")}
+                placeholder={t("resources.searchByNameOrVisibleValue")}
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
@@ -122,7 +126,7 @@ export function LaunchVariables({ row, workspace }) {
               />
               {query.trim() && (
                 <span role="status">
-                  {t("{count} of {total}", {
+                  {t("common.countOfTotal", {
                     count: matches.length,
                     total: vars.length,
                   })}
@@ -131,25 +135,27 @@ export function LaunchVariables({ row, workspace }) {
             </label>
             <button
               disabled={!dotenv}
-              title={t(
-                "Copy matching variables except masked ones, even when revealed.",
-              )}
+              title={t("resources.copyHint")}
               onClick={() => copyValue(".env", dotenv)}
             >
               {copiedEnv ? <Check /> : <Copy />}
-              {copiedEnv ? t("Copied") : t("Copy .env")}
+              {copiedEnv ? t("common.copied") : t("resources.copyEnv")}
             </button>
           </div>
-          {matches.length === 0 && <p>{t("No matches")}</p>}
-          {copy && !copy.ok && <p role="alert">{t("Copy failed")}</p>}
+          {matches.length === 0 && <p>{t("common.noMatches")}</p>}
+          {copy && !copy.ok && <p role="alert">{t("common.copyFailed")}</p>}
           <dl>
             {matches.map(
               ({ name: variable, source, masked, selected, display }) => {
                 const copied = copy?.name === variable && copy.ok;
                 const copyLabel =
-                  (copied ? t("Copied") : t("Copy")) + " " + variable;
+                  (copied ? t("common.copied") : t("common.copy")) +
+                  " " +
+                  variable;
                 const label =
-                  (selected ? t("Hide") : t("Show")) + " " + variable;
+                  (selected ? t("common.hide") : t("resources.show")) +
+                  " " +
+                  variable;
                 return (
                   <div key={variable}>
                     <dt>
@@ -157,13 +163,13 @@ export function LaunchVariables({ row, workspace }) {
                       <small>
                         {Object.hasOwn(sources, source)
                           ? sources[source]
-                          : t("Unknown")}
+                          : t("state.unknown")}
                       </small>
                     </dt>
                     <dd>
                       {display == null ? (
-                        <small aria-label={t("Hidden")}>
-                          {selected ? t("Loading...") : "••••••••"}
+                        <small aria-label={t("resources.hidden")}>
+                          {selected ? t("common.loading") : "••••••••"}
                         </small>
                       ) : (
                         <code>{display === "" ? '""' : display}</code>
@@ -178,7 +184,7 @@ export function LaunchVariables({ row, workspace }) {
                           {copied ? <Check /> : <Copy />}
                         </button>
                       )}
-                      {masked && active && values && (
+                      {canReveal && masked && active && values && (
                         <button
                           className="icon"
                           aria-label={label}

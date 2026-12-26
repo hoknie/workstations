@@ -91,10 +91,11 @@ pub(super) async fn request(path: &Path, message: &str) -> Result<Option<String>
     .context("dashboard control timed out")?
 }
 
-pub(in crate::cli) async fn notify_admin(path: &Path, task: &str) {
+pub(in crate::cli) async fn notify_admin(path: &Path, task: crate::cases::servers::ServerAction) {
+    use crate::cases::servers::ServerAction;
     let message = match task {
-        "status" => return,
-        "generate" | "revoke" => "token_changed",
+        ServerAction::Status => return,
+        op if op.changes_default_token() => "token_changed",
         _ => "admin_changed",
     };
     // The write has committed even if the dashboard exits during notification.

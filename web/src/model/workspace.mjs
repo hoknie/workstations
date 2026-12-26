@@ -1,10 +1,10 @@
 import { locale } from "#i18n";
 
-export const groups = { app: "Services", docker: "Infrastructure" };
+export const groups = { app: "map.services", docker: "map.infrastructure" };
 export const methods = {
-  local: "Process",
+  local: "resources.process",
   compose: "Compose",
-  command: "Command",
+  command: "common.command",
   api: "API",
 };
 export const can = (s, action) => s.allowed?.includes(action) === true;

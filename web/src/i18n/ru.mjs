@@ -1,746 +1,723 @@
 export default {
-  "Dismiss error":
-    "\u0421\u043a\u0440\u044b\u0442\u044c \u043e\u0448\u0438\u0431\u043a\u0443",
-  "Network": "\u0421\u0435\u0442\u044c",
-  "IP addresses": "IP-\u0430\u0434\u0440\u0435\u0441\u0430",
-  "Host": "\u0425\u043e\u0441\u0442",
-  "Container": "\u041a\u043e\u043d\u0442\u0435\u0439\u043d\u0435\u0440",
-  "Refresh runtime details":
-    "\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f \u043e \u0440\u0435\u0441\u0443\u0440\u0441\u0435",
-  "Apply profile":
-    "\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u0440\u043e\u0444\u0438\u043b\u044c",
-  "Runtime details and commands":
-    "\u0421\u0432\u0435\u0434\u0435\u043d\u0438\u044f \u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u044b",
-  "Containers": "\u041a\u043e\u043d\u0442\u0435\u0439\u043d\u0435\u0440\u044b",
-  "Runtime":
-    "\u0421\u0440\u0435\u0434\u0430 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f",
-  "Hostname": "\u0418\u043c\u044f \u0445\u043e\u0441\u0442\u0430",
-  "Image": "\u041e\u0431\u0440\u0430\u0437",
-  "Container ID":
-    "ID \u043a\u043e\u043d\u0442\u0435\u0439\u043d\u0435\u0440\u0430",
-  "Networks and IPs":
-    "\u0421\u0435\u0442\u0438 \u0438 IP-\u0430\u0434\u0440\u0435\u0441\u0430",
-  "Volumes": "\u0422\u043e\u043c\u0430",
-  "Shell": "\u041a\u043e\u043d\u0441\u043e\u043b\u044c",
-  "Container logs":
-    "\u041b\u043e\u0433\u0438 \u043a\u043e\u043d\u0442\u0435\u0439\u043d\u0435\u0440\u0430",
-  "No containers found":
-    "\u041a\u043e\u043d\u0442\u0435\u0439\u043d\u0435\u0440\u044b \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u044b",
-  "PID": "PID \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u0430",
-  "Parent PID":
-    "\u0420\u043e\u0434\u0438\u0442\u0435\u043b\u044c\u0441\u043a\u0438\u0439 PID",
-  "User":
-    "\u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c",
-  "User group":
-    "\u0413\u0440\u0443\u043f\u043f\u0430 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f",
-  "Subprocesses":
-    "\u041f\u043e\u0434\u043f\u0440\u043e\u0446\u0435\u0441\u0441\u044b",
-  "Elapsed time":
-    "\u0412\u0440\u0435\u043c\u044f \u0440\u0430\u0431\u043e\u0442\u044b",
-  "CPU usage": "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430 CPU",
-  "Memory": "\u041f\u0430\u043c\u044f\u0442\u044c",
-  "No running process":
-    "\u041f\u0440\u043e\u0446\u0435\u0441\u0441 \u043d\u0435 \u0437\u0430\u043f\u0443\u0449\u0435\u043d",
-  "Log file": "\u0424\u0430\u0439\u043b \u043b\u043e\u0433\u043e\u0432",
-  "Launch configuration":
-    "\u041f\u0430\u0440\u0430\u043c\u0435\u0442\u0440\u044b \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "Restart stack":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0441\u0442\u0435\u043a",
-  "Stop stack":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0441\u0442\u0435\u043a",
-  "Start group":
-    "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u0443",
-  "Restart group":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u0443",
-  "Stop group":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0433\u0440\u0443\u043f\u043f\u0443",
-  "Groups": "\u0413\u0440\u0443\u043f\u043f\u044b",
-  "Force stop":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u043f\u0440\u0438\u043d\u0443\u0434\u0438\u0442\u0435\u043b\u044c\u043d\u043e",
-  "Dependent resources will keep running and may stop working.":
-    "\u0417\u0430\u0432\u0438\u0441\u0438\u043c\u044b\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044b \u043e\u0441\u0442\u0430\u043d\u0443\u0442\u0441\u044f \u0437\u0430\u043f\u0443\u0449\u0435\u043d\u043d\u044b\u043c\u0438, \u043d\u043e \u043c\u043e\u0433\u0443\u0442 \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u0441 \u043e\u0448\u0438\u0431\u043a\u0430\u043c\u0438.",
-  "{source} linked to {target}":
-    "{source} \u0441\u0432\u044f\u0437\u0430\u043d \u0441 {target}",
-  "Lifetime on rotation":
-    "\u0421\u0440\u043e\u043a \u043f\u0440\u0438 \u0437\u0430\u043c\u0435\u043d\u0435",
-  "Token lifetime":
-    "\u0421\u0440\u043e\u043a \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f",
-  "No expiration": "\u0411\u0435\u0441\u0441\u0440\u043e\u0447\u043d\u043e",
-  "1 day": "1 \u0434\u0435\u043d\u044c",
-  "{days} days": "{days} \u0434\u043d\u0435\u0439",
-  "Expired": "\u0418\u0441\u0442\u0451\u043a",
-  "Expires": "\u0418\u0441\u0442\u0435\u043a\u0430\u0435\u0442",
-  "No named tokens on this server":
-    "\u041d\u0430 \u044d\u0442\u043e\u043c \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u043d\u0435\u0442 \u0438\u043c\u0435\u043d\u043d\u044b\u0445 \u0442\u043e\u043a\u0435\u043d\u043e\u0432",
-  "Not issued": "\u041d\u0435 \u0432\u044b\u0434\u0430\u043d",
-  "Named tokens can also grant access to logs and controls.":
-    "\u0418\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u043d\u044b\u0435 \u0442\u043e\u043a\u0435\u043d\u044b \u0442\u0430\u043a\u0436\u0435 \u043c\u043e\u0433\u0443\u0442 \u0440\u0430\u0437\u0440\u0435\u0448\u0430\u0442\u044c \u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u043b\u043e\u0433\u043e\u0432 \u0438 \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u0430\u043c\u0438.",
-  "Resource permissions":
-    "\u041f\u0440\u0430\u0432\u0430 \u043d\u0430 \u0440\u0435\u0441\u0443\u0440\u0441\u044b",
-  "All tokens can read status and endpoints. Select additional permissions for each resource.":
-    "\u0412\u0441\u0435 \u0442\u043e\u043a\u0435\u043d\u044b \u0434\u0430\u044e\u0442 \u0434\u043e\u0441\u0442\u0443\u043f \u043a \u0441\u0442\u0430\u0442\u0443\u0441\u0430\u043c \u0438 \u0430\u0434\u0440\u0435\u0441\u0430\u043c. \u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u043e\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u044b\u0435 \u043f\u0440\u0430\u0432\u0430 \u0434\u043b\u044f \u043a\u0430\u0436\u0434\u043e\u0433\u043e \u0440\u0435\u0441\u0443\u0440\u0441\u0430.",
-  "Named tokens":
-    "\u0418\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u043d\u044b\u0435 \u0442\u043e\u043a\u0435\u043d\u044b",
-  "New token": "\u041d\u043e\u0432\u044b\u0439 \u0442\u043e\u043a\u0435\u043d",
-  "Active": "\u0410\u043a\u0442\u0438\u0432\u0435\u043d",
-  "Inactive": "\u041d\u0435\u0430\u043a\u0442\u0438\u0432\u0435\u043d",
-  "Token name": "\u0418\u043c\u044f \u0442\u043e\u043a\u0435\u043d\u0430",
-  "Permissions are managed in YAML.":
-    "\u041f\u0440\u0430\u0432\u0430 \u0437\u0430\u0434\u0430\u044e\u0442\u0441\u044f \u0432 YAML.",
-  "Save permissions":
-    "\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043f\u0440\u0430\u0432\u0430",
-  "Rotate key":
-    "\u0417\u0430\u043c\u0435\u043d\u0438\u0442\u044c \u043a\u043b\u044e\u0447",
-  "Issue token":
-    "\u0412\u044b\u0434\u0430\u0442\u044c \u0442\u043e\u043a\u0435\u043d",
-  "Revoke token":
-    "\u041e\u0442\u043e\u0437\u0432\u0430\u0442\u044c \u0442\u043e\u043a\u0435\u043d",
-  "New lines arrive automatically via WebSocket":
-    "\u041d\u043e\u0432\u044b\u0435 \u0441\u0442\u0440\u043e\u043a\u0438 \u043f\u043e\u0441\u0442\u0443\u043f\u0430\u044e\u0442 \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438 \u043f\u043e WebSocket",
-  "Launch settings":
-    "\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "Source directory":
-    "\u041a\u0430\u0442\u0430\u043b\u043e\u0433 \u0438\u0441\u0445\u043e\u0434\u043d\u0438\u043a\u043e\u0432",
-  "Working directory":
-    "\u0420\u0430\u0431\u043e\u0447\u0438\u0439 \u043a\u0430\u0442\u0430\u043b\u043e\u0433",
-  "Start with stack":
-    "\u0417\u0430\u043f\u0443\u0441\u043a \u0441\u043e \u0441\u0442\u0435\u043a\u043e\u043c",
-  "Wait for health":
-    "\u041e\u0436\u0438\u0434\u0430\u0442\u044c \u0433\u043e\u0442\u043e\u0432\u043d\u043e\u0441\u0442\u0438",
-  "Stop signal":
-    "\u0421\u0438\u0433\u043d\u0430\u043b \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438",
-  "Stop timeout":
-    "\u0422\u0430\u0439\u043c-\u0430\u0443\u0442 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438",
-  "Health check":
-    "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u044f",
-  "Check interval":
-    "\u0418\u043d\u0442\u0435\u0440\u0432\u0430\u043b \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438",
-  "Check timeout":
-    "\u0422\u0430\u0439\u043c-\u0430\u0443\u0442 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438",
-  "Attempts": "\u041f\u043e\u043f\u044b\u0442\u043a\u0438",
-  "Configured": "\u0417\u0430\u0434\u0430\u043d\u043e",
-  "Back to environments":
-    "\u041d\u0430\u0437\u0430\u0434 \u043a \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f\u043c",
-  "Resource details open in the active profile.":
-    "\u041a\u0430\u0440\u0442\u043e\u0447\u043a\u0438 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432 \u043e\u0442\u043a\u0440\u044b\u0432\u0430\u044e\u0442\u0441\u044f \u0432 \u0430\u043a\u0442\u0438\u0432\u043d\u043e\u043c \u043f\u0440\u043e\u0444\u0438\u043b\u0435.",
-  "Dark": "\u0422\u0451\u043c\u043d\u0430\u044f",
-  "Environments and profiles": "Окружения и профили",
-  "Light": "\u0421\u0432\u0435\u0442\u043b\u0430\u044f",
-  "Profiles": "Профили",
-  "Active profile": "Активный профиль",
-  "Select a profile to preview its resources without switching the stack.":
+  "activity.disconnected":
+    "Операция завершилась во время разрыва связи. Проверьте состояние ресурсов.",
+  "activity.empty":
+    "Здесь появятся результаты запуска, остановки и других команд.",
+  "activity.historyHint":
+    "Последние {count} операций рабочего пространства. История и логи доступны во всех сеансах панели.",
+  "activity.noCompletedActionsYet": "Пока нет завершённых действий",
+  "activity.summaryHint": "Сводка без вывода команды и логов",
+  "common.actionOnTarget": "{action} на {target}?",
+  "common.actions": "Действия",
+  "common.activeProfile": "Активный профиль",
+  "common.activityHistory": "История действий",
+  "common.add": "Добавить",
+  "common.all": "Все",
+  "common.allResources": "Все ресурсы",
+  "common.allow": "Разрешить",
+  "common.available": "доступна",
+  "common.binding": "Привязка",
+  "common.cancel": "Прервать",
+  "common.close": "Закрыть",
+  "common.command": "Команда",
+  "common.completed": "успешное завершение",
+  "common.confirm": "Подтвердить",
+  "common.connectingToWorkstation": "Подключаемся к рабочей станции…",
+  "common.connectionLostReconnecting": "Связь прервана. Подключаемся…",
+  "common.control": "Управление",
+  "common.copied": "Скопировано",
+  "common.copy": "Копировать",
+  "common.copyFailed": "Ошибка копирования",
+  "common.countOfTotal": "{count} из {total}",
+  "common.createToken": "Создать токен",
+  "common.current": "Текущее",
+  "common.dark": "Тёмная",
+  "common.default": "По умолчанию",
+  "common.deny": "Запретить",
+  "common.dependencies": "Зависимости",
+  "common.details": "Подробнее",
+  "common.development": "разработка",
+  "common.disabled": "Выключен",
+  "common.disconnected": "Нет связи",
+  "common.edit": "Изменить",
+  "common.enabled": "Включён",
+  "common.entireStack": "Весь стек",
+  "common.environment": "Окружение",
+  "common.errorDetailsWereNotSaved": "Подробности ошибки не сохранены.",
+  "common.execDenied": "Выполнение команд запрещено",
+  "common.exitStatus": "код выхода",
+  "common.expires": "Истекает",
+  "common.fullAccess": "Полный доступ",
+  "common.goBack": "Вернуться",
+  "common.groups": "Группы",
+  "common.hide": "Скрыть",
+  "common.inProgress": "Выполняется…",
+  "common.language": "Язык",
+  "common.lastUsed": "Последнее использование",
+  "common.light": "Светлая",
+  "common.lines": "Строки",
+  "common.links": "Связи",
+  "common.loading": "Загрузка…",
+  "common.local": "Локальное",
+  "common.logs": "Логи",
+  "common.logsChangedTryAgain": "Логи изменились. Попробуйте ещё раз.",
+  "common.logsDenied": "Чтение логов запрещено",
+  "common.manage": "Управление",
+  "common.manualBinding": "Ручная привязка",
+  "common.map": "Карта",
+  "common.name": "Название",
+  "common.noConnectionToWorkstation": "Нет связи с рабочей станцией",
+  "common.noEntries": "Записей нет",
+  "common.noMatches": "Совпадений нет",
+  "common.none": "Нет",
+  "common.notFound": "Не найдено",
+  "common.of": "из",
+  "common.operationNotPermitted": "Операция не разрешена",
+  "common.osError": "ошибка ОС",
+  "common.overview": "Обзор",
+  "common.owner": "Владелец",
+  "common.personal": "Личное",
+  "common.ports": "Порты",
+  "common.preview": "Предпросмотр",
+  "common.problems": "Проблемы",
+  "common.production": "эксплуатация",
+  "common.profile": "Профиль",
+  "common.profiles": "Профили",
+  "common.readOnly": "Только чтение",
+  "common.reconnecting": "Переподключение",
+  "common.refresh": "Обновить",
+  "common.refreshing": "Обновление",
+  "common.remove": "Удалить",
+  "common.removeName": "Убрать {name}",
+  "common.replaceToken": "Заменить токен",
+  "common.resourceNotFound": "Ресурс не найден",
+  "common.resources": "Ресурсы",
+  "common.restart": "Перезапустить",
+  "common.restartDenied": "Перезапуск запрещён",
+  "common.retry": "Повторить",
+  "common.revealMaskedValues": "Показать скрытые значения",
+  "common.revisionConflict": "Конфликт версий",
+  "common.revoke": "Отозвать",
+  "common.rotateKey": "Заменить ключ",
+  "common.save": "Сохранить",
+  "common.savePermissions": "Сохранить права",
+  "common.saved": "Сохранено",
+  "common.scope": "Окружение",
+  "common.scopes": "Окружения",
+  "common.search": "Поиск",
+  "common.sections": "Разделы",
+  "common.selected": "Выбрано",
+  "common.serverUrl": "URL сервера",
+  "common.signOut": "Выйти",
+  "common.signal": "сигнал",
+  "common.source": "Источник",
+  "common.start": "Запустить",
+  "common.startDenied": "Запуск запрещён",
+  "common.started": "запущен",
+  "common.status": "Состояние",
+  "common.stop": "Остановить",
+  "common.stopAll": "Остановить всё",
+  "common.stopDenied": "Остановка запрещена",
+  "common.stoppingStack": "Остановка стека",
+  "common.switchProfile": "Смена профиля",
+  "common.system": "Системная",
+  "common.tags": "Теги",
+  "common.theme": "Тема",
+  "common.themeMode": "Тема - {mode}",
+  "common.updatedAt": "Обновлено в",
+  "common.updatingBinding": "Изменение привязки",
+  "common.useThisId": "Использовать этот ID",
+  "common.usedBy": "Используют ресурс",
+  "common.value": "Значение",
+  "common.variable": "Переменная",
+  "common.waitForTheCommandToFinish": "Дождитесь завершения команды",
+  "common.workspace": "Рабочее пространство",
+  "common.workspaces": "Рабочие пространства",
+  "diagnostic.actionForbidden": "Неизвестное или запрещённое действие",
+  "diagnostic.actionRequired": "Укажите идентификатор действия",
+  "diagnostic.addressInUse": "Адрес уже используется",
+  "diagnostic.adminPreview": "Управление сервером недоступно в примере",
+  "diagnostic.afterStart": "После запуска",
+  "diagnostic.alreadyRunning": "Уже запущен",
+  "diagnostic.beforeStop": "Перед остановкой",
+  "diagnostic.cancellingStartup": "Отмена запуска",
+  "diagnostic.checkingDependencies": "Проверка зависимостей",
+  "diagnostic.checkingSettings": "Проверка настроек",
+  "diagnostic.cleanupFailed": "Не удалось остановить",
+  "diagnostic.commandCompleted": "Команда завершена",
+  "diagnostic.commandSignalled": "Ошибка команды {command} ({reason})",
+  "diagnostic.connectionRefused": "В подключении отказано",
+  "diagnostic.controlRequired": "Выберите способ управления",
+  "diagnostic.controlUnavailable":
+    "Способ «{method}» недоступен для {scope}/{mode}",
+  "diagnostic.cyclicSubstitution":
+    "Циклическая или слишком глубокая подстановка",
+  "diagnostic.dependencyCycle": "Циклическая зависимость у {name}",
+  "diagnostic.dependencyNotReady":
+    "Зависимость не готова (условие: {condition})",
+  "diagnostic.dependencyUnavailable": "Ресурс {resource} недоступен",
+  "diagnostic.dependencyUnhealthy": "Ресурс {resource} не прошёл проверку",
+  "diagnostic.emptyPid": "Пустая запись PID",
+  "diagnostic.executionFailed": "Ошибка выполнения",
+  "diagnostic.expansionTooLarge": "Результат подстановки слишком велик",
+  "diagnostic.expectedResource": "Укажите один ресурс",
+  "diagnostic.externalKey": "Ключ задан через WS_PEER_KEY",
+  "diagnostic.fileNotFound": "Нет такого файла или каталога",
+  "diagnostic.httpsRequired": "Для окружения требуется адрес HTTPS",
+  "diagnostic.instanceMismatch": "Имя экземпляра не совпадает",
+  "diagnostic.invalidAccessKey": "Ключ доступа отсутствует или неверен",
+  "diagnostic.invalidAdminRequest": "Некорректный запрос администрирования",
+  "diagnostic.invalidBinding": "Привязка требуется только для bind",
+  "diagnostic.invalidDestination": "Некорректный целевой профиль",
+  "diagnostic.invalidDotenv": "Некорректный файл переменных окружения {path}",
+  "diagnostic.invalidId": "Некорректный идентификатор",
+  "diagnostic.invalidRequest": "Некорректный запрос",
+  "diagnostic.invalidSelection": "Некорректное сохранённое состояние выбора",
+  "diagnostic.invalidServerSettings": "Некорректные настройки сервера",
+  "diagnostic.invalidSshHost": "Некорректный адрес SSH",
+  "diagnostic.invalidSshWorkspace": "Некорректный рабочий каталог SSH",
+  "diagnostic.invalidSwitch": "Некорректный запрос смены профиля",
+  "diagnostic.invalidTask": "Идентификатор задачи требуется только для action",
+  "diagnostic.invalidWorkspaceState": "Некорректное состояние рабочей области",
+  "diagnostic.missingAdminTask": "Не указана задача администрирования",
+  "diagnostic.missingDestination": "Не указан целевой профиль",
+  "diagnostic.missingHome": "Не задана переменная HOME",
+  "diagnostic.missingId": "Не указан идентификатор",
+  "diagnostic.missingTcpPort": "Не указан порт TCP",
+  "diagnostic.missingVariable": "Не задана переменная {variable}",
+  "diagnostic.missingWorkspace": "Не найден рабочий каталог {path}",
+  "diagnostic.noActiveOperation": "Нет активной операции",
+  "diagnostic.noEligibleResources": "Нет подходящих ресурсов",
+  "diagnostic.notPublished": "Окружение {scope} не публикует {resource}",
+  "diagnostic.operationCancelled": "Операция отменена",
+  "diagnostic.operationDenied": "Доступ запрещён",
+  "diagnostic.operationFinished": "Операция уже завершилась",
+  "diagnostic.optionalFailed": "Необязательная зависимость не запущена",
+  "diagnostic.optionalUnavailable": "Необязательная зависимость недоступна",
+  "diagnostic.oversizedLine": "[Слишком длинная строка пропущена]",
+  "diagnostic.peerCaMissing":
+    "Не найден файл центра сертификации удалённой станции",
+  "diagnostic.peerUnavailable": "Сводка удалённой станции недоступна",
+  "diagnostic.permissionDenied": "Недостаточно прав",
+  "diagnostic.portConflict":
+    "Проверка уже проходит без управляемого процесса. Проверьте, не занят ли порт",
+  "diagnostic.previewPublication":
+    "В режиме предпросмотра нельзя публиковать ресурсы",
+  "diagnostic.previewReadOnly": "Предпросмотр доступен только для чтения",
+  "diagnostic.privateDirectory": "Требуется закрытый каталог {path}",
+  "diagnostic.processExited": "Процесс завершился при запуске",
+  "diagnostic.processInspectionFailed": "Не удалось проверить процесс через ps",
+  "diagnostic.processStopped": "Процесс остановлен. Проверьте логи",
+  "diagnostic.profileChanged": "Профиль изменился. Обновите страницу",
+  "diagnostic.profileSelected": "Профиль уже выбран",
+  "diagnostic.providedVariableMissing": "Переданная переменная отсутствует",
+  "diagnostic.psFailed": "Ошибка ps для PID {pid}",
+  "diagnostic.readinessCheck": "Проверка готовности",
+  "diagnostic.remoteDependencyUnavailable": "Удалённая зависимость недоступна",
+  "diagnostic.remoteEndpointMissing": "Отсутствует удалённая точка подключения",
+  "diagnostic.remoteScopeUnavailable": "Удалённое окружение {scope} недоступно",
+  "diagnostic.remoteVerified": "Удалённый ресурс проверен",
+  "diagnostic.reopenLink": "Откройте ссылку из терминала заново",
+  "diagnostic.resourceAvailable": "Ресурс доступен",
+  "diagnostic.resourceInUse": "Ресурс по-прежнему нужен для {consumer}",
+  "diagnostic.runningAction": "Выполнение действия",
+  "diagnostic.shutdownNotCancellable": "Остановку нельзя прервать",
+  "diagnostic.snapshotBind": "Не удалось запустить API статусов на {address}",
+  "diagnostic.sshLocalUnsupported":
+    "Локальные процессы через SSH не поддерживаются",
+  "diagnostic.stackStartFailed": "Не удалось запустить новый стек",
+  "diagnostic.stackStopFailed": "Не удалось остановить текущий стек",
+  "diagnostic.startingCompose": "Запуск Docker Compose",
+  "diagnostic.startingProcess": "Запуск процесса",
+  "diagnostic.startupCancelled": "Запуск отменён",
+  "diagnostic.temporarilyUnavailable": "Ресурс временно недоступен",
+  "diagnostic.timeout": "Время ожидания истекло",
+  "diagnostic.tlsInvalid": "Некорректный сертификат или ключ server.tls",
+  "diagnostic.tlsRequired": "Для сетевого доступа требуется TLS",
+  "diagnostic.tooManyRequests": "Слишком много запросов",
+  "diagnostic.unexpectedResources": "Список ресурсов не ожидался",
+  "diagnostic.unknownAction": "Неизвестное действие",
+  "diagnostic.unknownConnection": "Неизвестное подключение {connection}",
+  "diagnostic.unknownControl": "Неизвестный способ управления {control}",
+  "diagnostic.unknownProfile": "Неизвестный профиль {profile}",
+  "diagnostic.unknownResource": "Неизвестный ресурс {name}",
+  "diagnostic.unknownScope": "Неизвестное окружение {scope}",
+  "diagnostic.unknownServerAction": "Неизвестное действие сервера",
+  "diagnostic.unresolvedDependency": "Не найдена зависимость {dependency}",
+  "diagnostic.unsupportedOperation": "Операция не поддерживается",
+  "diagnostic.unsupportedRead": "Операция чтения не поддерживается",
+  "diagnostic.workspaceLocked": "Рабочая станция занята",
+  "diagnostic.workstationBusy": "Станция занята",
+  "logs.allLevels": "Все уровни",
+  "logs.backToResource": "К ресурсу",
+  "logs.dismissError": "Скрыть ошибку",
+  "logs.eventFields": "Поля события",
+  "logs.level.debug": "Отладка",
+  "logs.level.error": "Ошибка",
+  "logs.level.fatal": "Критическая ошибка",
+  "logs.level.info": "Информация",
+  "logs.level.notice": "Уведомление",
+  "logs.level.panic": "Аварийное завершение",
+  "common.pid": "PID процесса",
+  "logs.level.trace": "Трассировка",
+  "logs.level.warn": "Предупреждение",
+  "logs.level.warning": "Предупреждение",
+  "logs.live": "В реальном времени",
+  "logs.liveHint": "Новые строки поступают автоматически по WebSocket",
+  "logs.load100EarlierLines": "Загрузить ещё 100 строк",
+  "logs.logIsEmpty": "Лог пуст",
+  "logs.logLevel": "Уровень лога",
+  "logs.logLines": "Строки лога",
+  "logs.noOutput": "Нет вывода",
+  "logs.output": "Вывод",
+  "logs.refreshLogs": "Обновить лог",
+  "logs.searchLogLines": "Поиск по строкам лога",
+  "logs.showingCountOfTotalLines": "Показано строк: {count} из {total}",
+  "map.dependencyConnection": "Связь с зависимостью",
+  "map.dependencyMap": "Карта зависимостей",
+  "map.fitMap": "Показать всю карту",
+  "map.infrastructure": "Инфраструктура",
+  "map.noResourcesToDisplay": "Нет ресурсов для отображения",
+  "map.openResourceDetails": "Открыть сведения о ресурсе",
+  "map.resourceDependency": "Ресурс -> его зависимость",
+  "map.resourceOnMap": "Ресурс на карте",
+  "map.services": "Сервисы",
+  "map.sourceDependsOnTarget": "{source} зависит от {target}",
+  "map.sourceLinkedToTarget": "{source} связан с {target}",
+  "map.zoomIn": "Увеличить",
+  "map.zoomOut": "Уменьшить",
+  "operations.cancelling": "Прерываем…",
+  "operations.disconnectedReconnecting":
+    "Нет связи. Восстанавливаем подключение…",
+  "operations.filterByResource": "Фильтр по ресурсу",
+  "operations.forceStop": "Остановить принудительно",
+  "operations.noDepsMany":
+    "Без зависимостей некоторые выбранные сервисы могут не запуститься. Подробности смотрите в их логах.",
+  "operations.noDepsOne":
+    "Без зависимостей сервис может не запуститься. Подробности можно посмотреть в логах.",
+  "operations.operationProgress": "Ход операции",
+  "operations.showAllResources": "Показать все ресурсы",
+  "operations.stopConfirmation":
+    "Остановить управляемые ресурсы текущего профиля?",
+  "portal.acceptInvitation": "Принять приглашение",
+  "portal.accepted": "Принято",
+  "portal.accessToken": "Токен доступа",
+  "portal.action": "Действие",
+  "portal.activeRefreshS": "Обновление активного окна (с)",
+  "portal.activity": "Действия",
+  "portal.addOrganization": "Добавить организацию",
+  "portal.addRule": "Добавить правило",
+  "portal.addToFavorites": "В избранное",
+  "portal.addToPortal": "Добавить в портал",
+  "portal.addToQueue": "В очередь",
+  "portal.addWorkspace": "Добавить пространство",
+  "portal.administration": "Администрирование",
+  "portal.administrator": "Администратор",
+  "portal.allNamedActions": "Все именованные действия",
+  "portal.alwaysOpenTheResourceList": "Всегда открывать список ресурсов",
+  "portal.apiTokens": "Токены API",
+  "portal.appearance": "Внешний вид",
+  "portal.approve": "Одобрить",
+  "portal.attentionNeeded": "Требует внимания",
+  "portal.auditLog": "Журнал аудита",
+  "portal.auditLogAndHistory": "Журнал аудита и история действий",
+  "portal.auditor": "Аудитор",
+  "portal.authentication": "Аутентификация",
+  "portal.availability": "Доступность",
+  "portal.awaitingApproval": "Ожидает согласования",
+  "portal.backgroundRefreshS": "Фоновое обновление (с)",
+  "portal.backups": "Резервные копии",
+  "portal.builtInRole": "Встроенная роль",
+  "portal.canControlServices": "Можно управлять сервисами",
+  "portal.capabilities": "Возможности",
+  "portal.cards": "Карточки",
+  "portal.checkPermission": "Проверить право",
+  "portal.checkingWorkspaces": "Проверяем пространства…",
+  "portal.chooseColor": "Выбрать цвет",
+  "portal.clear": "Очистить",
+  "portal.clearOfflineData": "Удалить автономные данные",
+  "portal.color": "Цвет",
+  "portal.colorHint": "После # укажите шесть шестнадцатеричных цифр.",
+  "portal.compareWith": "Сравнить с",
+  "portal.configFieldType": "В поле «{field}» укажите пары ключей и значений.",
+  "portal.configInterval":
+    "В поле «{field}» укажите целое число от 1 до 86400.",
+  "portal.configInvalid":
+    "Проверьте названия полей и значения в настройках Portal.",
+  "portal.configVersion":
+    "Укажите версию конфигурации в начале файла — version: 1.",
+  "portal.configuration": "Конфигурация",
+  "portal.configurationIsValid": "Ошибок в настройках нет.",
+  "portal.confirmRemoval": "Подтвердить удаление",
+  "portal.connect": "Подключить",
+  "portal.connected": "Подключено",
+  "portal.connecting": "Подключение…",
+  "portal.connection": "Подключение",
+  "portal.continueIndependentOperations": "Продолжить независимые операции",
+  "portal.continueWithSingleSignOn": "Продолжить через единый вход",
+  "portal.copyLink": "Скопировать ссылку",
+  "portal.copyThisOneTimeTokenNow": "Скопируйте одноразовый токен сейчас.",
+  "portal.copyThisValueNow": "Скопируйте значение сейчас",
+  "portal.countRules": "Правил доступа — {count}",
+  "portal.createBackup": "Создать резервную копию",
+  "portal.createPairingCode": "Создать код подключения",
+  "portal.customize": "Настроить",
+  "portal.customizeOverview": "Настроить обзор",
+  "portal.database": "База данных",
+  "portal.defaultProfile": "Профиль по умолчанию",
+  "portal.denied": "Отказано",
+  "portal.description": "Описание",
+  "portal.developer": "Разработчик",
+  "portal.disableBrowserNotifications": "Отключить уведомления браузера",
+  "portal.discardChanges": "Отменить изменения",
+  "portal.download": "Скачать",
+  "portal.editConfiguration": "Изменение конфигурации",
+  "portal.editWorkspace": "Изменить пространство",
+  "portal.effectivePermissions": "Итоговые права",
+  "portal.email": "Электронная почта",
+  "portal.emptyTeam": "Здесь появятся доступные вам пространства.",
+  "portal.enableBrowserNotifications": "Включить уведомления браузера",
+  "portal.enterTheOrganizationNameAsText":
+    "Укажите название организации текстом.",
+  "portal.extendReservation": "Продление брони",
+  "portal.favorite": "Избранное",
+  "portal.favorites": "Избранное",
+  "portal.filter": "Фильтр",
+  "portal.general": "Основное",
+  "portal.groupBy": "Группировать по",
+  "portal.heartbeatS": "Сигнал активности (с)",
+  "portal.high": "Высокий",
+  "portal.highRisk": "Высокий риск",
+  "portal.hoursHMinutesMSecondsS": "{hours} ч {minutes} мин {seconds} с",
+  "portal.icon": "Значок",
+  "portal.identifier": "Идентификатор",
+  "portal.inherit": "Наследовать",
+  "portal.invitations": "Приглашения",
+  "portal.keepOffline": "Сохранять последнее состояние для просмотра без сети",
+  "portal.lifetimeInDays": "Срок действия в днях",
+  "portal.localFile": "Локальный файл",
+  "portal.logsAndRuntimeDetails": "Логи и параметры запуска",
+  "portal.low": "Низкий",
+  "portal.managedInYaml": "Настраивается в YAML",
+  "portal.medium": "Средний",
+  "portal.moveDown": "Вниз",
+  "portal.moveUp": "Вверх",
+  "portal.namedActionId": "Идентификатор действия",
+  "portal.newActivity": "Новое действие",
+  "portal.noActivityYet": "Действий пока нет",
+  "portal.noApiTokensYet": "Токенов API пока нет",
+  "portal.noGroupsYet": "Групп пока нет",
+  "portal.noInvitationsYet": "Приглашений пока нет",
+  "portal.noIssuesDetected": "Проблем не обнаружено",
+  "portal.noMatchingWorkspaces": "Подходящих пространств нет",
+  "portal.noNotifications": "Уведомлений нет",
+  "portal.noStatusYet": "Состояние пока неизвестно",
+  "portal.notSpecified": "Не указано",
+  "portal.notifications": "Уведомления",
+  "portal.offlineRefreshS": "Проверка связи (с)",
+  "portal.oidcGroups": "Группы OIDC",
+  "portal.open": "Открыть",
+  "portal.openInNewTab": "Открыть в новой вкладке",
+  "portal.openPortal": "Открыть портал",
+  "portal.openWorkspace": "Открыть пространство",
+  "portal.operations": "Операции",
+  "portal.operator": "Оператор",
+  "portal.organization": "Организация",
+  "portal.organizations": "Организации",
+  "portal.outboundConnection": "Исходящее соединение",
+  "portal.overrideReservation": "Отмена чужой брони",
+  "portal.pairDevice": "Подключение устройства",
+  "portal.pairHint":
+    "Войдите на сервере организации и создайте код подключения в настройках.",
+  "portal.pairingCode": "Код подключения",
+  "portal.permissions": "Права доступа",
+  "portal.personalPortal": "Личный портал",
+  "portal.platform": "Платформа",
+  "portal.portalNavigation": "Навигация по порталу",
+  "portal.preferences": "Предпочтения",
+  "portal.protocolVersion": "Версия протокола",
+  "portal.reason": "Причина",
+  "portal.reauthenticate":
+    "Для этого действия нужно повторно войти в систему. Несохранённые изменения будут потеряны.",
+  "portal.recentActivity": "Последние действия",
+  "portal.reconnectDelayS": "Повторное подключение (с)",
+  "portal.redirectUri": "URI перенаправления",
+  "portal.registerHint":
+    "Чтобы зарегистрировать доверенный файл, выполните эту команду в каталоге проекта.",
+  "portal.rejected": "Отклонено",
+  "portal.releaseServer": "Освобождение сервера",
+  "portal.remoteApi": "Удалённый API",
+  "portal.removeFromFavorites": "Убрать из избранного",
+  "portal.removeFromPortal": "Удалить из портала",
+  "portal.removeHint": "Файлы и работающие сервисы сохранятся.",
+  "portal.removeWorkspace": "Удаление пространства",
+  "portal.requestFailed": "Ошибка запроса",
+  "portal.requested": "Запрошено",
+  "portal.reserveServer": "Бронирование сервера",
+  "portal.resource": "Ресурс",
+  "portal.restoreRevision": "Восстановить версию",
+  "portal.revision": "Версия",
+  "portal.revokeToken": "Отозвать токен",
+  "portal.risk": "Риск",
+  "portal.roles": "Роли",
+  "portal.rotate": "Заменить",
+  "portal.saveWorkspace": "Сохранение пространства",
+  "portal.searchByNameOrId": "Поиск по названию или ID",
+  "portal.searchOrEnterAValue": "Найти или ввести значение",
+  "portal.searchServers": "Поиск пространств, платформ и возможностей",
+  "portal.searchWorkspacesAndResources": "Поиск пространств и ресурсов",
+  "portal.serverHint": "HTTPS или локальный HTTP, без пути.",
+  "portal.servers": "Серверы",
+  "portal.serviceAccount": "Сервисная учётная запись",
+  "portal.serviceControlAndLogs": "Управление сервисами и просмотр логов",
+  "portal.session": "Сеанс",
+  "portal.sessions": "Сеансы",
+  "portal.setUpYourOrganization": "Настройка организации",
+  "portal.settings": "Настройки",
+  "portal.showMore": "Показать ещё",
+  "portal.signIn": "Войти",
+  "portal.signInAgainToContinue": "Для продолжения войдите снова.",
+  "portal.signInHint":
+    "Для личных пространств откройте приватную ссылку из терминала.",
+  "portal.signInRequired": "Войдите в систему",
+  "portal.signedIn": "Вход в систему",
+  "portal.signedOut": "Выход из системы",
+  "portal.sortBy": "Сортировка",
+  "portal.startHint": "Запустите личный портал из терминала.",
+  "portal.stopAtFirstError": "Остановить при первой ошибке",
+  "portal.subscriptions": "Подписки",
+  "portal.succeeded": "Успешно",
+  "portal.systemInformation": "Сведения о системе",
+  "portal.table": "Таблица",
+  "portal.teamAndWorkspaceManagement": "Управление командой и пространствами",
+  "portal.toggleSidebar": "Переключить боковую панель",
+  "portal.typeNameToConfirm": "Для подтверждения введите {name}",
+  "portal.uiPort": "Порт интерфейса",
+  "portal.unsupportedField":
+    "Поле «{field}» здесь недоступно. Удалите его из YAML.",
+  "portal.uptime": "Время работы",
+  "portal.urlExample": "Например, https://server.example.com",
+  "portal.useThisValue": "Использовать значение",
+  "portal.users": "Пользователи",
+  "portal.validate": "Проверить",
+  "portal.version": "Версия",
+  "portal.viewAll": "Показать всё",
+  "portal.viewResources": "Просмотр ресурсов",
+  "portal.viewer": "Наблюдатель",
+  "portal.welcome":
+    "Зарегистрируйте доверенный файл проекта или подключите организацию. Ваши личные проекты останутся приватными.",
+  "portal.workspaceActivity": "Действия в пространстве",
+  "portal.workspaceBusy": "Пространство занято",
+  "portal.workspaceOptions": "Настройки пространства",
+  "portal.workspaceProfile": "Профиль рабочего пространства",
+  "portal.workspaceRegistered": "Пространство зарегистрировано",
+  "portal.workspaceUnavailable": "Пространство недоступно",
+  "portal.workspaceWarning":
+    "Проверьте изменения перед сохранением. Команды в файлах проекта выполняются с правами менеджера.",
+  "portal.workstationPortal": "Портал Workstation",
+  "portal.yourWorkspaceDirectory": "Каталог рабочих пространств",
+  "profiles.baseSettings": "Базовые настройки",
+  "profiles.environmentsAndProfiles": "Окружения и профили",
+  "profiles.exampleHint":
+    "Выберите профиль или измените привязку ресурса. В примере команды и проверки отключены.",
+  "profiles.nextLaunch":
+    "Настройки следующего запуска. У работающих процессов значения могут отличаться.",
+  "profiles.noResourcesInThisProfile": "Нет ресурсов в этом профиле",
+  "profiles.overrideHint":
+    "Выбор имеет приоритет над профилем. Уже запущенные процессы продолжат работу.",
+  "profiles.previewHint":
     "Выберите профиль, чтобы посмотреть его ресурсы без переключения стека.",
-  "No resources in this profile": "Нет ресурсов в этом профиле",
-  "Base settings": "Базовые настройки",
-  "API disconnected":
-    "API \u043d\u0435 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d",
-  "Access blocked":
-    "\u0414\u043e\u0441\u0442\u0443\u043f \u0437\u0430\u043a\u0440\u044b\u0442",
-  "Access denied":
-    "\u0414\u043e\u0441\u0442\u0443\u043f \u0437\u0430\u043f\u0440\u0435\u0449\u0451\u043d",
-  "Access management is disabled in the example.":
-    "\u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u0434\u043e\u0441\u0442\u0443\u043f\u043e\u043c \u043e\u0442\u043a\u043b\u044e\u0447\u0435\u043d\u043e \u0432 \u043f\u0440\u0438\u043c\u0435\u0440\u0435.",
-  "Access to resource status from other workstations":
-    "\u0414\u043e\u0441\u0442\u0443\u043f \u0434\u0440\u0443\u0433\u0438\u0445 \u0440\u0430\u0431\u043e\u0447\u0438\u0445 \u0441\u0442\u0430\u043d\u0446\u0438\u0439 \u043a \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u044e \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432",
-  "Access token":
-    "\u0422\u043e\u043a\u0435\u043d \u0434\u043e\u0441\u0442\u0443\u043f\u0430",
-  "Action": "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435",
-  "Actions": "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044f",
-  "Activity history":
-    "\u0418\u0441\u0442\u043e\u0440\u0438\u044f \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439",
-  "Address already in use":
-    "\u0410\u0434\u0440\u0435\u0441 \u0443\u0436\u0435 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0435\u0442\u0441\u044f",
-  "Admin":
-    "\u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u0434\u043e\u0441\u0442\u0443\u043f\u043e\u043c",
-  "After startup":
-    "\u041f\u043e\u0441\u043b\u0435 \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "All": "\u0412\u0441\u0435",
-  "All environments":
-    "\u0412\u0441\u0435 \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f",
-  "All levels": "\u0412\u0441\u0435 \u0443\u0440\u043e\u0432\u043d\u0438",
-  "All resources":
-    "\u0412\u0441\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044b",
-  "Apply": "\u041f\u0440\u0438\u043c\u0435\u043d\u0438\u0442\u044c",
-  "Available": "\u0414\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
-  "Back to map": "\u041a \u043a\u0430\u0440\u0442\u0435",
-  "Back to resource": "\u041a \u0440\u0435\u0441\u0443\u0440\u0441\u0443",
-  "Back to resources":
-    "\u041a \u0440\u0435\u0441\u0443\u0440\u0441\u0430\u043c",
-  "Bearer token access":
-    "\u0414\u043e\u0441\u0442\u0443\u043f \u043f\u043e Bearer-\u0442\u043e\u043a\u0435\u043d\u0443",
-  "Before shutdown":
-    "\u041f\u0435\u0440\u0435\u0434 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u043e\u0439",
-  "Binding": "\u041f\u0440\u0438\u0432\u044f\u0437\u043a\u0430",
-  "Binding applied":
-    "\u041f\u0440\u0438\u0432\u044f\u0437\u043a\u0430 \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u0430",
-  "Bindings apply only to this preview.":
-    "\u0412 \u043f\u0440\u0438\u043c\u0435\u0440\u0435 \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0438 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044e\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440\u0430.",
-  "Cancel": "\u041f\u0440\u0435\u0440\u0432\u0430\u0442\u044c",
-  "Cancelled": "\u041e\u0442\u043c\u0435\u043d\u0435\u043d\u043e",
-  "Cancelling startup":
-    "\u041e\u0442\u043c\u0435\u043d\u0430 \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "Cancelling...":
-    "\u041f\u0440\u0435\u0440\u044b\u0432\u0430\u0435\u043c\u2026",
-  "Checking dependencies":
-    "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0435\u0439",
-  "Checking settings":
-    "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043a",
-  "Clear selection":
-    "\u0421\u043d\u044f\u0442\u044c \u0432\u044b\u0434\u0435\u043b\u0435\u043d\u0438\u0435",
-  "Close": "\u0417\u0430\u043a\u0440\u044b\u0442\u044c",
-  "Command": "\u041a\u043e\u043c\u0430\u043d\u0434\u0430",
-  "Command completed":
-    "\u041a\u043e\u043c\u0430\u043d\u0434\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430",
-  "Command line":
-    "\u041a\u043e\u043c\u0430\u043d\u0434\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430",
-  "Completed": "\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u043e",
-  "Configured for the next launch. Running processes may differ.":
-    "\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0433\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430. \u0423 \u0440\u0430\u0431\u043e\u0442\u0430\u044e\u0449\u0438\u0445 \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u043e\u0432 \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044f \u043c\u043e\u0433\u0443\u0442 \u043e\u0442\u043b\u0438\u0447\u0430\u0442\u044c\u0441\u044f.",
-  "Connecting to Workstation...":
-    "\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0430\u0435\u043c\u0441\u044f \u043a \u0440\u0430\u0431\u043e\u0447\u0435\u0439 \u0441\u0442\u0430\u043d\u0446\u0438\u0438\u2026",
-  "Connection lost. Reconnecting...":
-    "\u0421\u0432\u044f\u0437\u044c \u043f\u0440\u0435\u0440\u0432\u0430\u043d\u0430. \u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0430\u0435\u043c\u0441\u044f\u2026",
-  "Connection refused":
-    "\u0412 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0438 \u043e\u0442\u043a\u0430\u0437\u0430\u043d\u043e",
-  "Connections":
-    "\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f",
-  "Control": "\u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435",
-  "Copied":
-    "\u0421\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d\u043e",
-  "Copy": "\u041a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
-  "Copy .env":
-    "\u0421\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c .env",
-  "Copy matching variables except masked ones, even when revealed.":
-    "\u0421\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u044b \u043f\u043e\u0438\u0441\u043a\u0430 \u0431\u0435\u0437 \u0441\u043a\u0440\u044b\u0442\u044b\u0445 \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0445, \u0434\u0430\u0436\u0435 \u0435\u0441\u043b\u0438 \u043e\u043d\u0438 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u0440\u0430\u0441\u043a\u0440\u044b\u0442\u044b.",
-  "Copy failed":
-    "\u041e\u0448\u0438\u0431\u043a\u0430 \u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f",
-  "Copy the address":
-    "\u0421\u043a\u043e\u043f\u0438\u0440\u0443\u0439\u0442\u0435 \u0430\u0434\u0440\u0435\u0441",
-  "Copy the token manually":
-    "\u0421\u043a\u043e\u043f\u0438\u0440\u0443\u0439\u0442\u0435 \u0442\u043e\u043a\u0435\u043d \u0432\u0440\u0443\u0447\u043d\u0443\u044e",
-  "Crashed":
-    "\u0410\u0432\u0430\u0440\u0438\u0439\u043d\u0430\u044f \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430",
-  "Create a token to allow access":
-    "\u0414\u043b\u044f \u0434\u043e\u0441\u0442\u0443\u043f\u0430 \u0441\u043e\u0437\u0434\u0430\u0439\u0442\u0435 \u0442\u043e\u043a\u0435\u043d",
-  "Create a token to read status. Save it immediately.":
-    "\u0421\u043e\u0437\u0434\u0430\u0439\u0442\u0435 \u0442\u043e\u043a\u0435\u043d \u0434\u043b\u044f \u0447\u0442\u0435\u043d\u0438\u044f \u0441\u0442\u0430\u0442\u0443\u0441\u043e\u0432. \u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u0435 \u0435\u0433\u043e \u0441\u0440\u0430\u0437\u0443 \u043f\u043e\u0441\u043b\u0435 \u0441\u043e\u0437\u0434\u0430\u043d\u0438\u044f.",
-  "Create token":
-    "\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u0442\u043e\u043a\u0435\u043d",
-  "Created": "\u0421\u043e\u0437\u0434\u0430\u043d",
-  "Current": "\u0422\u0435\u043a\u0443\u0449\u0435\u0435",
-  "DEBUG": "\u041e\u0442\u043b\u0430\u0434\u043a\u0430",
-  "Dashboard disconnected":
-    "\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438 \u0441 \u043f\u0430\u043d\u0435\u043b\u044c\u044e",
-  "Default":
-    "\u041f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e",
-  "Dependencies":
-    "\u0417\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0438",
-  "Dependency connection":
-    "\u0421\u0432\u044f\u0437\u044c \u0441 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c\u044e",
-  "Dependency map":
-    "\u041a\u0430\u0440\u0442\u0430 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0435\u0439",
-  "Details": "\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u0435\u0435",
-  "Disabled": "\u0412\u044b\u043a\u043b\u044e\u0447\u0435\u043d",
-  "Disconnected": "\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438",
-  "Disconnected. Reconnecting...":
-    "\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438. \u0412\u043e\u0441\u0441\u0442\u0430\u043d\u0430\u0432\u043b\u0438\u0432\u0430\u0435\u043c \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435\u2026",
-  "Done": "\u0413\u043e\u0442\u043e\u0432\u043e",
-  "ERROR": "\u041e\u0448\u0438\u0431\u043a\u0430",
-  "Edit binding":
-    "\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0443",
-  "Enabled": "\u0412\u043a\u043b\u044e\u0447\u0451\u043d",
-  "Endpoints":
-    "\u0422\u043e\u0447\u043a\u0438 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f",
-  "Entire stack": "\u0412\u0435\u0441\u044c \u0441\u0442\u0435\u043a",
-  "Environment": "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435",
-  "Environments": "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f",
-  "Error": "\u041e\u0448\u0438\u0431\u043a\u0430",
-  "Error details were not saved.":
-    "\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u043e\u0441\u0442\u0438 \u043e\u0448\u0438\u0431\u043a\u0438 \u043d\u0435 \u0441\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u044b.",
-  "Event fields":
-    "\u041f\u043e\u043b\u044f \u0441\u043e\u0431\u044b\u0442\u0438\u044f",
-  "Example": "\u041f\u0440\u0438\u043c\u0435\u0440",
-  "Example resources":
-    "\u0420\u0435\u0441\u0443\u0440\u0441\u043e\u0432 \u0432 \u043f\u0440\u0438\u043c\u0435\u0440\u0435",
-  "Execution failed":
-    "\u041e\u0448\u0438\u0431\u043a\u0430 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f",
-  "Exited": "\u0417\u0430\u0432\u0435\u0440\u0448\u0451\u043d",
-  "FATAL":
-    "\u041a\u0440\u0438\u0442\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043e\u0448\u0438\u0431\u043a\u0430",
-  "Failed": "\u041e\u0448\u0438\u0431\u043a\u0430",
-  "Failed to start the new stack":
-    "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u043d\u043e\u0432\u044b\u0439 \u0441\u0442\u0435\u043a",
-  "Failed to stop":
-    "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c",
-  "Failed to stop the current stack":
-    "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u0442\u0435\u043a",
-  "Filter by resource":
-    "\u0424\u0438\u043b\u044c\u0442\u0440 \u043f\u043e \u0440\u0435\u0441\u0443\u0440\u0441\u0443",
-  "Filters": "\u0424\u0438\u043b\u044c\u0442\u0440\u044b",
-  "Find resource":
-    "\u041d\u0430\u0439\u0442\u0438 \u0440\u0435\u0441\u0443\u0440\u0441",
-  "Fit map":
-    "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0432\u0441\u044e \u043a\u0430\u0440\u0442\u0443",
-  "From profile - {value}":
-    "\u041f\u043e \u043f\u0440\u043e\u0444\u0438\u043b\u044e - {value}",
-  "Go back": "\u0412\u0435\u0440\u043d\u0443\u0442\u044c\u0441\u044f",
-  "Health check failed":
-    "\u0421\u0431\u043e\u0439 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438",
-  "Healthy": "\u0418\u0441\u043f\u0440\u0430\u0432\u0435\u043d",
-  "Hidden": "\u0421\u043a\u0440\u044b\u0442\u043e",
-  "Hide": "\u0421\u043a\u0440\u044b\u0442\u044c",
-  "INFO": "\u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f",
-  "In progress...":
-    "\u0412\u044b\u043f\u043e\u043b\u043d\u044f\u0435\u0442\u0441\u044f\u2026",
-  "Infrastructure":
-    "\u0418\u043d\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043a\u0442\u0443\u0440\u0430",
-  "Inherited":
-    "\u0423\u043d\u0430\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u043d\u043e",
-  "Inputs for Compose interpolation. Container variables depend on the Compose file.":
-    "\u0417\u043d\u0430\u0447\u0435\u043d\u0438\u044f \u0434\u043b\u044f \u043f\u043e\u0434\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438 \u0432 Compose. \u041f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0432\u043d\u0443\u0442\u0440\u0438 \u043a\u043e\u043d\u0442\u0435\u0439\u043d\u0435\u0440\u0430 \u0437\u0430\u0432\u0438\u0441\u044f\u0442 \u043e\u0442 \u0444\u0430\u0439\u043b\u0430 Compose.",
-  "Interface {host} - port {port}":
-    "\u0418\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441 {host} - \u043f\u043e\u0440\u0442 {port}",
-  "Invalid request":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441",
-  "Language": "\u042f\u0437\u044b\u043a",
-  "Last {count} operations in this workspace. History and logs are shared across dashboard sessions.":
-    "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435 {count} \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0439 \u0440\u0430\u0431\u043e\u0447\u0435\u0433\u043e \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u0430. \u0418\u0441\u0442\u043e\u0440\u0438\u044f \u0438 \u043b\u043e\u0433\u0438 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b \u0432\u043e \u0432\u0441\u0435\u0445 \u0441\u0435\u0430\u043d\u0441\u0430\u0445 \u043f\u0430\u043d\u0435\u043b\u0438.",
-  "Launch variables":
-    "\u041f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "Lines": "\u0421\u0442\u0440\u043e\u043a\u0438",
-  "Links": "\u0421\u0432\u044f\u0437\u0438",
-  "Live":
-    "\u0412 \u0440\u0435\u0430\u043b\u044c\u043d\u043e\u043c \u0432\u0440\u0435\u043c\u0435\u043d\u0438",
-  "Load 100 earlier lines":
-    "\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0435\u0449\u0451 100 \u0441\u0442\u0440\u043e\u043a",
-  "Loading...": "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430\u2026",
-  "Local": "\u041b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u0435",
-  "Localhost only": "\u0422\u043e\u043b\u044c\u043a\u043e localhost",
-  "Log is empty": "\u041b\u043e\u0433 \u043f\u0443\u0441\u0442",
-  "Log level":
-    "\u0423\u0440\u043e\u0432\u0435\u043d\u044c \u043b\u043e\u0433\u0430",
-  "Log lines": "\u0421\u0442\u0440\u043e\u043a\u0438 \u043b\u043e\u0433\u0430",
-  "Logs": "\u041b\u043e\u0433\u0438",
-  "Logs changed. Try again.":
-    "\u041b\u043e\u0433\u0438 \u0438\u0437\u043c\u0435\u043d\u0438\u043b\u0438\u0441\u044c. \u041f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437.",
-  "Manual": "\u0412\u0440\u0443\u0447\u043d\u0443\u044e",
-  "Manual binding":
-    "\u0420\u0443\u0447\u043d\u0430\u044f \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0430",
-  "Map": "\u041a\u0430\u0440\u0442\u0430",
-  "NOTICE":
-    "\u0423\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435",
-  "Name, tag, address...":
-    "\u0418\u043c\u044f, \u0442\u0435\u0433, \u0430\u0434\u0440\u0435\u0441\u2026",
-  "No active operation":
-    "\u041d\u0435\u0442 \u0430\u043a\u0442\u0438\u0432\u043d\u043e\u0439 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438",
-  "No completed actions yet":
-    "\u041f\u043e\u043a\u0430 \u043d\u0435\u0442 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043d\u043d\u044b\u0445 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439",
-  "No connection to Workstation":
-    "\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438 \u0441 \u0440\u0430\u0431\u043e\u0447\u0435\u0439 \u0441\u0442\u0430\u043d\u0446\u0438\u0435\u0439",
-  "No matches":
-    "\u0421\u043e\u0432\u043f\u0430\u0434\u0435\u043d\u0438\u0439 \u043d\u0435\u0442",
-  "No output": "\u041d\u0435\u0442 \u0432\u044b\u0432\u043e\u0434\u0430",
-  "No resources found":
-    "\u0420\u0435\u0441\u0443\u0440\u0441\u043e\u0432 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e",
-  "No resources to display":
-    "\u041d\u0435\u0442 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432 \u0434\u043b\u044f \u043e\u0442\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u044f",
-  "No such file or directory":
-    "\u041d\u0435\u0442 \u0442\u0430\u043a\u043e\u0433\u043e \u0444\u0430\u0439\u043b\u0430 \u0438\u043b\u0438 \u043a\u0430\u0442\u0430\u043b\u043e\u0433\u0430",
-  "None": "\u041d\u0435\u0442",
-  "Not created": "\u041d\u0435 \u0441\u043e\u0437\u0434\u0430\u043d",
-  "Not ready": "\u041d\u0435 \u0433\u043e\u0442\u043e\u0432",
-  "Offline": "\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438",
-  "Online": "\u041d\u0430 \u0441\u0432\u044f\u0437\u0438",
-  "Local admins can reveal masked values for 30 seconds.":
-    "\u0410\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u0439 \u043f\u0430\u043d\u0435\u043b\u0438 \u043c\u043e\u0436\u0435\u0442 \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0441\u043a\u0440\u044b\u0442\u043e\u0435 \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u043d\u0430 30 \u0441\u0435\u043a\u0443\u043d\u0434.",
-  "Could not load launch variables.":
-    "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0437\u0430\u043f\u0443\u0441\u043a\u0430.",
-  "Open resource":
-    "\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0440\u0435\u0441\u0443\u0440\u0441",
-  "Open resource details":
-    "\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u0441\u0432\u0435\u0434\u0435\u043d\u0438\u044f \u043e \u0440\u0435\u0441\u0443\u0440\u0441\u0435",
-  "Operation already finished":
-    "\u041e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043b\u0430\u0441\u044c",
-  "Operation cancelled":
-    "\u041e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430",
-  "Operation not permitted":
-    "\u041e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u043d\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043d\u0430",
-  "Operation progress":
-    "\u0425\u043e\u0434 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0438",
-  "Operation timed out":
-    "\u0412\u0440\u0435\u043c\u044f \u043e\u0436\u0438\u0434\u0430\u043d\u0438\u044f \u0438\u0441\u0442\u0435\u043a\u043b\u043e",
-  "Optional dependency failed to start":
-    "\u041d\u0435\u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u0430\u044f \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c \u043d\u0435 \u0437\u0430\u043f\u0443\u0449\u0435\u043d\u0430",
-  "Optional dependency unavailable":
-    "\u041d\u0435\u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u0430\u044f \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430",
-  "Output": "\u0412\u044b\u0432\u043e\u0434",
-  "PANIC":
-    "\u0410\u0432\u0430\u0440\u0438\u0439\u043d\u043e\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0438\u0435",
-  "Paused": "\u041d\u0430 \u043f\u0430\u0443\u0437\u0435",
-  "Pending": "\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435",
-  "Permission denied":
-    "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u043f\u0440\u0430\u0432",
-  "Ports": "\u041f\u043e\u0440\u0442\u044b",
-  "Preparing": "\u041f\u043e\u0434\u0433\u043e\u0442\u043e\u0432\u043a\u0430",
-  "Preview":
-    "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440",
-  "Problems": "\u041f\u0440\u043e\u0431\u043b\u0435\u043c\u044b",
-  "Process": "\u041f\u0440\u043e\u0446\u0435\u0441\u0441",
-  "Profile": "\u041f\u0440\u043e\u0444\u0438\u043b\u044c",
-  "Profile already selected":
-    "\u041f\u0440\u043e\u0444\u0438\u043b\u044c \u0443\u0436\u0435 \u0432\u044b\u0431\u0440\u0430\u043d",
-  "Profile changed. Refresh the page":
-    "\u041f\u0440\u043e\u0444\u0438\u043b\u044c \u0438\u0437\u043c\u0435\u043d\u0438\u043b\u0441\u044f. \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u0435 \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0443",
-  "Profile scope":
-    "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
-  "Profile settings restored":
-    "\u0412\u043e\u0441\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u044b \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
-  "Queued": "\u0412 \u043e\u0447\u0435\u0440\u0435\u0434\u0438",
-  "Read only":
-    "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u0435\u043d\u0438\u0435",
-  "Readiness check":
-    "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0433\u043e\u0442\u043e\u0432\u043d\u043e\u0441\u0442\u0438",
-  "Ready": "\u0413\u043e\u0442\u043e\u0432",
-  "Refresh": "\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c",
-  "Refresh logs":
-    "\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u043b\u043e\u0433",
-  "Refreshing": "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435",
-  "Remote resource verified":
-    "\u0423\u0434\u0430\u043b\u0451\u043d\u043d\u044b\u0439 \u0440\u0435\u0441\u0443\u0440\u0441 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d",
-  "Removing": "\u0423\u0434\u0430\u043b\u044f\u0435\u0442\u0441\u044f",
-  "Reopen the link from the terminal":
-    "\u041e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 \u0441\u0441\u044b\u043b\u043a\u0443 \u0438\u0437 \u0442\u0435\u0440\u043c\u0438\u043d\u0430\u043b\u0430 \u0437\u0430\u043d\u043e\u0432\u043e",
-  "Replace token":
-    "\u0417\u0430\u043c\u0435\u043d\u0438\u0442\u044c \u0442\u043e\u043a\u0435\u043d",
-  "Reset binding":
-    "\u0421\u0431\u0440\u043e\u0441\u0438\u0442\u044c \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0443",
-  "Reset filters":
-    "\u0421\u0431\u0440\u043e\u0441\u0438\u0442\u044c \u0444\u0438\u043b\u044c\u0442\u0440\u044b",
-  "Resource -> dependency":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 -> \u0435\u0433\u043e \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c",
-  "Resource available":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
-  "Resource not found":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d",
-  "Resource on map":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 \u043d\u0430 \u043a\u0430\u0440\u0442\u0435",
-  "Resource temporarily unavailable":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 \u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
-  "Resources": "\u0420\u0435\u0441\u0443\u0440\u0441\u044b",
-  "Restart":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c",
-  "Restart the stack?":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0441\u0442\u0435\u043a?",
-  "Restarting": "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u043a",
-  "Restore YAML setting":
-    "\u0412\u0435\u0440\u043d\u0443\u0442\u044c \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0443 \u0438\u0437 YAML",
-  "Results of starts, stops and other commands will appear here.":
-    "\u0417\u0434\u0435\u0441\u044c \u043f\u043e\u044f\u0432\u044f\u0442\u0441\u044f \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u044b \u0437\u0430\u043f\u0443\u0441\u043a\u0430, \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438 \u0438 \u0434\u0440\u0443\u0433\u0438\u0445 \u043a\u043e\u043c\u0430\u043d\u0434.",
-  "Retry": "\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c",
-  "Revoke": "\u041e\u0442\u043e\u0437\u0432\u0430\u0442\u044c",
-  "Running": "\u0420\u0430\u0431\u043e\u0442\u0430\u0435\u0442",
-  "Running action":
-    "\u0412\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f",
-  "SSH local processes unsupported":
-    "\u041b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0435 \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u044b \u0447\u0435\u0440\u0435\u0437 SSH \u043d\u0435 \u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044e\u0442\u0441\u044f",
-  "Scope": "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435",
-  "Scopes": "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f",
-  "Search by environment name or ID":
-    "\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e \u0438\u043b\u0438 ID \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f",
-  "Search by name or visible value":
-    "\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u0438\u043c\u0435\u043d\u0438 \u0438\u043b\u0438 \u0432\u0438\u0434\u0438\u043c\u043e\u043c\u0443 \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044e",
-  "Search by profile name or ID":
-    "\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u044e \u0438\u043b\u0438 ID \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
-  "Search log lines":
-    "\u041f\u043e\u0438\u0441\u043a \u043f\u043e \u0441\u0442\u0440\u043e\u043a\u0430\u043c \u043b\u043e\u0433\u0430",
-  "Sections": "\u0420\u0430\u0437\u0434\u0435\u043b\u044b",
-  "See {count} more in resource details":
-    "\u0415\u0449\u0451 {count} \u0432 \u043a\u0430\u0440\u0442\u043e\u0447\u043a\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u0430",
-  "Select": "\u0412\u044b\u0431\u0440\u0430\u0442\u044c",
-  "Select a profile or change a resource binding. Commands and checks are disabled in this example.":
-    "\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u043f\u0440\u043e\u0444\u0438\u043b\u044c \u0438\u043b\u0438 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u0435 \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0443 \u0440\u0435\u0441\u0443\u0440\u0441\u0430. \u0412 \u043f\u0440\u0438\u043c\u0435\u0440\u0435 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438 \u043e\u0442\u043a\u043b\u044e\u0447\u0435\u043d\u044b.",
-  "Select all": "\u0412\u044b\u0431\u0440\u0430\u0442\u044c \u0432\u0441\u0435",
-  "Selected": "\u0412\u044b\u0431\u0440\u0430\u043d\u043e",
-  "Server management is unavailable in the example":
-    "\u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u043c \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e \u0432 \u043f\u0440\u0438\u043c\u0435\u0440\u0435",
-  "Server mode":
-    "\u0420\u0435\u0436\u0438\u043c \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
-  "Services": "\u0421\u0435\u0440\u0432\u0438\u0441\u044b",
-  "Show": "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c",
-  "Show all resources":
-    "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c \u0432\u0441\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044b",
-  "Showing {count} of {total} lines":
-    "\u041f\u043e\u043a\u0430\u0437\u0430\u043d\u043e \u0441\u0442\u0440\u043e\u043a: {count} \u0438\u0437 {total}",
-  "Shutdown cannot be cancelled":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0443 \u043d\u0435\u043b\u044c\u0437\u044f \u043f\u0440\u0435\u0440\u0432\u0430\u0442\u044c",
-  "Skipped": "\u041f\u0440\u043e\u043f\u0443\u0449\u0435\u043d\u043e",
-  "Source": "\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a",
-  "Start": "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c",
-  "Restart {name}?":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c {name}?",
-  "Restart with dependencies":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0441 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044f\u043c\u0438",
-  "Restart without dependencies":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0431\u0435\u0437 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0435\u0439",
-  "Dependencies not ready":
-    "\u0417\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0438 \u043d\u0435 \u0433\u043e\u0442\u043e\u0432\u044b",
-  "Start {name}?":
-    "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c {name}?",
-  "Start with dependencies":
-    "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0441 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044f\u043c\u0438",
-  "Start without dependencies":
-    "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0431\u0435\u0437 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0435\u0439",
-  "Without dependencies, some selected services may fail to start. Check their logs for details.":
-    "\u0411\u0435\u0437 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0435\u0439 \u043d\u0435\u043a\u043e\u0442\u043e\u0440\u044b\u0435 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u044b \u043c\u043e\u0433\u0443\u0442 \u043d\u0435 \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c\u0441\u044f. \u041f\u043e\u0434\u0440\u043e\u0431\u043d\u043e\u0441\u0442\u0438 \u0441\u043c\u043e\u0442\u0440\u0438\u0442\u0435 \u0432 \u0438\u0445 \u043b\u043e\u0433\u0430\u0445.",
-  "Without dependencies, the service may fail to start. Check its logs for details.":
-    "\u0411\u0435\u0437 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u0435\u0439 \u0441\u0435\u0440\u0432\u0438\u0441 \u043c\u043e\u0436\u0435\u0442 \u043d\u0435 \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c\u0441\u044f. \u041f\u043e\u0434\u0440\u043e\u0431\u043d\u043e\u0441\u0442\u0438 \u043c\u043e\u0436\u043d\u043e \u043f\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u0442\u044c \u0432 \u043b\u043e\u0433\u0430\u0445.",
-  "Start stack":
-    "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0441\u0442\u0435\u043a",
-  "Started": "\u0417\u0430\u043f\u0443\u0449\u0435\u043d",
-  "Starting": "\u0417\u0430\u043f\u0443\u0441\u043a",
-  "Starting Docker Compose":
-    "\u0417\u0430\u043f\u0443\u0441\u043a Docker Compose",
-  "Starting process":
-    "\u0417\u0430\u043f\u0443\u0441\u043a \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u0430",
-  "Startup cancelled":
-    "\u0417\u0430\u043f\u0443\u0441\u043a \u043e\u0442\u043c\u0435\u043d\u0451\u043d",
-  "Startup failed":
-    "\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "Status": "\u0421\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435",
-  "Stop": "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c",
-  "Stop all":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0432\u0441\u0451",
-  "Stop and start":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0438 \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c",
-  "Stop managed resources for profile":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u043c \u0443\u043f\u0440\u0430\u0432\u043b\u044f\u0435\u043c\u044b\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044b \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
-  "Stop managed resources in the current profile?":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0443\u043f\u0440\u0430\u0432\u043b\u044f\u0435\u043c\u044b\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044b \u0442\u0435\u043a\u0443\u0449\u0435\u0433\u043e \u043f\u0440\u043e\u0444\u0438\u043b\u044f?",
-  "Stopped": "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d",
-  "Stopping": "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430",
-  "Stopping stack":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430 \u0441\u0442\u0435\u043a\u0430",
-  "Summary without command output or logs":
-    "\u0421\u0432\u043e\u0434\u043a\u0430 \u0431\u0435\u0437 \u0432\u044b\u0432\u043e\u0434\u0430 \u043a\u043e\u043c\u0430\u043d\u0434\u044b \u0438 \u043b\u043e\u0433\u043e\u0432",
-  "Switch profile":
-    "\u0421\u043c\u0435\u043d\u0430 \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
-  "System": "\u0421\u0438\u0441\u0442\u0435\u043c\u043d\u0430\u044f",
-  "TRACE": "\u0422\u0440\u0430\u0441\u0441\u0438\u0440\u043e\u0432\u043a\u0430",
-  "Tags": "\u0422\u0435\u0433\u0438",
-  "The API provides read access to local resource status and endpoints.":
-    "\u0427\u0435\u0440\u0435\u0437 API \u043c\u043e\u0436\u043d\u043e \u0447\u0438\u0442\u0430\u0442\u044c \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u044f \u0438 \u0430\u0434\u0440\u0435\u0441\u0430 \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432.",
-  "The current token will stop working for all clients. Continue?":
-    "\u0422\u0435\u043a\u0443\u0449\u0438\u0439 \u0442\u043e\u043a\u0435\u043d \u043f\u0435\u0440\u0435\u0441\u0442\u0430\u043d\u0435\u0442 \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u0443 \u0432\u0441\u0435\u0445 \u043a\u043b\u0438\u0435\u043d\u0442\u043e\u0432. \u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c?",
-  "The operation ended while disconnected. Check resource status.":
-    "\u041e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043b\u0430\u0441\u044c \u0432\u043e \u0432\u0440\u0435\u043c\u044f \u0440\u0430\u0437\u0440\u044b\u0432\u0430 \u0441\u0432\u044f\u0437\u0438. \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432.",
-  "Theme": "\u0422\u0435\u043c\u0430",
-  "Theme - {mode}": "\u0422\u0435\u043c\u0430 - {mode}",
-  "This choice overrides the profile. Running processes will continue.":
-    "\u0412\u044b\u0431\u043e\u0440 \u0438\u043c\u0435\u0435\u0442 \u043f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442 \u043d\u0430\u0434 \u043f\u0440\u043e\u0444\u0438\u043b\u0435\u043c. \u0423\u0436\u0435 \u0437\u0430\u043f\u0443\u0449\u0435\u043d\u043d\u044b\u0435 \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u044b \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0430\u0442 \u0440\u0430\u0431\u043e\u0442\u0443.",
-  "This token is shown only once":
-    "\u0422\u043e\u043a\u0435\u043d \u043f\u043e\u043a\u0430\u0437\u0430\u043d \u043e\u0434\u0438\u043d \u0440\u0430\u0437",
-  "Token created. If you replace it, update connected workstations.":
-    "\u0422\u043e\u043a\u0435\u043d \u0441\u043e\u0437\u0434\u0430\u043d. \u041f\u0440\u0438 \u0437\u0430\u043c\u0435\u043d\u0435 \u043e\u0431\u043d\u043e\u0432\u0438\u0442\u0435 \u0435\u0433\u043e \u043d\u0430 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0451\u043d\u043d\u044b\u0445 \u0441\u0442\u0430\u043d\u0446\u0438\u044f\u0445.",
-  "Too many requests":
-    "\u0421\u043b\u0438\u0448\u043a\u043e\u043c \u043c\u043d\u043e\u0433\u043e \u0437\u0430\u043f\u0440\u043e\u0441\u043e\u0432",
-  "Unavailable": "\u041d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
-  "Unknown": "\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445",
-  "Unknown server action":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
-  "Updated at": "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u043e \u0432",
-  "Updating binding":
-    "\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0435 \u043f\u0440\u0438\u0432\u044f\u0437\u043a\u0438",
-  "Use profile": "\u041f\u043e \u043f\u0440\u043e\u0444\u0438\u043b\u044e",
-  "Used by":
-    "\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u044e\u0442 \u0440\u0435\u0441\u0443\u0440\u0441",
-  "Value": "\u0417\u043d\u0430\u0447\u0435\u043d\u0438\u0435",
-  "Variable": "\u041f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u0430\u044f",
-  "WARN":
-    "\u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435",
-  "WARNING":
-    "\u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435",
-  "WS_PEER_KEY sets the key":
-    "\u041a\u043b\u044e\u0447 \u0437\u0430\u0434\u0430\u043d \u0447\u0435\u0440\u0435\u0437 WS_PEER_KEY",
-  "WS_PEER_KEY sets the token. Change the environment variable and restart the dashboard.":
-    "\u0422\u043e\u043a\u0435\u043d \u0437\u0430\u0434\u0430\u043d \u0447\u0435\u0440\u0435\u0437 WS_PEER_KEY. \u0418\u0437\u043c\u0435\u043d\u0438\u0442\u0435 \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u0443\u044e \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f \u0438 \u043f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u0435 \u043f\u0430\u043d\u0435\u043b\u044c.",
-  "Wait for the command to finish":
-    "\u0414\u043e\u0436\u0434\u0438\u0442\u0435\u0441\u044c \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0438\u044f \u043a\u043e\u043c\u0430\u043d\u0434\u044b",
-  "Waiting for readiness":
-    "\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0433\u043e\u0442\u043e\u0432\u043d\u043e\u0441\u0442\u0438",
-  "Web links": "\u0421\u0441\u044b\u043b\u043a\u0438",
-  "Without restart":
-    "\u0411\u0435\u0437 \u043f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-  "Workspace profile":
-    "\u041f\u0440\u043e\u0444\u0438\u043b\u044c \u0440\u0430\u0431\u043e\u0447\u0435\u0433\u043e \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u0430",
-  "Workspace":
-    "\u0420\u0430\u0431\u043e\u0447\u0435\u0435 \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u043e",
-  "Workstation is busy":
-    "\u0421\u0442\u0430\u043d\u0446\u0438\u044f \u0437\u0430\u043d\u044f\u0442\u0430",
-  "Zoom in": "\u0423\u0432\u0435\u043b\u0438\u0447\u0438\u0442\u044c",
-  "Zoom out": "\u0423\u043c\u0435\u043d\u044c\u0448\u0438\u0442\u044c",
-  "[Oversized line skipped]":
-    "[\u0421\u043b\u0438\u0448\u043a\u043e\u043c \u0434\u043b\u0438\u043d\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430 \u043f\u0440\u043e\u043f\u0443\u0449\u0435\u043d\u0430]",
-  "action id required":
-    "\u0423\u043a\u0430\u0436\u0438\u0442\u0435 \u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f",
-  "already running":
-    "\u0423\u0436\u0435 \u0437\u0430\u043f\u0443\u0449\u0435\u043d",
-  "and start the stack for":
-    "\u0438 \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u043c \u0441\u0442\u0435\u043a",
-  "available": "\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430",
-  "cannot bind snapshot API to {address}":
-    "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c API \u0441\u0442\u0430\u0442\u0443\u0441\u043e\u0432 \u043d\u0430 {address}",
-  "cannot inspect process identity with ps":
-    "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u043f\u0440\u043e\u0446\u0435\u0441\u0441 \u0447\u0435\u0440\u0435\u0437 ps",
-  "choose a control":
-    "\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u043f\u043e\u0441\u043e\u0431 \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f",
-  "completed":
-    "\u0443\u0441\u043f\u0435\u0448\u043d\u043e\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0438\u0435",
-  "cyclic or excessively deep substitution":
-    "\u0426\u0438\u043a\u043b\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0438\u043b\u0438 \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u0433\u043b\u0443\u0431\u043e\u043a\u0430\u044f \u043f\u043e\u0434\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430",
-  "dependency cycle at {name}":
-    "\u0426\u0438\u043a\u043b\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c \u0443 {name}",
-  "dependency not ready ({condition})":
-    "\u0417\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c \u043d\u0435 \u0433\u043e\u0442\u043e\u0432\u0430 (\u0443\u0441\u043b\u043e\u0432\u0438\u0435: {condition})",
-  "development": "\u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0430",
-  "empty PID record":
-    "\u041f\u0443\u0441\u0442\u0430\u044f \u0437\u0430\u043f\u0438\u0441\u044c PID",
-  "exec denied":
-    "\u0412\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u0435 \u043a\u043e\u043c\u0430\u043d\u0434 \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u043e",
-  "exit status": "\u043a\u043e\u0434 \u0432\u044b\u0445\u043e\u0434\u0430",
-  "expansion too large":
-    "\u0420\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u043f\u043e\u0434\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438 \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u0432\u0435\u043b\u0438\u043a",
-  "expected HTTPS scope URL":
-    "\u0414\u043b\u044f \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044f \u0430\u0434\u0440\u0435\u0441 HTTPS",
-  "expected a binding only for bind":
-    "\u041f\u0440\u0438\u0432\u044f\u0437\u043a\u0430 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044f \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f bind",
-  "expected a task id only for action":
-    "\u0418\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440 \u0437\u0430\u0434\u0430\u0447\u0438 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044f \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f action",
-  "expected one resource":
-    "\u0423\u043a\u0430\u0436\u0438\u0442\u0435 \u043e\u0434\u0438\u043d \u0440\u0435\u0441\u0443\u0440\u0441",
-  "expected private directory {path}":
-    "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044f \u0437\u0430\u043a\u0440\u044b\u0442\u044b\u0439 \u043a\u0430\u0442\u0430\u043b\u043e\u0433 {path}",
-  "health check already passes without a managed process, check for a port conflict":
-    "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0443\u0436\u0435 \u043f\u0440\u043e\u0445\u043e\u0434\u0438\u0442 \u0431\u0435\u0437 \u0443\u043f\u0440\u0430\u0432\u043b\u044f\u0435\u043c\u043e\u0433\u043e \u043f\u0440\u043e\u0446\u0435\u0441\u0441\u0430. \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435, \u043d\u0435 \u0437\u0430\u043d\u044f\u0442 \u043b\u0438 \u043f\u043e\u0440\u0442",
-  "instance mismatch":
-    "\u0418\u043c\u044f \u044d\u043a\u0437\u0435\u043c\u043f\u043b\u044f\u0440\u0430 \u043d\u0435 \u0441\u043e\u0432\u043f\u0430\u0434\u0430\u0435\u0442",
-  "invalid SSH host":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0430\u0434\u0440\u0435\u0441 SSH",
-  "invalid admin request":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f",
-  "invalid destination":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0446\u0435\u043b\u0435\u0432\u043e\u0439 \u043f\u0440\u043e\u0444\u0438\u043b\u044c",
-  "invalid dotenv {path}":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0444\u0430\u0439\u043b \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0445 \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f {path}",
-  "invalid id":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440",
-  "invalid selection state":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u043e\u0435 \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d\u043d\u043e\u0435 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0432\u044b\u0431\u043e\u0440\u0430",
-  "invalid server settings":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0435 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
-  "invalid server.tls certificate or key":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043a\u0430\u0442 \u0438\u043b\u0438 \u043a\u043b\u044e\u0447 server.tls",
-  "invalid ssh workspace":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0440\u0430\u0431\u043e\u0447\u0438\u0439 \u043a\u0430\u0442\u0430\u043b\u043e\u0433 SSH",
-  "invalid switch request":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u0441\u043c\u0435\u043d\u044b \u043f\u0440\u043e\u0444\u0438\u043b\u044f",
-  "invalid workspace state":
-    "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u043e\u0435 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0440\u0430\u0431\u043e\u0447\u0435\u0439 \u043e\u0431\u043b\u0430\u0441\u0442\u0438",
-  "logs denied":
-    "\u0427\u0442\u0435\u043d\u0438\u0435 \u043b\u043e\u0433\u043e\u0432 \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u043e",
-  "missing HOME":
-    "\u041d\u0435 \u0437\u0430\u0434\u0430\u043d\u0430 \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u0430\u044f HOME",
-  "missing admin task":
-    "\u041d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d\u0430 \u0437\u0430\u0434\u0430\u0447\u0430 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f",
-  "missing destination":
-    "\u041d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d \u0446\u0435\u043b\u0435\u0432\u043e\u0439 \u043f\u0440\u043e\u0444\u0438\u043b\u044c",
-  "missing id":
-    "\u041d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d \u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440",
-  "missing or invalid access key":
-    "\u041a\u043b\u044e\u0447 \u0434\u043e\u0441\u0442\u0443\u043f\u0430 \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0438\u043b\u0438 \u043d\u0435\u0432\u0435\u0440\u0435\u043d",
-  "missing remote endpoint":
-    "\u041e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0443\u0434\u0430\u043b\u0451\u043d\u043d\u0430\u044f \u0442\u043e\u0447\u043a\u0430 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f",
-  "missing tcp port":
-    "\u041d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d \u043f\u043e\u0440\u0442 TCP",
-  "missing variable {variable}":
-    "\u041d\u0435 \u0437\u0430\u0434\u0430\u043d\u0430 \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u0430\u044f {variable}",
-  "missing workspace {path}":
-    "\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d \u0440\u0430\u0431\u043e\u0447\u0438\u0439 \u043a\u0430\u0442\u0430\u043b\u043e\u0433 {path}",
-  "network access requires TLS":
-    "\u0414\u043b\u044f \u0441\u0435\u0442\u0435\u0432\u043e\u0433\u043e \u0434\u043e\u0441\u0442\u0443\u043f\u0430 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044f TLS",
-  "no eligible resources":
-    "\u041d\u0435\u0442 \u043f\u043e\u0434\u0445\u043e\u0434\u044f\u0449\u0438\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432",
-  "of": "\u0438\u0437",
-  "os error": "\u043e\u0448\u0438\u0431\u043a\u0430 \u041e\u0421",
-  "peer CA file not found":
-    "\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d \u0444\u0430\u0439\u043b \u0446\u0435\u043d\u0442\u0440\u0430 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u0438 \u0443\u0434\u0430\u043b\u0451\u043d\u043d\u043e\u0439 \u0441\u0442\u0430\u043d\u0446\u0438\u0438",
-  "peer snapshot unavailable":
-    "\u0421\u0432\u043e\u0434\u043a\u0430 \u0443\u0434\u0430\u043b\u0451\u043d\u043d\u043e\u0439 \u0441\u0442\u0430\u043d\u0446\u0438\u0438 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430",
-  "preview cannot publish resources":
-    "\u0412 \u0440\u0435\u0436\u0438\u043c\u0435 \u043f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440\u0430 \u043d\u0435\u043b\u044c\u0437\u044f \u043f\u0443\u0431\u043b\u0438\u043a\u043e\u0432\u0430\u0442\u044c \u0440\u0435\u0441\u0443\u0440\u0441\u044b",
-  "preview is read-only":
-    "\u041f\u0440\u0435\u0434\u043f\u0440\u043e\u0441\u043c\u043e\u0442\u0440 \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043b\u044f \u0447\u0442\u0435\u043d\u0438\u044f",
-  "process exited during startup":
-    "\u041f\u0440\u043e\u0446\u0435\u0441\u0441 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043b\u0441\u044f \u043f\u0440\u0438 \u0437\u0430\u043f\u0443\u0441\u043a\u0435",
-  "process stopped, check logs":
-    "\u041f\u0440\u043e\u0446\u0435\u0441\u0441 \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d. \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u043b\u043e\u0433\u0438",
-  "production":
-    "\u044d\u043a\u0441\u043f\u043b\u0443\u0430\u0442\u0430\u0446\u0438\u044f",
-  "provided variable is missing":
-    "\u041f\u0435\u0440\u0435\u0434\u0430\u043d\u043d\u0430\u044f \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u0430\u044f \u043e\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442",
-  "ps failed for PID {pid}":
-    "\u041e\u0448\u0438\u0431\u043a\u0430 ps \u0434\u043b\u044f PID {pid}",
-  "remote dependency unavailable":
-    "\u0423\u0434\u0430\u043b\u0451\u043d\u043d\u0430\u044f \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430",
-  "remote scope {scope} unavailable":
-    "\u0423\u0434\u0430\u043b\u0451\u043d\u043d\u043e\u0435 \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435 {scope} \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e",
-  "restart denied":
-    "\u041f\u0435\u0440\u0435\u0437\u0430\u043f\u0443\u0441\u043a \u0437\u0430\u043f\u0440\u0435\u0449\u0451\u043d",
-  "signal": "\u0441\u0438\u0433\u043d\u0430\u043b",
-  "start denied":
-    "\u0417\u0430\u043f\u0443\u0441\u043a \u0437\u0430\u043f\u0440\u0435\u0449\u0451\u043d",
-  "started": "\u0437\u0430\u043f\u0443\u0449\u0435\u043d",
-  "still needed by {consumer}":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 \u043f\u043e-\u043f\u0440\u0435\u0436\u043d\u0435\u043c\u0443 \u043d\u0443\u0436\u0435\u043d \u0434\u043b\u044f {consumer}",
-  "stop denied":
-    "\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430 \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d\u0430",
-  "unexpected resource list":
-    "\u0421\u043f\u0438\u0441\u043e\u043a \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u0432 \u043d\u0435 \u043e\u0436\u0438\u0434\u0430\u043b\u0441\u044f",
-  "unknown action":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435",
-  "unknown connection {connection}":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e\u0435 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435 {connection}",
-  "unknown control {control}":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u044b\u0439 \u0441\u043f\u043e\u0441\u043e\u0431 \u0443\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u044f {control}",
-  "unknown or forbidden action":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e\u0435 \u0438\u043b\u0438 \u0437\u0430\u043f\u0440\u0435\u0449\u0451\u043d\u043d\u043e\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435",
-  "unknown profile {profile}":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u044b\u0439 \u043f\u0440\u043e\u0444\u0438\u043b\u044c {profile}",
-  "unknown resource {name}":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u044b\u0439 \u0440\u0435\u0441\u0443\u0440\u0441 {name}",
-  "unknown scope {scope}":
-    "\u041d\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043d\u043e\u0435 \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435 {scope}",
-  "unresolved dependency {dependency}":
-    "\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u0430 \u0437\u0430\u0432\u0438\u0441\u0438\u043c\u043e\u0441\u0442\u044c {dependency}",
-  "unsupported operation":
-    "\u041e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u043d\u0435 \u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044f",
-  "unsupported read":
-    "\u041e\u043f\u0435\u0440\u0430\u0446\u0438\u044f \u0447\u0442\u0435\u043d\u0438\u044f \u043d\u0435 \u043f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044f",
-  "workstation busy":
-    "\u0420\u0430\u0431\u043e\u0447\u0430\u044f \u0441\u0442\u0430\u043d\u0446\u0438\u044f \u0437\u0430\u043d\u044f\u0442\u0430",
-  "{action} on {target}?": "{action} \u043d\u0430 {target}?",
-  "{command} failed ({reason})":
-    "\u041e\u0448\u0438\u0431\u043a\u0430 \u043a\u043e\u043c\u0430\u043d\u0434\u044b {command} ({reason})",
-  "{count} of {total}": "{count} \u0438\u0437 {total}",
-  "{count} of {total} running":
-    "{count} \u0438\u0437 {total} \u0440\u0430\u0431\u043e\u0442\u0430\u044e\u0442",
-  "{method} unavailable for {scope}/{mode}":
-    "\u0421\u043f\u043e\u0441\u043e\u0431 \u00ab{method}\u00bb \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d \u0434\u043b\u044f {scope}/{mode}",
-  "{resource} not healthy":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 {resource} \u043d\u0435 \u043f\u0440\u043e\u0448\u0451\u043b \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0443",
-  "{resource} not published by {scope}":
-    "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435 {scope} \u043d\u0435 \u043f\u0443\u0431\u043b\u0438\u043a\u0443\u0435\u0442 {resource}",
-  "{resource} unavailable":
-    "\u0420\u0435\u0441\u0443\u0440\u0441 {resource} \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d",
-  "{source} depends on {target}":
-    "{source} \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043e\u0442 {target}",
+  "profiles.profileScope": "Окружение профиля",
+  "resources.allEnvironments": "Все окружения",
+  "resources.andStartTheStackFor": "и запустим стек",
+  "resources.apply": "Применить",
+  "resources.applyProfile": "Применить профиль",
+  "resources.attempts": "Попытки",
+  "resources.backToEnvironments": "Назад к окружениям",
+  "resources.backToMap": "К карте",
+  "resources.backToResources": "К ресурсам",
+  "resources.bindingApplied": "Привязка применена",
+  "resources.bindingsApplyOnlyToThisPreview":
+    "В примере привязки действуют только для просмотра.",
+  "resources.checkInterval": "Интервал проверки",
+  "resources.checkTimeout": "Тайм-аут проверки",
+  "resources.clearSelection": "Снять выделение",
+  "resources.commandLine": "Командная строка",
+  "resources.composeHint":
+    "Проверьте Docker Compose и подключение к Docker на сервере рабочего пространства.",
+  "resources.composeVariables":
+    "Значения для подстановки в Compose. Переменные внутри контейнера зависят от файла Compose.",
+  "resources.configured": "Задано",
+  "resources.connections": "Подключения",
+  "resources.container": "Контейнер",
+  "resources.containerId": "ID контейнера",
+  "resources.containerLogs": "Логи контейнера",
+  "resources.containers": "Контейнеры",
+  "resources.copyEnv": "Скопировать .env",
+  "resources.copyHint":
+    "Скопировать результаты поиска без скрытых переменных, даже если они временно раскрыты.",
+  "resources.copyTheAddress": "Скопируйте адрес",
+  "resources.couldNotLoadLaunchVariables":
+    "Не удалось загрузить переменные запуска.",
+  "resources.countOfTotalRunning": "{count} из {total} работают",
+  "resources.cpuUsage": "Загрузка CPU",
+  "resources.dependenciesNotReady": "Зависимости не готовы",
+  "resources.dependentsWarning":
+    "Зависимые ресурсы останутся запущенными, но могут работать с ошибками.",
+  "resources.detailsHint": "Карточки ресурсов открываются в активном профиле.",
+  "resources.dockerStatusUnavailable": "Статус Docker недоступен",
+  "resources.editBinding": "Изменить привязку",
+  "resources.elapsedTime": "Время работы",
+  "resources.endpoints": "Точки подключения",
+  "resources.environments": "Окружения",
+  "resources.exampleResources": "Ресурсов в примере",
+  "resources.filters": "Фильтры",
+  "resources.findResource": "Найти ресурс",
+  "resources.fromProfileValue": "По профилю - {value}",
+  "resources.healthCheck": "Проверка состояния",
+  "resources.hidden": "Скрыто",
+  "resources.host": "Хост",
+  "resources.hostname": "Имя хоста",
+  "resources.image": "Образ",
+  "resources.inherited": "Унаследовано",
+  "resources.ipAddresses": "IP-адреса",
+  "resources.launchConfiguration": "Параметры запуска",
+  "resources.launchSettings": "Настройки запуска",
+  "resources.launchVariables": "Переменные запуска",
+  "resources.logFile": "Файл логов",
+  "resources.memory": "Память",
+  "resources.nameTagAddress": "Имя, тег, адрес…",
+  "resources.network": "Сеть",
+  "resources.networksAndIps": "Сети и IP-адреса",
+  "resources.noContainersFound": "Контейнеры не найдены",
+  "resources.noResourcesFound": "Ресурсов не найдено",
+  "resources.noRunningProcess": "Процесс не запущен",
+  "resources.openResource": "Открыть ресурс",
+  "resources.parentPid": "Родительский PID",
+  "resources.process": "Процесс",
+  "resources.profileSettingsRestored": "Восстановлены настройки профиля",
+  "resources.refreshRuntimeDetails": "Обновить сведения о ресурсе",
+  "resources.requestRefused": "Запрос отклонён",
+  "resources.resetBinding": "Сбросить привязку",
+  "resources.resetFilters": "Сбросить фильтры",
+  "resources.restartGroup": "Перезапустить группу",
+  "resources.restartName": "Перезапустить {name}?",
+  "resources.restartStack": "Перезапустить стек",
+  "resources.restartTheStack": "Перезапустить стек?",
+  "resources.restartWithDependencies": "Перезапустить с зависимостями",
+  "resources.restartWithoutDependencies": "Перезапустить без зависимостей",
+  "resources.revealHint":
+    "Администратор локальной панели может показать скрытое значение на 30 секунд.",
+  "resources.runtime": "Среда выполнения",
+  "resources.runtimeDetailsAndCommands": "Сведения и команды",
+  "resources.searchByEnvironmentNameOrId": "Поиск по названию или ID окружения",
+  "resources.searchByNameOrVisibleValue":
+    "Поиск по имени или видимому значению",
+  "resources.searchByProfileNameOrId": "Поиск по названию или ID профиля",
+  "resources.seeCountMoreInResourceDetails": "Ещё {count} в карточке ресурса",
+  "resources.select": "Выбрать",
+  "resources.selectAll": "Выбрать все",
+  "resources.shell": "Консоль",
+  "resources.show": "Показать",
+  "resources.sourceDirectory": "Каталог исходников",
+  "resources.startGroup": "Запустить группу",
+  "resources.startName": "Запустить {name}?",
+  "resources.startStack": "Запустить стек",
+  "resources.startWithDependencies": "Запустить с зависимостями",
+  "resources.startWithStack": "Запуск со стеком",
+  "resources.startWithoutDependencies": "Запустить без зависимостей",
+  "resources.stopAndStart": "Остановить и запустить",
+  "resources.stopGroup": "Остановить группу",
+  "resources.stopManagedResourcesForProfile":
+    "Остановим управляемые ресурсы профиля",
+  "resources.stopSignal": "Сигнал остановки",
+  "resources.stopStack": "Остановить стек",
+  "resources.stopTimeout": "Тайм-аут остановки",
+  "resources.subprocesses": "Подпроцессы",
+  "resources.useProfile": "По профилю",
+  "resources.user": "Пользователь",
+  "resources.userGroup": "Группа пользователя",
+  "resources.volumes": "Тома",
+  "resources.waitForHealth": "Ожидать готовности",
+  "resources.webLinks": "Ссылки",
+  "resources.withoutRestart": "Без перезапуска",
+  "resources.workingDirectory": "Рабочий каталог",
+  "sharing.oneDay": "1 день",
+  "sharing.accessBlocked": "Доступ закрыт",
+  "sharing.active": "Активен",
+  "sharing.admin": "Управление доступом",
+  "sharing.apiHint":
+    "Через API можно читать состояния и адреса локальных ресурсов.",
+  "sharing.bearerTokenAccess": "Доступ по Bearer-токену",
+  "sharing.copyTheTokenManually": "Скопируйте токен вручную",
+  "sharing.createATokenToAllowAccess": "Для доступа создайте токен",
+  "sharing.created":
+    "Токен создан. При замене обновите его на подключённых станциях.",
+  "sharing.dashboardDisconnected": "Нет связи с панелью",
+  "sharing.daysDays": "{days} дней",
+  "sharing.description": "Доступ других рабочих станций к состоянию ресурсов",
+  "sharing.expired": "Истёк",
+  "sharing.externalToken":
+    "Токен задан через WS_PEER_KEY. Измените переменную окружения и перезапустите панель.",
+  "sharing.inactive": "Неактивен",
+  "sharing.interfaceHostPortPort": "Интерфейс {host} - порт {port}",
+  "sharing.issueToken": "Выдать токен",
+  "sharing.lifetimeOnRotation": "Срок при замене",
+  "sharing.localhostOnly": "Только localhost",
+  "sharing.namedTokens": "Именованные токены",
+  "sharing.newToken": "Новый токен",
+  "sharing.noExpiration": "Бессрочно",
+  "sharing.noNamedTokensOnThisServer": "На этом сервере нет именных токенов",
+  "sharing.notIssued": "Не выдан",
+  "sharing.permissionsAreManagedInYaml": "Права задаются в YAML.",
+  "sharing.preview": "Управление доступом отключено в примере.",
+  "sharing.resourcePermissions": "Права на ресурсы",
+  "sharing.restoreYamlSetting": "Вернуть настройку из YAML",
+  "sharing.revokeWarning":
+    "Текущий токен перестанет работать у всех клиентов. Продолжить?",
+  "sharing.scopeHint":
+    "Все токены дают доступ к статусам и адресам. Выберите дополнительные права для каждого ресурса.",
+  "sharing.serverMode": "Режим сервера",
+  "sharing.startupFailed": "Ошибка запуска",
+  "sharing.thisTokenIsShownOnlyOnce": "Токен показан один раз",
+  "sharing.tokenHint":
+    "Создайте токен для чтения статусов. Сохраните его сразу после создания.",
+  "sharing.tokenLifetime": "Срок действия",
+  "sharing.tokenName": "Имя токена",
+  "sharing.tokenPermissions":
+    "Именованные токены также могут разрешать просмотр логов и управление ресурсами.",
+  "state.absent": "Не создан",
+  "state.available": "Доступен",
+  "state.cancelled": "Отменено",
+  "state.completed": "Завершено",
+  "state.created": "Создан",
+  "state.dead": "Аварийная остановка",
+  "state.done": "Готово",
+  "state.error": "Ошибка",
+  "state.exited": "Завершён",
+  "state.failed": "Ошибка",
+  "state.healthy": "Исправен",
+  "state.manual": "Вручную",
+  "state.notReady": "Не готов",
+  "state.offline": "Нет связи",
+  "state.online": "На связи",
+  "state.paused": "На паузе",
+  "state.pending": "Ожидание",
+  "state.preparing": "Подготовка",
+  "state.preview": "Пример",
+  "state.queued": "В очереди",
+  "state.ready": "Готов",
+  "state.remote": "API не подключён",
+  "state.removing": "Удаляется",
+  "state.restarting": "Перезапуск",
+  "state.running": "Работает",
+  "state.skipped": "Пропущено",
+  "state.started": "Запущен",
+  "state.starting": "Запуск",
+  "state.stopped": "Остановлен",
+  "state.stopping": "Остановка",
+  "state.unavailable": "Недоступен",
+  "state.unhealthy": "Сбой проверки",
+  "state.unknown": "Нет данных",
+  "state.waiting": "Ожидание готовности",
 };

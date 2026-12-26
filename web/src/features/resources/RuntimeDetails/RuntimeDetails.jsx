@@ -23,8 +23,8 @@ export function RuntimeDetails({ workspace, row }) {
     return (
       <button
         className="icon"
-        title={t("Copy")}
-        aria-label={t("Copy") + " - " + label}
+        title={t("common.copy")}
+        aria-label={t("common.copy") + " - " + label}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);
@@ -58,14 +58,14 @@ export function RuntimeDetails({ workspace, row }) {
     );
   }
   function mappings(label, lines, kind) {
-    if (!lines.length) return t("None");
+    if (!lines.length) return t("common.none");
     return (
       <table className="runtimeMappings" aria-label={label}>
         <thead>
           <tr>
             {(kind === "networks"
-              ? [t("Network"), t("IP addresses")]
-              : [t("Host"), t("Container")]
+              ? [t("resources.network"), t("resources.ipAddresses")]
+              : [t("resources.host"), t("resources.container")]
             ).map((title) => (
               <th key={title} scope="col">
                 {title}
@@ -134,12 +134,12 @@ export function RuntimeDetails({ workspace, row }) {
       <div className="runtimeHeading">
         <h2>
           <Icon />
-          {compose ? t("Containers") : t("Process")}
+          {compose ? t("resources.containers") : t("resources.process")}
         </h2>
         <button
           className="icon"
-          title={t("Refresh runtime details")}
-          aria-label={t("Refresh runtime details")}
+          title={t("resources.refreshRuntimeDetails")}
+          aria-label={t("resources.refreshRuntimeDetails")}
           onClick={() => {
             setCopied(null);
             reload();
@@ -150,11 +150,17 @@ export function RuntimeDetails({ workspace, row }) {
         </button>
       </div>
       {!workspace.online ? (
-        <small>{t("Disconnected")}</small>
+        <small>{t("common.disconnected")}</small>
       ) : !result ? (
-        <small role="status">{t("Loading...")}</small>
+        <small role="status">{t("common.loading")}</small>
       ) : result.error ? (
-        <p role="alert">{serverMessage(result.error) || t("Unavailable")}</p>
+        <p role="alert">
+          {row.control === "compose" &&
+          row.state === "unknown" &&
+          result.error === t("resources.requestRefused")
+            ? t("resources.composeHint")
+            : serverMessage(result.error) || t("state.unavailable")}
+        </p>
       ) : (
         <>
           {compose ? (
@@ -163,11 +169,11 @@ export function RuntimeDetails({ workspace, row }) {
                 <article key={container.id}>
                   <strong>{field(container.name, container.name)}</strong>
                   {facts([
-                    [t("Runtime"), container.runtime],
-                    [t("Hostname"), container.hostname],
-                    [t("Status"), container.status, false, "status"],
+                    [t("resources.runtime"), container.runtime],
+                    [t("resources.hostname"), container.hostname],
+                    [t("common.status"), container.status, false, "status"],
                     [
-                      t("Started"),
+                      t("state.started"),
                       container.started &&
                       !container.started.startsWith("0001-")
                         ? new Date(container.started).toLocaleString(
@@ -175,41 +181,48 @@ export function RuntimeDetails({ workspace, row }) {
                           )
                         : "-",
                     ],
-                    [t("Image"), container.image, true],
-                    [t("Container ID"), container.id, true],
+                    [t("resources.image"), container.image, true],
+                    [t("resources.containerId"), container.id, true],
                     [
-                      t("Networks and IPs"),
+                      t("resources.networksAndIps"),
                       container.networks,
                       true,
                       "networks",
                     ],
-                    [t("Ports"), container.ports, true, "ports"],
-                    [t("Volumes"), container.volumes, true, "volumes"],
+                    [t("common.ports"), container.ports, true, "ports"],
+                    [
+                      t("resources.volumes"),
+                      container.volumes,
+                      true,
+                      "volumes",
+                    ],
                   ])}
-                  {command(t("Shell"), container.shell)}
-                  {command(t("Container logs"), container.logs)}
+                  {command(t("resources.shell"), container.shell)}
+                  {command(t("resources.containerLogs"), container.logs)}
                 </article>
               ))
             ) : (
-              <small>{t("No containers found")}</small>
+              <small>{t("resources.noContainersFound")}</small>
             )
           ) : proc ? (
             facts([
-              [t("PID"), proc.pid],
-              [t("Parent PID"), proc.parent],
-              [t("User"), proc.user],
-              [t("User group"), proc.group],
-              [t("Subprocesses"), proc.children],
-              [t("Elapsed time"), proc.elapsed],
-              [t("CPU usage"), formatCpu(proc.cpu_percent)],
-              [t("Memory"), formatMemory(proc.rss)],
+              [t("common.pid"), proc.pid],
+              [t("resources.parentPid"), proc.parent],
+              [t("resources.user"), proc.user],
+              [t("resources.userGroup"), proc.group],
+              [t("resources.subprocesses"), proc.children],
+              [t("resources.elapsedTime"), proc.elapsed],
+              [t("resources.cpuUsage"), formatCpu(proc.cpu_percent)],
+              [t("resources.memory"), formatMemory(proc.rss)],
             ])
           ) : (
-            <small>{t("No running process")}</small>
+            <small>{t("resources.noRunningProcess")}</small>
           )}
-          {info.file && facts([[t("Log file"), info.file, true]])}
-          {command(t("Logs"), info.logs)}
-          {copied === false && <small role="alert">{t("Copy failed")}</small>}
+          {info.file && facts([[t("resources.logFile"), info.file, true]])}
+          {command(t("common.logs"), info.logs)}
+          {copied === false && (
+            <small role="alert">{t("common.copyFailed")}</small>
+          )}
         </>
       )}
     </section>

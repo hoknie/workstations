@@ -1,0 +1,110 @@
+import { t } from "#i18n";
+
+const base = "/api/portal";
+const tokenKey = "portal.token";
+const returnKey = "portal.returnPath";
+
+export function repeatLogin() {
+  sessionStorage.setItem(returnKey, location.pathname);
+  location.replace("/api/portal/login");
+}
+export function credentials() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const key = params.get("token");
+  if (location.hash)
+    history.replaceState(null, "", location.pathname + location.search);
+  if (key || params.has("login_failed")) {
+    const path = sessionStorage.getItem(returnKey);
+    sessionStorage.removeItem(returnKey);
+    if (key && path && /^\/(administration|settings|org|w)(\/|$)/.test(path)) {
+      history.replaceState(null, "", path);
+    }
+  }
+  if (key) sessionStorage.setItem(tokenKey, key);
+  return {
+    token: key || sessionStorage.getItem(tokenKey) || "",
+    bootstrap: params.get("bootstrap"),
+    invite: params.get("invite"),
+  };
+}
+export function forgetToken() {
+  sessionStorage.removeItem(tokenKey);
+}
+
+export function portalApi(token, onDenied) {
+  return async function request(path, body, options = {}) {
+    const response = await fetch(base + path, {
+      method: options.method || (body === undefined ? "GET" : "POST"),
+      credentials: "same-origin",
+      mode: "same-origin",
+      // WebKit otherwise sends Origin: null on POST under the page's no-referrer policy.
+      referrerPolicy: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      headers: {
+        ...(options.passive ? { "X-Portal-Passive": "1" } : {}),
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: options.signal,
+    });
+    if (response.status === 401) onDenied?.();
+    if (response.ok && options.binary) return response.blob();
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const details = payload?.error;
+      throw Object.assign(
+        new Error(
+          typeof details === "string" ? t(details) : t("portal.requestFailed"),
+        ),
+        {
+          status: response.status,
+          reauth:
+            response.status === 403 && payload?.code === "reauth_required",
+          cause: typeof details === "object" ? details : undefined,
+        },
+      );
+    }
+    return payload;
+  };
+}
+export function refreshSocket(token, refresh, retryLimit = 60) {
+  let closed = false,
+    retry,
+    connection,
+    delay = 1000;
+  function open() {
+    const url = new URL("/ws/portal", location.href);
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = (connection = new WebSocket(url));
+    ws.onopen = () => {
+      if (!closed) ws.send(JSON.stringify({ token }));
+    };
+    ws.onmessage = ({ data }) => {
+      if (!closed && ["expired", "refresh"].includes(JSON.parse(data).event)) {
+        delay = 1000;
+        refresh();
+      }
+    };
+    ws.onclose = () => {
+      if (!closed) {
+        retry = setTimeout(open, delay);
+        delay = Math.min(delay * 2, retryLimit * 1000);
+      }
+    };
+  }
+  open();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    connection?.close();
+  };
+}
+export function download(blob, name) {
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(blob);
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+}

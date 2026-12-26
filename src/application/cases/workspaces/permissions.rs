@@ -7,10 +7,9 @@ pub(super) fn visible(env: &Value, key: &str) -> bool {
 }
 
 pub(super) fn operation(action: &str) -> &str {
-    match action {
-        "up" | "up_only" => "start",
-        "restart_only" => "restart",
-        "down" | "force_stop" => "stop",
-        other => other,
-    }
+    use workspaces::Operation;
+    action
+        .parse::<Operation>()
+        .map(|op| <&'static str>::from(op.permission()))
+        .unwrap_or(action)
 }

@@ -52,6 +52,7 @@
   rotate: 180deg;
 }
 .selectField select {
+  -webkit-appearance: none;
   appearance: none;
   display: block;
   width: 100%;

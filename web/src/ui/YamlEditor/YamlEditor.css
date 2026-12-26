@@ -1,0 +1,62 @@
+.yamlEditor {
+  position: relative;
+  min-width: 0;
+  background: var(--surface-muted);
+  border: var(--border);
+  border-radius: var(--radius-control);
+}
+.yamlEditor pre,
+.yamlEditor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-14);
+  font: var(--text-body)/var(--leading-relaxed) var(--font-mono);
+  font-variant-ligatures: none;
+  white-space: pre;
+  overflow-wrap: normal;
+  tab-size: 2;
+  border: 0;
+  background: none;
+  border-radius: inherit;
+}
+.yamlEditor pre {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--sub);
+}
+.yamlEditor .key {
+  color: var(--accent);
+}
+.yamlEditor .string {
+  color: var(--ink);
+}
+.yamlEditor .literal {
+  color: var(--success);
+}
+.yamlEditor textarea {
+  position: relative;
+  resize: vertical;
+  min-height: 230px;
+  overflow: auto;
+  caret-color: var(--ink);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.yamlEditor textarea:focus {
+  box-shadow: var(--shadow-focus);
+}
+@media (forced-colors: active) {
+  .yamlEditor pre {
+    display: none;
+  }
+  .yamlEditor textarea {
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}

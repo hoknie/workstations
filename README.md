@@ -20,6 +20,11 @@ ws --version
 Run `ws --example ui --port 0` and open the full private URL.
 Explore **Map** in read-only mode. Close the panel with `ws --example ui stop`.
 
+## Manage several projects
+
+Run `ws portal workspace add ./workspace.yaml` in each trusted project.
+Then run `ws portal` anywhere to open your [personal or team catalog](docs/portal/README.md).
+
 ## Run a project
 
 In a directory with a trusted `workspace.yaml`, run `ws config check`, then `ws ui`.

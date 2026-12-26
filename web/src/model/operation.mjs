@@ -3,20 +3,20 @@ import { serverMessage, t } from "#i18n";
 import { cleanOutput } from "#model/logs";
 
 export const actions = {
-  up: "Starting",
-  restart: "Restarting",
-  stop: "Stopping",
-  switch: "Switch profile",
-  down: "Stopping stack",
-  action: "Action",
+  up: "state.starting",
+  restart: "state.restarting",
+  stop: "state.stopping",
+  switch: "common.switchProfile",
+  down: "common.stoppingStack",
+  action: "portal.action",
 };
 // Store message keys separately from user-supplied names and profile IDs.
 export function formatTitle(title) {
   if (typeof title === "string") return title;
   const label = title.name || t(title.key);
   const subject = title.profiles
-    ? title.profiles.map((id) => id || t("Default")).join(" -> ")
-    : title.target || t("Entire stack");
+    ? title.profiles.map((id) => id || t("common.default")).join(" -> ")
+    : title.target || t("common.entireStack");
   return label + " - " + subject;
 }
 

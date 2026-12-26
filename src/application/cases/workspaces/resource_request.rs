@@ -7,4 +7,6 @@ pub struct ResourceRequest {
     pub(super) instance: String,
     #[serde(default)]
     pub(super) log_offset: u16,
+    #[serde(default)]
+    pub(super) expected_profile: Option<String>,
 }

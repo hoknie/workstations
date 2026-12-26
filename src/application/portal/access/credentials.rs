@@ -1,0 +1,47 @@
+use crate::portal::{Portal, now};
+use anyhow::{Result, ensure};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+pub(super) fn random() -> String {
+    format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
+}
+
+pub(super) fn hash(s: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(s.as_bytes()))
+}
+
+pub(super) fn duration(settings: &Value, key: &str, default: i64) -> i64 {
+    settings["sessions"][key]
+        .as_i64()
+        .filter(|n| (1..=31536000).contains(n))
+        .unwrap_or(default)
+}
+
+pub(crate) async fn bootstrap(p: &Portal) -> Result<String> {
+    ensure!(p.team, "bootstrap requires an organization");
+    let token = random();
+    p.audit(&super::Actor::root(), "bootstrap", "owner", "issued")
+        .await?;
+    p.db.put(
+        "bootstrap",
+        "owner",
+        &json!({"id":"owner","digest":hash(&token),"expires":now()+600}),
+    )
+    .await?;
+    Ok(format!("{}/#bootstrap={token}", p.origin))
+}
+
+pub(super) async fn consume(p: &Portal, kind: &str, key: &str) -> Result<Value> {
+    let record =
+        p.db.take(kind, key)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("unknown credential"))?;
+    ensure!(
+        record["expires"].as_i64().unwrap_or_default() > now(),
+        "credential expired"
+    );
+    Ok(record)
+}

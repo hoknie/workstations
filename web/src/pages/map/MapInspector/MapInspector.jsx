@@ -24,13 +24,13 @@ export function MapInspector({
       ref={inspector}
       tabIndex={-1}
       role="region"
-      aria-label={t("Details") + " - " + selected.name}
+      aria-label={t("common.details") + " - " + selected.name}
       className="mapInspector"
     >
       <div>
         <strong>{selected.title || selected.name}</strong>
         <ResourceBadge s={selected} />
-        <button className="icon" aria-label={t("Close")} onClick={close}>
+        <button className="icon" aria-label={t("common.close")} onClick={close}>
           <X />
         </button>
       </div>
@@ -44,21 +44,21 @@ export function MapInspector({
       <div className="mapDirections">
         {links.length > 0 && (
           <span>
-            {t("Links")} {links.length}
+            {t("common.links")} {links.length}
           </span>
         )}
         <span>
-          {t("Dependencies")}{" "}
+          {t("common.dependencies")}{" "}
           {edges.filter((e) => !e.soft && e.source === anchor.id).length}
         </span>
         <span>
-          {t("Used by")}{" "}
+          {t("common.usedBy")}{" "}
           {edges.filter((e) => !e.soft && e.target === anchor.id).length}
         </span>
       </div>
       {!data.preview && <Actions s={selected} workspace={workspace} full />}
       <button className="link" onClick={() => inspect(selected.name)}>
-        {t("Open resource details")}
+        {t("map.openResourceDetails")}
       </button>
     </section>
   );

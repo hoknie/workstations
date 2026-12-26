@@ -95,7 +95,7 @@ pub fn example() -> Result<Value> {
     )?)
 }
 
-fn validate((data, source): (Value, crate::source::Source)) -> Result<Value> {
+pub(super) fn validate((data, source): (Value, crate::source::Source)) -> Result<Value> {
     let errors = crate::schema_errors::describe(VALIDATOR.iter_errors(&data), &source);
     if !errors.is_empty() {
         bail!("{}", errors.join("\n  "))

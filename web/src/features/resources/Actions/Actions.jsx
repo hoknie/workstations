@@ -34,9 +34,9 @@ export function Actions({ s, workspace, full = false }) {
   return (
     <div className={full ? "controls" : "buttons"}>
       {s.readonly && (
-        <span className="locked" title={t("Read only")}>
+        <span className="locked" title={t("common.readOnly")}>
           <LockKeyhole />
-          {full && t("Read only")}
+          {full && t("common.readOnly")}
         </span>
       )}
       {action("logs", Terminal)}

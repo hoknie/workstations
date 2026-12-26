@@ -46,7 +46,7 @@ export function Sidebar({ workspace, selection, choices }) {
         ) : (
           <Icon />
         )}
-        <span>{name || t("All resources")}</span>
+        <span>{name || t("common.allResources")}</span>
         {count != null && <small>{count}</small>}
         {on && count != null && <Check />}
       </button>
@@ -57,7 +57,7 @@ export function Sidebar({ workspace, selection, choices }) {
     <>
       <nav>
         <div className="profile">
-          {t("Profile")}
+          {t("common.profile")}
           <ProfileSelector workspace={workspace} />
         </div>
         <button
@@ -66,23 +66,23 @@ export function Sidebar({ workspace, selection, choices }) {
           onClick={() => setMenu(!menu)}
         >
           <Filter />
-          {t("Filters")}
+          {t("resources.filters")}
         </button>
         <div className={"navbody " + (menu ? "open" : "")}>
           {navItem(
             LayoutGrid,
-            t("All resources"),
+            t("common.allResources"),
             all.length,
             !group && !scope && !picks.length,
             reset,
           )}
           {!!shared.length && (
             <>
-              <h3>{t("Groups")}</h3>
+              <h3>{t("common.groups")}</h3>
               {shared.map(choice)}
             </>
           )}
-          <h3>{t("Resources")}</h3>
+          <h3>{t("common.resources")}</h3>
           {Object.entries(groups).map(([kind, title]) => {
             const options = choices.filter((item) => item.kind === kind);
             const Icon = kind === "app" ? Boxes : Server;
@@ -104,7 +104,7 @@ export function Sidebar({ workspace, selection, choices }) {
           })}
           {!!data.scopes?.length && (
             <>
-              <h3>{t("Environments")}</h3>
+              <h3>{t("resources.environments")}</h3>
               <EnvironmentPicker
                 data={data}
                 value={scope}

@@ -60,8 +60,8 @@ export function connect(token, receive) {
       ready = false;
       const denied = code === 1008 || code === 4401;
       const message = denied
-        ? "Reopen the link from the terminal"
-        : "Connection lost. Reconnecting...";
+        ? "diagnostic.reopenLink"
+        : "common.connectionLostReconnecting";
       for (const request of requests.values())
         request.reject(
           Object.assign(new Error(message), { reconnecting: !denied }),
@@ -80,7 +80,7 @@ export function connect(token, receive) {
     request(payload, id = crypto.randomUUID()) {
       return new Promise((resolve, reject) => {
         if (!ready || socket.readyState !== WebSocket.OPEN)
-          return reject(new Error("No connection to Workstation"));
+          return reject(new Error("common.noConnectionToWorkstation"));
         socket.send(JSON.stringify({ id, ...payload }));
         requests.set(id, { resolve, reject });
       });

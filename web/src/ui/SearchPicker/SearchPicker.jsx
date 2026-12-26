@@ -15,7 +15,10 @@ export function SearchPicker({
   searchLabel,
   className = "",
   triggerClass = "",
-  formatValue,
+  placeholder,
+  allowCustom = false,
+  customLabel = t("common.useThisId"),
+  formatValue = ({ name, id }) => name || id,
   renderMeta,
 }) {
   const listId = useId();
@@ -28,8 +31,16 @@ export function SearchPicker({
   const matches = items.filter(({ name, id }) =>
     [name, id].some((text) => text?.toLowerCase().includes(term)),
   );
+  const typed = query?.trim();
+  if (
+    allowCustom &&
+    typed &&
+    !items.some((item) => item.id === typed || item.name === typed)
+  ) {
+    matches.push({ id: typed, name: customLabel });
+  }
   const current = items.find((item) => item.id === value);
-  const cursor = Math.min(index, matches.length - 1);
+  const cursor = Math.min(Math.max(0, index), matches.length - 1);
 
   useLayoutEffect(() => {
     highlight.current?.scrollIntoView({ block: "nearest" });
@@ -63,6 +74,7 @@ export function SearchPicker({
         return;
     }
     event.preventDefault();
+    event.stopPropagation();
   }
   return (
     <div
@@ -72,11 +84,15 @@ export function SearchPicker({
       }}
     >
       <button
+        type="button"
         ref={trigger}
         className={("pickerTrigger " + triggerClass).trim()}
         disabled={disabled}
         value={value}
-        aria-label={label + " - " + (current?.name || value)}
+        aria-label={
+          placeholder ? label : label + " - " + (current?.name || value)
+        }
+        title={current?.id || value || undefined}
         aria-expanded={open}
         aria-haspopup="listbox"
         onMouseDown={(event) => event.preventDefault()}
@@ -89,7 +105,7 @@ export function SearchPicker({
         }}
       >
         {Icon && <Icon />}
-        <span>{current ? formatValue(current) : value}</span>
+        <span>{current ? formatValue(current) : value || placeholder}</span>
         <ChevronDown />
       </button>
       {open && (
@@ -138,12 +154,12 @@ export function SearchPicker({
                 {item.name && item.id && item.id !== item.name && (
                   <code>{item.id}</code>
                 )}
-                {renderMeta(item)}
+                {renderMeta?.(item)}
                 {item.id === value && <Check />}
               </div>
             ))}
           </div>
-          {!matches.length && <div role="status">{t("No matches")}</div>}
+          {!matches.length && <div role="status">{t("common.noMatches")}</div>}
         </div>
       )}
     </div>

@@ -2,13 +2,13 @@ import { locale, t } from "#i18n";
 import { states } from "#i18n/states";
 
 export const labels = {
-  up: "Start",
-  stop: "Stop",
-  restart: "Restart",
-  switch: "Switch profile",
-  down: "Stop all",
-  logs: "Logs",
-  status: "Refresh",
+  up: "common.start",
+  stop: "common.stop",
+  restart: "common.restart",
+  switch: "common.switchProfile",
+  down: "common.stopAll",
+  logs: "common.logs",
+  status: "common.refresh",
 };
 export const active = (s) => s.state === "running";
 const failed = (s) =>
@@ -48,10 +48,7 @@ export function formatMemory(rss, language = locale) {
   if (rss == null || String(rss).trim() === "") return null;
   let value = Number(rss);
   if (!Number.isFinite(value) || value < 0) return null;
-  const units =
-    language === "ru"
-      ? ["\u041a\u0411", "\u041c\u0411", "\u0413\u0411"]
-      : ["KB", "MB", "GB"];
+  const units = language === "ru" ? ["КБ", "МБ", "ГБ"] : ["KB", "MB", "GB"];
   let index = 0;
   while (index < units.length - 1 && value >= 1024) {
     value /= 1024;

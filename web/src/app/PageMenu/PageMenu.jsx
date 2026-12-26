@@ -8,13 +8,14 @@ import { t } from "#i18n";
 import "./PageMenu.css";
 
 const pages = [
-  ["list", "Resources", LayoutGrid],
-  ["map", "Map", Network],
-  ["environments", "Environments", Layers],
-  ["admin", "Admin", ShieldCheck],
+  ["list", "common.resources", LayoutGrid],
+  ["map", "common.map", Network],
+  ["environments", "resources.environments", Layers],
+  ["admin", "sharing.admin", ShieldCheck],
 ];
 
-function readRoute() {
+function readRoute(portal) {
+  if (portal) return portal.readRoute();
   const params = new URLSearchParams(location.search);
   const view = params.get("view");
   return {
@@ -23,17 +24,21 @@ function readRoute() {
   };
 }
 
-export function usePage(close) {
-  const [route, setRoute] = useState(readRoute);
+export function usePage(close, portal) {
+  const [route, setRoute] = useState(() => readRoute(portal));
   useEffect(() => {
     function restore() {
       close(null);
-      setRoute(readRoute());
+      setRoute(readRoute(portal));
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, [close]);
   function visit(view, resource) {
+    if (portal) {
+      portal.visit(view, resource);
+      return;
+    }
     const url = new URL(location.href);
     url.searchParams.delete("view");
     url.searchParams.delete("resource");
@@ -54,29 +59,30 @@ export function usePage(close) {
   return [route, visit];
 }
 
-export function PageMenu({ view, resource, visit }) {
+export function PageMenu({ view, resource, visit, portal }) {
+  const sections = portal ? pages.filter(([id]) => id !== "admin") : pages;
   const [, , CurrentIcon] = pages.find(([id]) => id === view);
   return (
-    <div className="pageMenu" role="group" aria-label={t("Sections")}>
+    <div className="pageMenu" role="group" aria-label={t("common.sections")}>
       <Select
         fieldClassName="sectionPicker"
         icon={CurrentIcon}
-        aria-label={t("Sections")}
+        aria-label={t("common.sections")}
         value={resource ? "" : view}
         onChange={(event) => visit(event.target.value)}
       >
         {resource && (
           <option value="" disabled>
-            {t("Sections")}
+            {t("common.sections")}
           </option>
         )}
-        {pages.map(([id, label]) => (
+        {sections.map(([id, label]) => (
           <option key={id} value={id}>
             {t(label)}
           </option>
         ))}
       </Select>
-      {pages.map(([id, label, Icon]) => (
+      {sections.map(([id, label, Icon]) => (
         <button
           key={id}
           onClick={() => visit(id)}

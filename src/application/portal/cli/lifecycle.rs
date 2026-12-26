@@ -1,0 +1,179 @@
+use super::registration;
+use crate::portal::{Portal, backup, operations, registry, server, tls};
+use anyhow::{Context, Result, ensure};
+use serde_json::Value;
+use std::{
+    fs,
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::Duration,
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, UnixListener, UnixStream},
+    time::{sleep, timeout},
+};
+use workspaces::text;
+fn socket(home: &Path) -> PathBuf {
+    home.join("control.sock")
+}
+pub(super) async fn control(home: &Path, command: &str) -> Result<String> {
+    timeout(Duration::from_secs(3), async {
+        let mut s = UnixStream::connect(socket(home)).await?;
+        s.write_all(command.as_bytes()).await?;
+        s.shutdown().await?;
+        let mut v = String::new();
+        s.take(8192).read_to_string(&mut v).await?;
+        ensure!(!v.is_empty(), "empty response");
+        Ok(v)
+    })
+    .await?
+}
+pub(super) async fn stop(home: &Path) -> Result<()> {
+    if let Ok(reply) = control(home, "stop").await {
+        ensure!(reply == "stopping", "portal busy");
+        for _ in 0..100 {
+            if !socket(home).exists() {
+                return Ok(());
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+        anyhow::bail!("portal still stopping")
+    }
+    Ok(())
+}
+pub(super) async fn background(home: &Path, path: &Path, team: bool, port: u16) -> Result<String> {
+    if let Ok(url) = control(home, "link").await {
+        return Ok(url);
+    }
+    let mut cmd = Command::new(std::env::current_exe()?);
+    cmd.args(["portal", "--foreground", "--port", &port.to_string()]);
+    if path.exists() {
+        cmd.arg("-c").arg(path);
+    }
+    if team {
+        cmd.arg("serve");
+    }
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()?;
+    for _ in 0..150 {
+        if let Ok(link) = control(home, "link").await {
+            return Ok(link);
+        }
+        ensure!(
+            child.try_wait()?.is_none(),
+            "portal exited, retry with --foreground"
+        );
+        sleep(Duration::from_millis(50)).await;
+    }
+    anyhow::bail!("portal did not become ready")
+}
+pub(super) fn origin(cfg: &Value, addr: std::net::SocketAddr) -> Result<String> {
+    let secure = cfg["tls"].is_object() || cfg["trusted_proxy"].is_string();
+    let proto = if secure { "https" } else { "http" };
+    let fallback = format!("{proto}://{addr}");
+    let url = registry::endpoint(cfg["public_url"].as_str().unwrap_or(&fallback))?;
+    ensure!(url.scheme() == proto, "unexpected public URL scheme");
+    Ok(url.origin().ascii_serialization())
+}
+pub(super) fn lock(home: &Path) -> Result<fs::File> {
+    let file = fs::File::create(home.join("server.lock"))?;
+    file.try_lock().context("portal already running")?;
+    Ok(file)
+}
+pub(super) async fn foreground(
+    home: PathBuf,
+    path: PathBuf,
+    cfg: Value,
+    team: bool,
+    port: u16,
+) -> Result<()> {
+    let _lock = lock(&home)?;
+    let host = cfg["host"]
+        .as_str()
+        .unwrap_or("127.0.0.1")
+        .parse::<std::net::IpAddr>()?;
+    ensure!(
+        team || host.is_loopback()
+            && cfg.get("trusted_proxy").is_none()
+            && cfg.get("public_url").is_none(),
+        "personal portal requires loopback"
+    );
+    let listener = TcpListener::bind((host, port)).await?;
+    let origin = origin(&cfg, listener.local_addr()?)?;
+    let p = Portal::new(home.clone(), path, cfg, team, origin).await?;
+    let tls = tls::acceptor(&p)?;
+    ensure!(
+        host.is_loopback() || tls.is_some() || p.cfg["trusted_proxy"].is_string(),
+        "TLS required"
+    );
+    operations::recover(&p).await?;
+    let routes = server::router(p.clone());
+    let file = socket(&home);
+    if file.try_exists()? {
+        fs::remove_file(&file)?
+    }
+    let unix = UnixListener::bind(&file)?;
+    let url = format!("{}/", p.origin);
+    let link = if team {
+        url.clone()
+    } else {
+        format!("{url}#token={}", p.token)
+    };
+    println!("{link}");
+    if team
+        && p.db.list("users").await?.is_empty()
+        && p.cfg["users"].as_array().is_none_or(|v| v.is_empty())
+        && p.db.get("meta", "bootstrapped").await?.is_none()
+    {
+        let setup = crate::portal::access::bootstrap(&p).await?;
+        p.db.put("meta", "bootstrapped", &serde_json::json!(true))
+            .await?;
+        if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            println!("One-time setup: {setup}");
+        } else {
+            eprintln!("Use ws portal recover on this host to obtain the setup URL.");
+        }
+    }
+    tokio::spawn(backup::scheduled(p.clone()));
+    let mut serve = Box::pin(tls::serve(listener, p.clone(), routes, tls));
+    let result = loop {
+        tokio::select! {
+            result = &mut serve => break result,
+            _ = tokio::signal::ctrl_c() => break Ok(()),
+            incoming = unix.accept() => {
+                let (mut io, _) = incoming?;
+                let mut command = String::new();
+                let mut bounded = (&mut io).take(8192);
+                let read = bounded.read_to_string(&mut command);
+                if !matches!(timeout(Duration::from_secs(1), read).await, Ok(Ok(_))) {
+                    continue;
+                }
+                let response = match command.as_str() {
+                    "url" => &url,
+                    "link" => &link,
+                    "stop" => {
+                        if p.db.list("operation").await?.iter().any(|v| text(&v["status"]) == "running") {
+                            "busy"
+                        } else {
+                            p.shutdown.notify_one();
+                            "stopping"
+                        }
+                    }
+                    s if !team && s.starts_with("register ") => {
+                        if registration::register(&p, &s[9..]).await.is_ok() { "ok" } else { "failed" }
+                    }
+                    _ => "unsupported",
+                };
+                let _ = io.write_all(response.as_bytes()).await;
+            }
+        }
+    };
+    let _ = fs::remove_file(file);
+    result
+}

@@ -1,3 +1,6 @@
+pub use entity::{
+    control_method::ControlMethod, operation::Operation, resource_kind::ResourceKind,
+};
 pub mod dto;
 pub mod entity;
 pub mod storage;

@@ -24,8 +24,8 @@ export function ResourceNode({ data }) {
       <button
         className={"mapCard mapCard-" + row.kind}
         onClick={() => inspect(row.name)}
-        title={t("Details") + " - " + row.name}
-        aria-label={t("Details") + " - " + row.name}
+        title={t("common.details") + " - " + row.name}
+        aria-label={t("common.details") + " - " + row.name}
       >
         <Icon />
         <strong>{row.title || row.name}</strong>

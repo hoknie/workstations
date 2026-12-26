@@ -1,9 +1,11 @@
+use super::ServerAction;
 use anyhow::{Result, bail, ensure};
 use infrastructure::{
     providers::application_state::ApplicationState,
     storage::server::{AccessToken, Grants, ServerSettings},
 };
 use serde_json::{Value, json};
+use workspaces::{ControlMethod, Operation as Op};
 
 use workspaces::{Diagnostic, storage::selection::SelectionStore};
 
@@ -11,13 +13,13 @@ use super::authorization::{digest, enabled, external_key, issue, now, policy};
 
 pub fn admin(
     station: &ApplicationState,
-    task: &str,
+    task: ServerAction,
     name: Option<&str>,
     grants: Option<Grants>,
     ttl_seconds: Option<u64>,
 ) -> Result<Value> {
     ensure!(!station.preview, Diagnostic::admin_preview());
-    let _lock = if task == "status" {
+    let _lock = if task == ServerAction::Status {
         None
     } else {
         station.lock()?
@@ -29,7 +31,8 @@ pub fn admin(
     let time = now()?;
     if let Some(ttl) = ttl_seconds {
         ensure!(
-            matches!(task, "generate" | "issue") && (1..=31_536_000).contains(&ttl),
+            matches!(task, ServerAction::Generate | ServerAction::Issue)
+                && (1..=31_536_000).contains(&ttl),
             Diagnostic::invalid_admin_request()
         );
     }
@@ -43,11 +46,12 @@ pub fn admin(
     let resources = ws
         .resources
         .values()
-        .filter(|r| !r.placement.remote && r.placement.method != "command")
+        .filter(|r| !r.placement.remote && r.placement.method != ControlMethod::Command.as_ref())
         .map(|r| {
-            let ops = ["logs", "start", "stop", "restart"]
+            let ops = [Op::Logs, Op::Start, Op::Stop, Op::Restart]
                 .into_iter()
-                .filter(|op| r.permits(op))
+                .filter(|op| r.permits(op.as_ref()))
+                .map(<&'static str>::from)
                 .collect::<Vec<_>>();
             (r.name.clone(), ops)
         })
@@ -72,10 +76,10 @@ pub fn admin(
             );
         }
         match task {
-            "generate" | "issue" => {
+            ServerAction::Generate | ServerAction::Issue => {
                 // Dashboard issuance must never replace a key created by another client.
                 ensure!(
-                    task != "issue" || !settings.tokens.contains_key(name),
+                    task != ServerAction::Issue || !settings.tokens.contains_key(name),
                     Diagnostic::access_denied()
                 );
                 ensure!(
@@ -93,7 +97,7 @@ pub fn admin(
                 );
                 token = Some(key);
             }
-            "revoke" if grants.is_none() => {
+            ServerAction::Revoke if grants.is_none() => {
                 ensure!(
                     settings.tokens.remove(name).is_some(),
                     Diagnostic::invalid_admin_request()
@@ -104,25 +108,27 @@ pub fn admin(
     } else {
         ensure!(grants.is_none(), Diagnostic::invalid_admin_request());
         match task {
-            "status" => (),
-            "enable" => settings.enabled = Some(true),
-            "disable" => settings.enabled = Some(false),
-            "reset" => settings.enabled = None,
-            "generate" | "revoke" if external => bail!(Diagnostic::external_key()),
-            "generate" => {
+            ServerAction::Status => (),
+            ServerAction::Enable => settings.enabled = Some(true),
+            ServerAction::Disable => settings.enabled = Some(false),
+            ServerAction::Reset => settings.enabled = None,
+            ServerAction::Generate | ServerAction::Revoke if external => {
+                bail!(Diagnostic::external_key())
+            }
+            ServerAction::Generate => {
                 let key = issue();
                 settings.digest = Some(digest(&key));
                 settings.expires_at = expires_at;
                 token = Some(key);
             }
-            "revoke" => {
+            ServerAction::Revoke => {
                 settings.digest = None;
                 settings.expires_at = None;
             }
             _ => bail!(Diagnostic::unknown_server_action()),
         }
     }
-    if task != "status" {
+    if task != ServerAction::Status {
         settings.save(&path)?;
     }
     let mut tokens = serde_json::Map::new();

@@ -1,10 +1,30 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { checkDocs } from "./docs.mjs";
+import { renderPortalDocs } from "./portal-docs.mjs";
+
+test("offline Portal documentation matches the OpenAPI paths", () => {
+  const page = readFileSync(
+    new URL("../../assets/portal.docs.html", import.meta.url),
+    "utf8",
+  );
+  assert.match(page, /<li><b>GET<\/b>/);
+  assert.equal(
+    page,
+    renderPortalDocs(),
+    "Run node web/tooling/portal-docs.mjs",
+  );
+});
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "workstation-docs-"));

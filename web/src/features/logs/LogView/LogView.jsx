@@ -34,9 +34,9 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
   return (
     <div className="logView">
       <div className="logHeader">
-        <Terminal /> {t("Output")}{" "}
+        <Terminal /> {t("logs.output")}{" "}
         <span>
-          {t("Showing {count} of {total} lines", { count: rows.length, total })}
+          {t("logs.showingCountOfTotalLines", { count: rows.length, total })}
         </span>
       </div>
       <div
@@ -61,11 +61,11 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
         }}
         tabIndex={0}
         role="region"
-        aria-label={t("Log lines")}
+        aria-label={t("logs.logLines")}
       >
         {!rows.length && (
           <div className="logEmpty">
-            {total ? t("No matches") : t("Log is empty")}
+            {total ? t("common.noMatches") : t("logs.logIsEmpty")}
           </div>
         )}
         {rows.map(({ number, source, time, level, message, details }) => (
@@ -82,7 +82,7 @@ export function LogView({ rows, total, query, level, pages = 0, loadEarlier }) {
               <div className="logMessage">{message}</div>
               {details && (
                 <details open={!!query}>
-                  <summary>{t("Event fields")}</summary>
+                  <summary>{t("logs.eventFields")}</summary>
                   <div className="logMessage">{details}</div>
                 </details>
               )}

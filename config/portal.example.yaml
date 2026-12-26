@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../assets/portal.schema.json
+version: 1
+organization: Example
+host: 127.0.0.1
+port: 7321
+# Set public_url when terminating TLS on a trusted local proxy.
+# public_url: https://portal.example.org
+# trusted_proxy: 127.0.0.1
+# database: env:WS_PORTAL_DATABASE_URL
+oidc:
+  issuer: https://login.example.org
+  client_id: portal
+  client_secret: env:WS_OIDC_SECRET
+  groups_claim: groups
+  auto_join: false
+sessions: { lifetime: 86400, idle: 7200, reauth: 900, invitation: 604800 }
+intervals: { active: 2, background: 15, heartbeat: 10, offline: 30, reconnect: 60 }
+retention: { operations: 30, output: 7, audit: 90, notifications: 30, approvals: 90 }
+backups: { enabled: true, keep: 14, interval: 86400 }
+workspaces:
+  - id: sandbox
+    name: Sandbox
+    owner: Engineering
+    url: https://sandbox.example.org:7311
+    token: env:WS_SANDBOX_KEY
+    environment: test
+    criticality: medium
+    approval: [restart]

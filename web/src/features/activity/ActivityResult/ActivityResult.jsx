@@ -7,10 +7,10 @@ import "./ActivityResult.css";
 
 export function ActivityResult({ item }) {
   const [Icon, tone, label] = item.cancelled
-    ? [CircleSlash, "gray", t("Cancelled")]
+    ? [CircleSlash, "gray", t("state.cancelled")]
     : item.error
-      ? [CircleAlert, "red", t("Error")]
-      : [CircleCheck, "green", t("Done")];
+      ? [CircleAlert, "red", t("state.error")]
+      : [CircleCheck, "green", t("state.done")];
   return (
     <span className={"activityResult " + tone}>
       <Icon />

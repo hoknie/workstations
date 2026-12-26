@@ -1,9 +1,10 @@
+import en from "../src/i18n/en.mjs";
 import es from "../src/i18n/es.mjs";
 import ru from "../src/i18n/ru.mjs";
 import zh from "../src/i18n/zh.mjs";
 
-// English is the source key. Product and protocol names are shared verbatim.
-const catalogs = { es, zh, ru };
+// Product and protocol names are shared verbatim.
+const catalogs = { en, es, zh, ru };
 const invariant = new Set([
   "Workstation",
   "API",
@@ -11,6 +12,10 @@ const invariant = new Set([
   "GET",
   "Compose",
   "/api/v1/snapshot",
+  "ws portal",
+  "ws portal workspace add ./workspace.yaml",
+  "⌘ K",
+  "Ctrl K",
 ]);
 const attributes = new Set([
   "title",

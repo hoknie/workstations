@@ -1,0 +1,5 @@
+*
+!amd64/
+!amd64/ws
+!arm64/
+!arm64/ws

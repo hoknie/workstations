@@ -148,3 +148,54 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ github.event.release.id }}
         run: node scripts/publish.mjs
+
+  portal-image:
+    needs: [check, package]
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*-linux-musl
+          merge-multiple: true
+          path: dist
+      - name: Package the released ws executable
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "deploy/portal/$ARCH"
+          tar -xzf "dist/workstation-$VERSION-linux-$ARCH.tar.gz" -C "deploy/portal/$ARCH" ws
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION-$ARCH"
+          docker build -t "$image" deploy/portal
+          docker run --rm "$image" --help
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+
+  portal-manifest:
+    needs: [check, portal-image]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Publish the versioned multi-architecture image
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
+          docker buildx imagetools create -t "$image" "$image-amd64" "$image-arm64"

@@ -16,7 +16,7 @@ export function useLogStream({
       old?.id === id
         ? {
             ...old,
-            phase: error ? "Error" : "Done",
+            phase: error ? "state.error" : "state.done",
             ...(error
               ? { output: error, pages: 0, hasMore: false }
               : liveLogs(old, data)),
@@ -42,7 +42,7 @@ export function useLogStream({
         const merged = prependLogs(old, page);
         return merged
           ? { ...merged, loading: false }
-          : { loading: false, pageError: "Logs changed. Try again." };
+          : { loading: false, pageError: "common.logsChangedTryAgain" };
       });
     } catch (e) {
       update(() => ({

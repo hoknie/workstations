@@ -36,6 +36,8 @@ const icons = {
   drive: HardDrive,
 };
 
+export const iconNames = Object.keys(icons).sort();
+
 export function iconFor(key, fallback) {
   return Object.hasOwn(icons, key) ? icons[key] : fallback;
 }

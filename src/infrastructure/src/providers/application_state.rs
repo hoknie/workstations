@@ -60,6 +60,7 @@ impl ApplicationState {
         Ok(Self {
             config,
             paths: super::paths::Paths {
+                config: path.clone(),
                 root: path.parent().unwrap().into(),
                 state,
             },

@@ -16,7 +16,11 @@ import { chooseBindingScope, openTab, test } from "./stack.mjs";
 const language = (page) => page.locator("header .languageField select");
 const theme = (page) => page.locator("header .themeField select");
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const modes = { system: "System", light: "Light", dark: "Dark" };
+const modes = {
+  system: "common.system",
+  light: "common.light",
+  dark: "common.dark",
+};
 const lang = (page, code) => language(page).selectOption(code);
 const mode = (page, value) => theme(page).selectOption(value);
 
@@ -35,18 +39,22 @@ async function check(page, code, value) {
   await expect(language(page)).toHaveValue(code);
   await expect(theme(page)).toHaveValue(value);
   await expect(language(page)).toHaveAccessibleName(
-    translate(code, "Language"),
+    translate(code, "common.language"),
   );
-  await expect(theme(page)).toHaveAccessibleName(translate(code, "Theme"));
+  await expect(theme(page)).toHaveAccessibleName(
+    translate(code, "common.theme"),
+  );
   await expect(theme(page)).toHaveAttribute(
     "title",
-    translate(code, "Theme - {mode}", { mode: translate(code, modes[value]) }),
+    translate(code, "common.themeMode", {
+      mode: translate(code, modes[value]),
+    }),
   );
   await expect(page.locator(".languageField .selectValue")).toHaveText(
     languages[code],
   );
   await expect(page.locator(".intro h1")).toHaveText(
-    translate(code, "All resources"),
+    translate(code, "common.allResources"),
   );
 }
 
@@ -173,7 +181,7 @@ for (const [label, changes, code, value] of edits) {
           await check(page, code, value);
           if (offline & (1 << i))
             await expect(page.locator("main [role=alert]")).toHaveText(
-              translate(code, "Connection lost. Reconnecting..."),
+              translate(code, "common.connectionLostReconnecting"),
             );
           if (reload & (1 << i)) {
             if (offline & (1 << i)) {
@@ -329,7 +337,7 @@ test("preferences update on the loading screen before a disconnected reload reco
   await mode(page, "dark");
   await root(observer.page, "zh", "dark");
   await expect(observer.page.locator("main.loading")).toContainText(
-    translate("zh", "Connection lost. Reconnecting..."),
+    translate("zh", "common.connectionLostReconnecting"),
   );
   await observer.restore(true);
   await check(observer.page, "zh", "dark");
@@ -359,7 +367,9 @@ test("two tabs keep different searches and selections across shared preferences"
     const { page } = tab;
     await root(page, "ru", "dark");
     await expect(
-      page.getByRole("searchbox", { name: translate("ru", "Find resource") }),
+      page.getByRole("searchbox", {
+        name: translate("ru", "resources.findResource"),
+      }),
     ).toHaveValue(ids[i]);
     await expect(page.locator("[data-resource]")).toHaveAttribute(
       "data-resource",
@@ -372,7 +382,7 @@ test("two tabs keep different searches and selections across shared preferences"
       await page.getByRole("searchbox").clear();
       await expect(
         page.getByRole("checkbox", {
-          name: translate("ru", "Select") + " writer",
+          name: translate("ru", "resources.select") + " writer",
           exact: true,
         }),
       ).not.toBeChecked();
@@ -382,10 +392,10 @@ test("two tabs keep different searches and selections across shared preferences"
 });
 
 for (const [view, key, suffix = ""] of [
-  ["Map", "Dependency map"],
-  ["Environments", "Environments and profiles"],
-  ["Admin", "Access token"],
-  ["Details - writer", "Dependencies", " (0)"],
+  ["Map", "map.dependencyMap"],
+  ["Environments", "profiles.environmentsAndProfiles"],
+  ["Admin", "portal.accessToken"],
+  ["Details - writer", "common.dependencies", " (0)"],
 ]) {
   test(
     "retranslate existing view - " + view,
@@ -394,7 +404,10 @@ for (const [view, key, suffix = ""] of [
       const { page } = observer;
       await button(page, view).click();
       await expect(
-        page.getByRole("heading", { name: key + suffix, exact: true }),
+        page.getByRole("heading", {
+          name: translate("en", key) + suffix,
+          exact: true,
+        }),
       ).toBeVisible();
       const url = page.url();
       const editor = await open(context, dashboard);
@@ -443,7 +456,7 @@ test("@golden compact header supports all four languages and three modes", async
     await expect(language(page)).toBeInViewport();
     await expect(theme(page)).toBeInViewport();
     await expect(page.locator(".sectionPicker select")).toHaveAccessibleName(
-      translate(code, "Sections"),
+      translate(code, "common.sections"),
     );
   }
   expect(tab.connections()).toBe(1);
@@ -472,13 +485,13 @@ test("environment dialog keeps the draft and configured names", async ({
   await mode(editor.page, "dark");
   await root(page, "es", "dark");
   await expect(field).toHaveAccessibleName(
-    translate("es", "Environment") + " - West",
+    translate("es", "common.environment") + " - West",
   );
   await expect(field).toHaveJSProperty("value", "west");
   await expect(dialog).toContainText("West");
-  await expect(dialog).toContainText(translate("es", "Manual binding"));
+  await expect(dialog).toContainText(translate("es", "common.manualBinding"));
   await expect(dialog).not.toHaveCSS("background-color", backgroundBefore);
-  await button(page, translate("es", "Close")).click();
+  await button(page, translate("es", "common.close")).click();
   await expect(dialog).toHaveCount(0);
   expect(tab.connections()).toBe(1);
 });
@@ -501,12 +514,12 @@ for (const disconnect of [false, true]) {
       await mode(editor.page, "dark");
       await root(page, "ru", "dark");
       await expect(dialog.locator(".phase")).toHaveText(
-        translate("ru", disconnect ? "Disconnected" : "Live"),
+        translate("ru", disconnect ? "common.disconnected" : "logs.live"),
       );
       await stack.write(["unmatched", "second-stream"]);
       if (disconnect) await reader.restore(false);
       await expect(dialog.locator(".phase")).toHaveText(
-        translate("ru", "Live"),
+        translate("ru", "logs.live"),
       );
       await expect(dialog.getByRole("searchbox")).toHaveValue("stream");
       await stack.write(["third-stream"]);
@@ -515,7 +528,9 @@ for (const disconnect of [false, true]) {
         "second-stream",
         "third-stream",
       ]);
-      await expect(button(page, translate("ru", "Refresh logs"))).toBeEnabled();
+      await expect(
+        button(page, translate("ru", "logs.refreshLogs")),
+      ).toBeEnabled();
     },
   );
 }
@@ -540,7 +555,7 @@ for (const disconnect of [false, true]) {
       stack.release();
       await logs(page, ["begin", "middle", "end"]);
       await expect(page.getByRole("dialog").locator(".phase")).toHaveText(
-        translate("zh", "Done"),
+        translate("zh", "state.done"),
       );
       await verify(stack, ["begin", "middle", "end"]);
     },
@@ -573,13 +588,13 @@ actionTest(
     for (const code of ["zh", "es", "ru", "en"]) {
       await lang(editor.page, code);
       await expect(entry.locator(".activityResult")).toHaveText(
-        translate(code, "Error"),
+        translate(code, "state.error"),
       );
       await expect(entry).toHaveAttribute("aria-expanded", "true");
       await expect(entry).toContainText("Inspect files - worker");
       await expect(dialog).toContainText("action-failed");
       await expect(dialog.locator(".logHeader")).toContainText(
-        translate(code, "Output"),
+        translate(code, "logs.output"),
       );
     }
     await verify(stack, ["begin", "middle", "failed"]);

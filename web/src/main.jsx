@@ -9,6 +9,8 @@ async function localSession() {
   const response = await fetch("/session", {
     method: "POST",
     mode: "same-origin",
+    // WebKit otherwise sends Origin: null on POST under the page's no-referrer policy.
+    referrerPolicy: "same-origin",
     redirect: "error",
   });
   return response.ok ? response.text() : "";

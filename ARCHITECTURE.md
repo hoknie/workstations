@@ -1,6 +1,6 @@
 # Workstation architecture
 
-Workstation resolves a versioned YAML description into a set of resources for one developer. The Rust binary serves both terminal users and a local React dashboard. Every project uses the same YAML loader, resource graph, runtime and snapshot contract.
+Workstation resolves a versioned YAML description into a set of resources for each workspace. The Rust binary serves the CLI, a local dashboard and a multi-workspace Portal. Every project uses the same YAML loader, resource graph, runtime and snapshot contract.
 
 [Getting started](README.md) | [Configuration example](config/config.example.yaml) | [Workspace schema](assets/workspace.schema.json)
 
@@ -84,7 +84,7 @@ Keep the transport input separate from the resolved resource. The domain uses st
 | `features/` | Resource controls, log views, operation progress and activity history |
 | `ui/` | Generic components independent of workspace data |
 | `hooks/` | React state, subscriptions, browser storage and request orchestration |
-| `i18n/` | Dashboard language selection and escaped translation catalogs |
+| `i18n/` | Dashboard language selection and UTF-8 translation catalogs |
 | `model/` | Pure data transformations and display rules |
 | `api/` | WebSocket transport, request correlation and reconnection |
 
@@ -152,7 +152,7 @@ import "./Sidebar.css";
 
 Run `just web-fix` to apply [ESLint](web/eslint.config.mjs) fixes first, then [Prettier](web/.prettierrc.json). ESLint sorts imports and named bindings. The [import path rule](web/tooling/import-paths.mjs) converts cross-directory paths and long aliases to short package imports when the target exists. Register new aliases in `web/package.json` before using them. Keep the ESLint layer list in sync with the table above.
 
-Prettier uses two spaces, double quotes, semicolons, trailing commas, LF and a target width of 80. Generated assets, installed dependencies and the npm lockfile are excluded. Run `just web-check` for read-only checks. The [UI text rule](web/tooling/ui-text.mjs) checks visible JSX text, accessibility labels, hints, dialogs and static translation keys. Use English as the key in `t()` and named placeholders for variable text. Add matching entries to the Spanish, Simplified Chinese and Russian catalogs. Keep identifiers, paths and raw logs as data. Register new runtime key sets in the [catalog tests](web/tests/i18n.test.mjs). `just check` also verifies catalog completeness, placeholder names and server diagnostics. The [import tests](web/tests/imports.test.mjs) verify the fixes, CSS order and repeatability.
+Prettier uses two spaces, double quotes, semicolons, trailing commas, LF and a target width of 80. Generated assets, installed dependencies and the npm lockfile are excluded. Run `just web-check` for read-only checks. The [UI text rule](web/tooling/ui-text.mjs) checks visible JSX text, accessibility labels, hints, dialogs and static translation keys. Use stable keys such as `t("portal.rotate")` and named placeholders for variable text. Add matching entries to the English, Spanish, Simplified Chinese and Russian catalogs. Write translated text directly in UTF-8. Keep identifiers, paths and raw logs as data. Register new runtime key sets in the [catalog tests](web/tests/i18n.test.mjs). `just check` also verifies catalog completeness, placeholder names and server diagnostics. The [import tests](web/tests/imports.test.mjs) verify the fixes, CSS order and repeatability.
 
 ## 4. Request path
 
@@ -275,3 +275,22 @@ YAML-backed keys continue to use their configured policy.
 Opening Launch variables issues a one-shot `variables` request through the authenticated loopback dashboard. Its session has the same authority as Admin. The request accepts one resource in the active profile and excludes preview and peer resources. Without `env.public`, all declared launch names are visible except `env.private`. With both lists, visibility is the set difference. An empty public list masks everything. Rules match exact names, so list aliases and URLs containing passwords separately. Supplying a masked name in `task` returns only that value. Implicit system keys and substitution-only variables are inaccessible. The panel clears a revealed value after 30 seconds, on collapse or when the resource context changes. Never persist these replies or send them through activity history.
 
 A log subscription follows the latest 100 lines. Positive `log_offset` values request a single older page without replacing the subscription. Offsets count lines from the end and fit in an unsigned 16-bit integer. The boundary line guards against a moving tail. The dashboard preserves the viewport on prepend and resets on loss of overlap. Each returned line is limited to 4096 characters.
+
+## Portal
+
+`ws portal` dispatches before workspace discovery. The [Portal application](src/application/portal/)
+serves a separate embedded React entry point. Personal and organization servers
+use different state directories, identities and listeners. A paired organization
+receives only its own credential. Workspace IDs scope operations and subscriptions.
+
+[Authorization](src/libs/authorization/src/) resolves grants with explicit deny
+precedence. [Operation rules](src/libs/portal/src/) control confirmation and approval.
+The engine validates the selected profile, revision and targets at execution.
+Local requests share the workspace lock and execution cases with the CLI.
+Direct API peers enforce their own grants. Outbound agents accept structured
+commands for one registered workspace.
+
+[Storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL.
+Authenticated encryption binds each value to its record kind and ID. The
+in-memory scheduler assumes one active server per database. Pending commands
+are never replayed after restart. See [operations](docs/portal/operations.md).

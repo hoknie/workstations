@@ -1,0 +1,9 @@
+version: 1
+organization: Workstation
+workspaces: []
+intervals:
+  active: 2
+  background: 15
+  heartbeat: 10
+  offline: 30
+  reconnect: 60

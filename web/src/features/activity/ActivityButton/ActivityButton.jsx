@@ -6,7 +6,7 @@ import { t } from "#i18n";
 import { formatTitle } from "#model/operation";
 
 export function ActivityButton({ items, open }) {
-  const label = t("Activity history");
+  const label = t("common.activityHistory");
   const title = items.length
     ? label + "\n" + formatTitle(items[0].title)
     : label;

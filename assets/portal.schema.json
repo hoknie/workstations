@@ -1,0 +1,293 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workstation Portal",
+  "type": "object",
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "organization": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "public_url": {
+      "type": "string"
+    },
+    "trusted_proxy": {
+      "type": "string"
+    },
+    "database": {
+      "type": "string",
+      "pattern": "^(env|file):.+"
+    },
+    "tls": {
+      "type": "object",
+      "required": [
+        "cert",
+        "key"
+      ],
+      "properties": {
+        "cert": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      }
+    },
+    "oidc": {
+      "type": "object",
+      "required": [
+        "issuer",
+        "client_id"
+      ]
+    },
+    "sessions": {
+      "type": "object",
+      "properties": {
+        "lifetime": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "idle": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "reauth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "invitation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        }
+      },
+      "additionalProperties": false
+    },
+    "backups": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "keep": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "interval": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "s3": {
+          "type": "object",
+          "required": [
+            "url",
+            "region",
+            "access_key",
+            "secret_key"
+          ]
+        }
+      }
+    },
+    "environments": {
+      "type": "object"
+    },
+    "approvals": {
+      "type": "object"
+    },
+    "retention": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "output": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "notifications": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "approvals": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "audit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        }
+      },
+      "additionalProperties": false
+    },
+    "notifications": {
+      "type": "object"
+    },
+    "users": {
+      "type": "array"
+    },
+    "groups": {
+      "type": "array"
+    },
+    "roles": {
+      "type": "array"
+    },
+    "cache_ttl": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 31536000
+    },
+    "queue_ttl": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 31536000
+    },
+    "max_history": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 31536000
+    },
+    "intervals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "background": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "heartbeat": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "offline": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "reconnect": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        }
+      }
+    },
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "path"
+            ]
+          },
+          {
+            "required": [
+              "url",
+              "token"
+            ]
+          }
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "environment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "platform": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "criticality": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "approval": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "bulk": {
+            "type": "boolean"
+          },
+          "actions": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "workspace_edit": {
+      "type": "boolean"
+    },
+    "api_docs": {
+      "type": "boolean"
+    }
+  }
+}

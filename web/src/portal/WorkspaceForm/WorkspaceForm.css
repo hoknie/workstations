@@ -1,0 +1,40 @@
+.workspaceForm .pt-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  align-items: start;
+  gap: var(--space-14);
+}
+.workspaceForm > .controls {
+  border-top: var(--border);
+  padding-top: var(--space-14);
+  justify-content: flex-end;
+}
+.workspaceForm .pt-field > input:not([type="hidden"]),
+.workspaceColor input {
+  height: var(--select-height);
+  min-width: 0;
+}
+.workspaceForm small {
+  color: var(--sub);
+  font-weight: normal;
+}
+.workspaceColor {
+  display: grid;
+  grid-template-columns: var(--select-height) minmax(0, 1fr);
+  gap: var(--space-8);
+}
+.workspaceForm .workspaceColor input[type="color"] {
+  padding: var(--space-4);
+  cursor: pointer;
+}
+.workspaceForm .multiPicker .pickerMenu {
+  inset: auto 0 calc(100% + var(--space-5));
+}
+.workspaceForm .pickerMenu [role="listbox"] {
+  max-height: min(180px, 24dvh);
+}
+@media (max-width: 580px), (max-height: 660px) {
+  .workspaceForm .pickerMenu {
+    position: static;
+    margin-top: var(--space-5);
+  }
+}

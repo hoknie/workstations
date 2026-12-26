@@ -1,4 +1,4 @@
-use super::{access::Access, permissions::operation, report::Report, session::Session};
+use super::{access::Access, report::Report, session::Session};
 use anyhow::{Context, Result, bail, ensure};
 use infrastructure::peer::PeerSnapshot;
 use infrastructure::{
@@ -7,10 +7,10 @@ use infrastructure::{
 };
 use serde_json::{Value, json};
 
-use workspaces::Diagnostic;
+use workspaces::{Diagnostic, Operation as Op};
 use workspaces::{Workspace, fields, storage::selection::SelectionStore, strings, text};
 
-pub(super) fn execute_locked(
+pub(crate) fn execute_locked(
     station: &mut ApplicationState,
     profile: &str,
     action: &str,
@@ -19,32 +19,36 @@ pub(super) fn execute_locked(
     access: Access<'_>,
     log_offset: u16,
 ) -> Result<Value> {
-    let (binding, peer) = match access {
-        Access::Local(binding) => (binding, None),
-        Access::Peer(instance) => (None, Some(instance)),
+    let (binding, peer, startable) = match access {
+        Access::Local(binding) => (binding, None, None),
+        Access::Peer(instance) => (None, Some(instance), None),
+        Access::Portal(binding, permitted) => (binding, None, Some(permitted)),
     };
-    let observing = action == "observe";
-    let action = if observing { "status" } else { action };
+    let requested = action
+        .parse::<Op>()
+        .map_err(|_| Diagnostic::unknown_action())?;
+    let observing = requested == Op::Observe;
+    let action = if observing { Op::Status } else { requested };
     match action {
-        "status" | "down" | "profile" | "inspect" | "placement" => {
+        Op::Status | Op::Down | Op::Profile | Op::Inspect | Op::Placement => {
             ensure!(names.is_empty(), Diagnostic::unexpected_resources())
         }
-        "logs" | "action" | "bind" | "variables" | "runtime" => {
+        Op::Logs | Op::Action | Op::Bind | Op::Variables | Op::Runtime => {
             ensure!(names.len() == 1, Diagnostic::expected_resource())
         }
-        "up" | "restart" | "stop" => {}
-        "up_only" | "restart_only" | "force_stop" => ensure!(
+        Op::Up | Op::Restart | Op::Stop => {}
+        Op::UpOnly | Op::RestartOnly | Op::ForceStop => ensure!(
             peer.is_none() && !names.is_empty(),
             Diagnostic::invalid_request()
         ),
         _ => bail!(Diagnostic::unknown_action()),
     }
     ensure!(
-        (action == "bind") == binding.is_some(),
+        (action == Op::Bind) == binding.is_some(),
         Diagnostic::invalid_binding()
     );
     ensure!(
-        action == "variables" || (action == "action") == task.is_some(),
+        action == Op::Variables || (action == Op::Action) == task.is_some(),
         Diagnostic::invalid_task()
     );
     let mut selection = station.store.load()?;
@@ -55,7 +59,19 @@ pub(super) fn execute_locked(
         selection.bind(profile, name, binding);
     }
     let mut ws = Workspace::selected(doc, profile, &station.mode, &selection)?;
-    if matches!(action, "up_only" | "restart_only") {
+    if !observing && let Some(startable) = startable {
+        // An operator may use an existing prerequisite without permission to start it.
+        // Compose must never start unapproved dependencies on the operator's behalf.
+        for r in ws.resources.values_mut() {
+            if !names.contains(&r.name) && !startable.contains(&r.name) {
+                r.placement.readonly = true;
+            }
+            if r.placement.method == "compose" {
+                r.placement.control["include_dependencies"] = json!(false);
+            }
+        }
+    }
+    if matches!(action, Op::UpOnly | Op::RestartOnly) {
         for name in names {
             let id = ws.get(name)?.name.clone();
             let resource = ws
@@ -73,7 +89,7 @@ pub(super) fn execute_locked(
         ensure!(
             ws.resources.get(id).is_some_and(|r| !r.placement.remote
                 && r.placement.method != "command"
-                && r.permits(operation(action))),
+                && r.permits(action.permission().as_ref())),
             Diagnostic::access_denied()
         );
         // A grant covers one resource only. Dependencies must already be running.
@@ -85,7 +101,7 @@ pub(super) fn execute_locked(
             }
         }
     }
-    if matches!(action, "variables" | "runtime") {
+    if matches!(action, Op::Variables | Op::Runtime) {
         ensure!(
             !station.preview && profile == station.profile,
             Diagnostic::access_denied()
@@ -95,7 +111,7 @@ pub(super) fn execute_locked(
             Diagnostic::access_denied()
         );
     }
-    if action == "placement" {
+    if action == Op::Placement {
         // Resolve bindings without probing endpoints or changing the saved selection.
         let resources = ws
             .resources
@@ -115,14 +131,14 @@ pub(super) fn execute_locked(
     } else {
         profile
     };
-    if matches!(action, "bind" | "profile")
-        || (!observing && action == "status" && selection.profile != remembered)
+    if matches!(action, Op::Bind | Op::Profile)
+        || (!observing && action == Op::Status && selection.profile != remembered)
     {
         selection.profile = remembered.into();
         station.store.save(selection)?;
         station.profile = profile.into();
     }
-    if action == "profile" {
+    if action == Op::Profile {
         return Ok(
             json!({"output":format!("Profile - {}",if profile.is_empty(){"default"}else{profile})}),
         );
@@ -179,16 +195,17 @@ pub(super) fn execute_locked(
             Diagnostic::access_denied()
         );
     } else if let [name] = names
-        && matches!(action, "up" | "stop" | "restart" | "logs")
+        && matches!(action, Op::Up | Op::Stop | Op::Restart | Op::Logs)
         && let Ok(r) = ws.get(name)
         && r.placement.remote
     {
         ensure!(
-            !station.preview && r.permits_remote(base.doc, operation(action)),
-            Diagnostic::operation_denied(action).at(name)
+            !station.preview && r.permits_remote(base.doc, action.permission().as_ref()),
+            Diagnostic::operation_denied(action.as_ref()).at(name)
         );
-        let result = infrastructure::peer::operate(&base, r, operation(action), log_offset)?;
-        if action == "logs" {
+        let result =
+            infrastructure::peer::operate(&base, r, action.permission().as_ref(), log_offset)?;
+        if action == Op::Logs {
             return Ok(result);
         }
         let mut report = Report::default();
@@ -197,11 +214,13 @@ pub(super) fn execute_locked(
     }
     let peers = if peer.is_some()
         || station.preview
-        || matches!(action, "inspect" | "stop" | "force_stop" | "down" | "logs")
-    {
+        || matches!(
+            action,
+            Op::Inspect | Op::Stop | Op::ForceStop | Op::Down | Op::Logs
+        ) {
         PeerSnapshot::default()
     } else {
-        let targets = if matches!(action, "status" | "bind") {
+        let targets = if matches!(action, Op::Status | Op::Bind) {
             ws.resources.keys().cloned().collect()
         } else {
             let roots = if names.is_empty() {
@@ -230,7 +249,7 @@ pub(super) fn execute_locked(
         station,
         public,
     };
-    if action == "runtime" {
+    if action == Op::Runtime {
         let resource = ws.get(&names[0])?;
         ensure!(
             matches!(resource.placement.method.as_str(), "local" | "compose"),
@@ -238,15 +257,25 @@ pub(super) fn execute_locked(
         );
         return context.runtime(resource)?.details();
     }
-    if action == "variables" {
+    if action == Op::Variables {
         return context.variables(ws.get(&names[0])?, task);
     }
-    if action == "inspect" {
+    if action == Op::Inspect {
         return context.publication();
     }
-    if matches!(action, "bind" | "status") {
-        return Ok(context.status(profile));
+    if matches!(action, Op::Bind | Op::Status) {
+        let mut status = context.status(profile);
+        if observing && startable.is_some() {
+            for row in status["services"].as_array_mut().into_iter().flatten() {
+                let r = ws.get(text(&row["name"]))?;
+                let tasks = &r.placement.control["actions"];
+                for task in row["actions"].as_array_mut().into_iter().flatten() {
+                    task["operation"] = tasks[text(&task["id"])]["operation"].clone();
+                }
+            }
+        }
+        return Ok(status);
     }
     ensure!(!station.preview, Diagnostic::preview_read_only());
-    context.run(action, names, task, log_offset)
+    context.run(action.as_ref(), names, task, log_offset)
 }

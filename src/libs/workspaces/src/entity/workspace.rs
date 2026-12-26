@@ -4,11 +4,13 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::validation::{KINDS, METHODS, check_scope, dependencies, id};
+use super::validation::{check_scope, dependencies, id};
 pub use super::{
     validation::validate,
     values::{fields, items, merge, strings, text},
 };
+use crate::{ControlMethod, ResourceKind};
+use strum::VariantArray;
 
 pub struct Workspace {
     pub resources: BTreeMap<String, Resource>,
@@ -36,7 +38,8 @@ impl Workspace {
             .as_str()
             .unwrap_or(text(&doc["scopes"]["default"]));
         let mut resources = BTreeMap::new();
-        for kind in KINDS {
+        for category in ResourceKind::VARIANTS {
+            let kind = category.as_ref();
             for (key, r) in fields(&doc[kind]) {
                 let o = &p["overrides"][kind][key];
                 let name = id(kind, key);
@@ -53,7 +56,11 @@ impl Workspace {
                 let location = &doc["scopes"]["registry"][scope];
                 let remote = location["type"] != "local";
                 let c = &r["control"];
-                let available: Vec<_> = METHODS.into_iter().filter(|m| !c[*m].is_null()).collect();
+                let available: Vec<_> = ControlMethod::VARIANTS
+                    .iter()
+                    .map(AsRef::as_ref)
+                    .filter(|m| !c[*m].is_null())
+                    .collect();
                 let profile_method = o["control"]
                     .as_str()
                     .or(c["default"].as_str())
@@ -71,7 +78,7 @@ impl Workspace {
                 if let Some(reference) = c[method]["ref"].as_str() {
                     control = doc["compose"][reference].clone()
                 }
-                if method == "command" {
+                if method == ControlMethod::Command.as_ref() {
                     control["run"] = c[method].clone()
                 } else {
                     merge(&mut control, c[method].clone())

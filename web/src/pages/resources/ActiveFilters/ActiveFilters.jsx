@@ -55,7 +55,7 @@ export function ActiveFilters({
       )}
       {showReset && (
         <button className="link" onClick={reset}>
-          {t("Reset filters")}
+          {t("resources.resetFilters")}
         </button>
       )}
     </div>

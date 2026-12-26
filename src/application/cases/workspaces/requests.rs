@@ -15,11 +15,10 @@ pub fn execute(
     binding: Option<Binding>,
     log_offset: u16,
 ) -> Result<Value> {
-    let _lock = if action == "observe"
-        || matches!(
-            action,
-            "logs" | "inspect" | "placement" | "variables" | "runtime"
-        ) {
+    let _lock = if action
+        .parse::<workspaces::Operation>()
+        .is_ok_and(workspaces::Operation::is_read)
+    {
         None
     } else {
         station.lock()?
@@ -40,6 +39,10 @@ pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> R
     ensure!(station.profile == from, Diagnostic::profile_changed());
     ensure!(from != to, Diagnostic::profile_selected());
     let _lock = station.lock()?;
+    switch_locked(station, from, to)
+}
+
+pub(crate) fn switch_locked(station: &mut ApplicationState, from: &str, to: &str) -> Result<Value> {
     // Resolve the destination, including manual bindings, before stopping anything.
     Workspace::selected(&station.config, to, &station.mode, &station.store.load()?)?;
     let stopped = execute_locked(station, from, "down", &[], None, Access::Local(None), 0)
@@ -66,9 +69,12 @@ pub fn peer_operation(
         action,
         instance,
         log_offset,
+        expected_profile,
     } = request;
     ensure!(
-        matches!(action.as_str(), "logs" | "start" | "stop" | "restart")
+        action
+            .parse::<workspaces::Operation>()
+            .is_ok_and(workspaces::Operation::is_peer)
             && (log_offset == 0 || action == "logs"),
         Diagnostic::access_denied()
     );
@@ -79,6 +85,12 @@ pub fn peer_operation(
     };
     let grants = crate::cases::servers::authorize(station, token)?
         .ok_or_else(|| anyhow::anyhow!(Diagnostic::access_denied()))?;
+    ensure!(
+        expected_profile
+            .as_ref()
+            .is_none_or(|profile| *profile == station.profile),
+        Diagnostic::access_denied()
+    );
     ensure!(
         grants.get(&resource).is_some_and(|g| g.contains(&action)),
         Diagnostic::access_denied()

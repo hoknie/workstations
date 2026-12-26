@@ -19,6 +19,7 @@ use super::{
 };
 
 pub async fn run() -> Result<()> {
+    let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error)
@@ -33,6 +34,15 @@ pub async fn run() -> Result<()> {
         Cli::command().print_help()?;
         return Ok(());
     };
+    if let Command::Portal(options) = command {
+        ensure!(
+            !cli.workspace.example
+                && cli.workspace.profile.is_none()
+                && cli.workspace.vars.is_empty(),
+            "workspace flags cannot be used with portal"
+        );
+        return crate::portal::run(options, cli.workspace.config, cli.json).await;
+    }
     let format = match &command {
         Command::Status {
             format: Some(value),
@@ -192,7 +202,7 @@ pub async fn run() -> Result<()> {
             )
             .await;
         }
-        Command::Config(ConfigCommand::Sync { .. }) => unreachable!(),
+        Command::Portal(_) | Command::Config(ConfigCommand::Sync { .. }) => unreachable!(),
         Command::Status { .. } => ("observe", vec![]),
         Command::Profile(action) => {
             return super::selections::profile(&mut station, action, cli.json);

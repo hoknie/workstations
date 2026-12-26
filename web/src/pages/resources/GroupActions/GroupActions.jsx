@@ -12,15 +12,15 @@ export function GroupActions({ workspace, members, scope = "selection" }) {
   const titles =
     scope === "stack"
       ? {
-          up: t("Start stack"),
-          restart: t("Restart stack"),
-          stop: t("Stop stack"),
+          up: t("resources.startStack"),
+          restart: t("resources.restartStack"),
+          stop: t("resources.stopStack"),
         }
       : scope === "group"
         ? {
-            up: t("Start group"),
-            restart: t("Restart group"),
-            stop: t("Stop group"),
+            up: t("resources.startGroup"),
+            restart: t("resources.restartGroup"),
+            stop: t("resources.stopGroup"),
           }
         : null;
   return [
@@ -38,6 +38,12 @@ export function GroupActions({ workspace, members, scope = "selection" }) {
     );
     return (
       <ResourceAction
+        aria-label={
+          (titles ? titles[action] : t(labels[action])) +
+          " (" +
+          targets.length +
+          ")"
+        }
         key={action}
         workspace={workspace}
         action={action}
@@ -47,7 +53,15 @@ export function GroupActions({ workspace, members, scope = "selection" }) {
         className={titles && action === "up" ? "primary" : undefined}
       >
         <Icon />
-        {titles ? titles[action] : t(labels[action])} ({targets.length})
+        {titles ? (
+          <>
+            <span className="actionLong">{titles[action]}</span>
+            <span className="actionShort">{t(labels[action])}</span>
+          </>
+        ) : (
+          t(labels[action])
+        )}{" "}
+        ({targets.length})
       </ResourceAction>
     );
   });

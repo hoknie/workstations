@@ -18,7 +18,7 @@ test("visible strings cannot bypass translation in JSX, accessibility labels or 
   for (const code of [
     "<button>Start now</button>",
     '<button>{"Start"}</button>',
-    '<p>{ready ? t("Done") : "Waiting"}</p>',
+    '<p>{ready ? t("state.done") : "Waiting"}</p>',
     '<p>{ready && "Ready"}</p>',
     "<span>{`Stop ${resource}`}</span>",
     'const hint="Missing"; <Drawer title={hint}/>',
@@ -41,14 +41,14 @@ test("missing translations report each language even when all catalogs lack a ke
     "t('New key')",
     't("")',
     "t(`New key`)",
-    't(active ? "Done" : "New key")',
+    't(active ? "state.done" : "New key")',
     'translate(lang,"New key")',
     'setNotice("New key")',
     'const label="New key"; t(label)',
   ]) {
     const errors = await check(code);
-    assert.equal(errors.length, 3, code);
-    for (const lang of ["es", "ru", "zh"])
+    assert.equal(errors.length, 4, code);
+    for (const lang of ["en", "es", "ru", "zh"])
       assert.ok(
         errors.some((e) => e.message.includes(lang + " translation")),
         code,
@@ -60,11 +60,11 @@ test("missing translations report each language even when all catalogs lack a ke
 test("translations, identifiers, technical names and raw output remain valid", async () => {
   assert.deepEqual(
     await check(`
- const title=t("Environment") + " - " + row.name;
- <button className="start" title={title} aria-label={t("Start")} onClick={()=>run("up")}>
- {ready ? t("Done") : t("Error")} - {row.name} <code>{output}</code> API
+ const title=t("common.environment") + " - " + row.name;
+ <button className="start" title={title} aria-label={t("common.start")} onClick={()=>run("up")}>
+ {ready ? t("state.done") : t("state.error")} - {row.name} <code>{output}</code> API
  </button>;
- window.prompt(t("Copy the address"), address);
+ window.prompt(t("resources.copyTheAddress"), address);
  `),
     [],
   );

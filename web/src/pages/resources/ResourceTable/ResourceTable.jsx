@@ -36,15 +36,15 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                     rows={rows}
                     checked={checked}
                     toggle={toggle}
-                    title={t("Select all") + " - " + t(title)}
+                    title={t("resources.selectAll") + " - " + t(title)}
                   />
                 )}
                 {t(title)} <small>{rows.length}</small>
               </div>
-              <span>{t("Status")}</span>
-              <span>{t("Environment")}</span>
-              <span>{t("Connections")}</span>
-              <span>{data.preview ? "" : t("Actions")}</span>
+              <span>{t("common.status")}</span>
+              <span>{t("common.environment")}</span>
+              <span>{t("resources.connections")}</span>
+              <span>{data.preview ? "" : t("common.actions")}</span>
             </div>
             {rows.map((s) => {
               const Icon = iconFor(s.icon, kind === "app" ? Box : Layers);
@@ -66,14 +66,15 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                         rows={[s]}
                         checked={checked}
                         toggle={toggle}
-                        title={t("Select") + " " + s.name}
+                        title={t("resources.select") + " " + s.name}
                       />
                     )}
                     <button
                       className="name"
                       onClick={() => inspect(s.name)}
                       title={
-                        s.description || t("Open resource") + " - " + s.name
+                        s.description ||
+                        t("resources.openResource") + " - " + s.name
                       }
                     >
                       <b>
@@ -123,10 +124,10 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                       onClick={() => inspect(s.name)}
                       title={
                         ["local", "compose"].includes(s.control)
-                          ? t("Runtime details and commands")
-                          : t("Details")
+                          ? t("resources.runtimeDetailsAndCommands")
+                          : t("common.details")
                       }
-                      aria-label={t("Details") + " - " + s.name}
+                      aria-label={t("common.details") + " - " + s.name}
                     >
                       <Info />
                     </button>

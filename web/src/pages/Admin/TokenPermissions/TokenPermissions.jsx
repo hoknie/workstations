@@ -22,16 +22,12 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
     <section className="tokenPermissions">
       <h2>
         <ShieldCheck />
-        {t("Resource permissions")}
+        {t("sharing.resourcePermissions")}
       </h2>
-      <p>
-        {t(
-          "All tokens can read status and endpoints. Select additional permissions for each resource.",
-        )}
-      </p>
+      <p>{t("sharing.scopeHint")}</p>
       <div className="tokenHeading">
         <strong>
-          {t("Named tokens")} (
+          {t("sharing.namedTokens")} (
           {Object.values(tokens).filter((e) => e.issued).length})
         </strong>
         <button
@@ -41,19 +37,19 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
           onClick={() => setDialog({ id: "" })}
         >
           <KeyRound />
-          {t("New token")}
+          {t("sharing.newToken")}
         </button>
       </div>
       <div className="tokenList">
         {!Object.keys(tokens).length && (
-          <small>{t("No named tokens on this server")}</small>
+          <small>{t("sharing.noNamedTokensOnThisServer")}</small>
         )}
         {Object.entries(tokens).map(([id, entry]) => (
           <div className="tokenRow" key={id}>
             <button
               className="tokenEdit"
               aria-haspopup="dialog"
-              title={t("Resource permissions")}
+              title={t("sharing.resourcePermissions")}
               disabled={locked}
               onClick={() => setDialog({ id })}
             >
@@ -61,16 +57,20 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
               <span>
                 <strong>{id}</strong>
                 <small>
-                  {entry.issued ? <Expiry entry={entry} /> : t("Not issued")}
+                  {entry.issued ? (
+                    <Expiry entry={entry} />
+                  ) : (
+                    t("sharing.notIssued")
+                  )}
                 </small>
               </span>
               <small className={entry.active ? "tokenActive" : ""}>
                 {entry.yaml && (
                   <ShieldCheck
-                    aria-label={t("Permissions are managed in YAML.")}
+                    aria-label={t("sharing.permissionsAreManagedInYaml")}
                   />
                 )}
-                {entry.active ? t("Active") : t("Inactive")}
+                {entry.active ? t("sharing.active") : t("sharing.inactive")}
               </small>
               <ChevronRight />
             </button>
@@ -81,7 +81,7 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
         <Drawer
           centered
           close={close}
-          title={id ? t("Resource permissions") : t("New token")}
+          title={id ? t("sharing.resourcePermissions") : t("sharing.newToken")}
         >
           {error && <p role="alert">{serverMessage(error)}</p>}
           <GrantEditor

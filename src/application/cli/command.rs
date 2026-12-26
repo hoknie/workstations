@@ -10,6 +10,8 @@ use super::{
 
 #[derive(Subcommand)]
 pub(super) enum Command {
+    /// Manage personal workspaces and organization portals
+    Portal(crate::portal::Options),
     /// Create workspace.yaml if missing and initialize configured environment values
     Init {
         /// Target ~/.config/workstation/workspace.yaml instead of ./workspace.yaml

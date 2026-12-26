@@ -1,0 +1,9 @@
+version: 1
+organization: Team
+host: 0.0.0.0
+port: 7321
+public_url: https://localhost:7321
+tls:
+  cert: /etc/portal/tls/cert.pem
+  key: /etc/portal/tls/key.pem
+workspaces: []

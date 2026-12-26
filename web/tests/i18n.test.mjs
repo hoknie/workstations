@@ -11,7 +11,9 @@ import {
   switchLanguage,
   t,
   translate,
+  wireKeys,
 } from "#i18n";
+import en from "#i18n/en";
 import es from "#i18n/es";
 import { messages } from "#i18n/messages";
 import ru from "#i18n/ru";
@@ -27,16 +29,13 @@ test("the dashboard defaults to English and supports four languages", () => {
   assert.deepEqual(Object.keys(languages), ["en", "es", "zh", "ru"]);
   for (const value of [undefined, null, "constructor", "fr"])
     assert.equal(languageFor(value), "en");
-  assert.equal(translate("en", "Resources"), "Resources");
-  assert.equal(translate("es", "Resources"), "Recursos");
-  assert.equal(translate("zh", "Resources"), "\u8d44\u6e90");
+  assert.equal(translate("en", "common.resources"), "Resources");
+  assert.equal(translate("es", "common.resources"), "Recursos");
+  assert.equal(translate("zh", "common.resources"), "资源");
+  assert.equal(translate("ru", "common.resources"), "Ресурсы");
   assert.equal(
-    translate("ru", "Resources"),
-    "\u0420\u0435\u0441\u0443\u0440\u0441\u044b",
-  );
-  assert.equal(
-    translate("zh", "{count} of {total} running", { count: 2, total: 7 }),
-    "\u5171 7 \u4e2a\uff0c\u8fd0\u884c\u4e2d 2 \u4e2a",
+    translate("zh", "resources.countOfTotalRunning", { count: 2, total: 7 }),
+    "共 7 个，运行中 2 个",
   );
   assert.equal(translate("ru", "custom output"), "custom output");
 });
@@ -50,49 +49,13 @@ test("catalogs cover UI messages and preserve interpolation fields", () => {
     ...Object.values(labels),
     ...Object.values(actions),
     ...Object.values(messages),
-    ...Object.keys(filters),
+    ...Object.keys(filters).map((key) => wireKeys[key]),
+    ...Object.values(wireKeys),
     ...Object.values(groups),
     ...Object.values(methods).filter(
       (key) => !["API", "Compose"].includes(key),
     ),
-    "Resources",
-    "Map",
-    "Environments",
-    "Admin",
-    "development",
-    "production",
-    "start denied",
-    "stop denied",
-    "restart denied",
-    "logs denied",
-    "exec denied",
-    "started",
-    "completed",
-    "available",
-    "Reopen the link from the terminal",
-    "Connection lost. Reconnecting...",
-    "No connection to Workstation",
-    "Error details were not saved.",
-    "Refreshing",
-    "Updating binding",
-    "Binding applied",
-    "Profile settings restored",
-    "Copy the token manually",
-    "Copied",
-    "Copy failed",
-    "Wait for the command to finish",
-    "TRACE",
-    "DEBUG",
-    "INFO",
-    "NOTICE",
-    "WARN",
-    "WARNING",
-    "ERROR",
-    "FATAL",
-    "PANIC",
-    "Error",
-    "Done",
-    "In progress...",
+    ...Object.keys(en),
   ]);
   const catalogs = { es, zh, ru };
   assert.deepEqual(Object.keys(languages), ["en", ...Object.keys(catalogs)]);
@@ -108,7 +71,8 @@ test("catalogs cover UI messages and preserve interpolation fields", () => {
     "Variable",
   ]);
   for (const key of keys) {
-    assert.ok(key.trim(), "Blank English source key");
+    assert.match(key, /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/);
+    assert.ok(en[key]?.trim(), "Missing English translation " + key);
     for (const [language, catalog] of Object.entries(catalogs)) {
       const value = catalog[key];
       const location = language + " / " + key;
@@ -118,11 +82,11 @@ test("catalogs cover UI messages and preserve interpolation fields", () => {
           value.trim(),
         "Missing translation " + location,
       );
-      if (language !== "es" || !sharedSpanish.has(key))
-        assert.notEqual(value.trim(), key, "Untranslated key " + location);
+      if (language !== "es" || !sharedSpanish.has(en[key]))
+        assert.notEqual(value.trim(), en[key], "Untranslated key " + location);
       assert.deepEqual(
         fields(value),
-        fields(key),
+        fields(en[key]),
         "Placeholder mismatch " + location,
       );
     }
@@ -182,13 +146,13 @@ test("diagnostics and history retranslate from codes without parsing command out
       switchLanguage(lang);
       assert.equal(
         serverMessage(error),
-        t("Failed to start the new stack") +
+        t("diagnostic.stackStartFailed") +
           ": i:db: " +
-          t("missing workspace {path}", cause.params),
+          t("diagnostic.missingWorkspace", cause.params),
       );
       assert.equal(
         serverMessage({ code: "constructor", params: {} }),
-        t("Execution failed"),
+        t("diagnostic.executionFailed"),
       );
       assert.equal(
         serverMessage("worker: start denied"),
@@ -200,19 +164,19 @@ test("diagnostics and history retranslate from codes without parsing command out
           params: { context: "worker", command: "sh", exit_code: 17 },
         }),
         "worker: " +
-          t("{command} failed ({reason})", {
+          t("diagnostic.commandSignalled", {
             command: "sh",
-            reason: t("exit status") + ": 17",
+            reason: t("common.exitStatus") + ": 17",
           }),
       );
       assert.equal(
-        formatTitle({ key: "Starting", target: "i:db" }),
-        t("Starting") + " - i:db",
+        formatTitle({ key: "state.starting", target: "i:db" }),
+        t("state.starting") + " - i:db",
       );
       assert.equal(formatTitle("Start - i:db"), "Start - i:db");
       assert.equal(
         operationOutput(job),
-        "i:db - " + t("Started") + "\ntask - started",
+        "i:db - " + t("state.started") + "\ntask - started",
       );
       assert.equal(
         operationOutput({ output: "i:db - started" }),

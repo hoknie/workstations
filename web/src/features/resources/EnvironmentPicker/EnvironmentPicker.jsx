@@ -19,14 +19,17 @@ export function EnvironmentPicker({
       counts.set(scope, (counts.get(scope) || 0) + 1);
   }
   const items = [
-    { id: "", name: bindingRow ? profileLabel : t("All environments") },
+    {
+      id: "",
+      name: bindingRow ? profileLabel : t("resources.allEnvironments"),
+    },
     ...(data.scopes ?? []).map((item) => ({ ...item, detail: meta(item) })),
   ];
   function meta(item) {
     if (!bindingRow) return "(" + (counts.get(item.id) || 0) + ")";
     return [
-      (item.read_only || item.type !== "local") && t("Read only"),
-      item.id === bindingRow.scope && t("Current"),
+      (item.read_only || item.type !== "local") && t("common.readOnly"),
+      item.id === bindingRow.scope && t("common.current"),
     ]
       .filter(Boolean)
       .join(" - ");
@@ -34,8 +37,8 @@ export function EnvironmentPicker({
   return (
     <SearchPicker
       icon={Globe}
-      label={t("Environment")}
-      searchLabel={t("Search by environment name or ID")}
+      label={t("common.environment")}
+      searchLabel={t("resources.searchByEnvironmentNameOrId")}
       items={items}
       value={value}
       disabled={disabled}

@@ -617,6 +617,10 @@ for (const width of [390, 652, 810, 1280]) {
             .boundingBox();
           expect(menu.x).toBeGreaterThanOrEqual(0);
           expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+          // The bounding box alone includes content clipped by a scrolling ancestor.
+          await expect(
+            page.locator(".profileSwitcher .pickerMenu"),
+          ).toBeInViewport({ ratio: 0.99 });
           await search.fill("  FiLe 28 ");
           await expect(results).toHaveCount(1);
           await results.click();

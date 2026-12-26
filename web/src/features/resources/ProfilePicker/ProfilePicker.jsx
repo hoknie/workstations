@@ -23,22 +23,24 @@ export function ProfilePicker({
       onSelect={onSelect}
       disabled={disabled}
       icon={switcher ? Layers : undefined}
-      label={switcher ? t("Profile") : t("Profiles")}
-      searchLabel={t("Search by profile name or ID")}
+      label={switcher ? t("common.profile") : t("common.profiles")}
+      searchLabel={t("resources.searchByProfileNameOrId")}
       className={switcher ? "profilePreview profileSwitcher" : "profilePreview"}
       triggerClass="profileTrigger"
       formatValue={({ name, id }) => (
         <>
           {name || id}
           {!switcher && name && id && name !== id ? " (" + id + ")" : ""}
-          {!switcher && id === active ? " - " + t("Active profile") : ""}
-          {id && id === defaultId ? " - " + t("Default") : ""}
+          {!switcher && id === active ? " - " + t("common.activeProfile") : ""}
+          {!switcher && id && id === defaultId
+            ? " - " + t("common.default")
+            : ""}
         </>
       )}
       renderMeta={({ id }) => (
         <>
-          {id === active && <small>{t("Active profile")}</small>}
-          {id && id === defaultId && <small>{t("Default")}</small>}
+          {id === active && <small>{t("common.activeProfile")}</small>}
+          {id && id === defaultId && <small>{t("common.default")}</small>}
         </>
       )}
     />

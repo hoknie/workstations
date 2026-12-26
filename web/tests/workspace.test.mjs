@@ -199,11 +199,11 @@ test("CPU usage distinguishes idle and missing readings and supports multiple co
 
 test("process memory scales RSS and follows the dashboard language", () => {
   assert.equal(formatMemory("0", "en"), "0 KB");
-  assert.equal(formatMemory("512", "ru"), "512 \u041a\u0411");
+  assert.equal(formatMemory("512", "ru"), "512 КБ");
   assert.equal(formatMemory("1024", "en"), "1 MB");
-  assert.equal(formatMemory("1536", "ru"), "1,5 \u041c\u0411");
+  assert.equal(formatMemory("1536", "ru"), "1,5 МБ");
   assert.equal(formatMemory("1048576", "en"), "1 GB");
-  assert.equal(formatMemory("1572864", "ru"), "1,5 \u0413\u0411");
+  assert.equal(formatMemory("1572864", "ru"), "1,5 ГБ");
   for (const missing of [null, "", "-", "-1"])
     assert.equal(formatMemory(missing), null);
 });

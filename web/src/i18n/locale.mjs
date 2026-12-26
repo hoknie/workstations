@@ -1,3 +1,4 @@
+import en from "./en.mjs";
 import es from "./es.mjs";
 import { formatMessage } from "./messages.mjs";
 import ru from "./ru.mjs";
@@ -5,11 +6,11 @@ import zh from "./zh.mjs";
 
 export const languages = {
   en: "English",
-  es: "Espa\u00f1ol",
-  zh: "\u7b80\u4f53\u4e2d\u6587",
-  ru: "\u0420\u0443\u0441\u0441\u043a\u0438\u0439",
+  es: "Español",
+  zh: "简体中文",
+  ru: "Русский",
 };
-const catalogs = { en: {}, es, zh, ru };
+const catalogs = { en, es, zh, ru };
 const storageKey = "ws.language";
 
 export function languageFor(value) {
@@ -68,9 +69,46 @@ export function switchLanguage(value) {
   updateLanguage(next);
 }
 
+// Stable API values, log levels and saved filter names are independent of UI copy.
+export const wireKeys = {
+  All: "common.all",
+  Running: "state.running",
+  Stopped: "state.stopped",
+  Problems: "common.problems",
+  development: "common.development",
+  production: "common.production",
+  available: "common.available",
+  started: "common.started",
+  completed: "common.completed",
+  TRACE: "logs.level.trace",
+  DEBUG: "logs.level.debug",
+  INFO: "logs.level.info",
+  NOTICE: "logs.level.notice",
+  WARN: "logs.level.warn",
+  WARNING: "logs.level.warning",
+  ERROR: "logs.level.error",
+  FATAL: "logs.level.fatal",
+  PANIC: "logs.level.panic",
+  "Access denied": "diagnostic.operationDenied",
+  "Workspace busy": "portal.workspaceBusy",
+  "Not found": "common.notFound",
+  "Revision conflict": "common.revisionConflict",
+  "Workspace unavailable": "portal.workspaceUnavailable",
+  "Sign in again to continue.": "portal.signInAgainToContinue",
+  "Sign in required": "portal.signInRequired",
+  "Request refused": "resources.requestRefused",
+  "Operation not permitted": "common.operationNotPermitted",
+  "Error details were not saved.": "common.errorDetailsWereNotSaved",
+};
+
 export function translate(language, key, values) {
   const catalog = catalogs[languageFor(language)];
-  const text = Object.hasOwn(catalog, key) ? catalog[key] : key;
+  const id = Object.hasOwn(wireKeys, key) ? wireKeys[key] : key;
+  const text = Object.hasOwn(catalog, id)
+    ? catalog[id]
+    : Object.hasOwn(en, id)
+      ? en[id]
+      : key;
   if (!values) return text;
   return text.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }

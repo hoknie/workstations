@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { RefreshCw, Waypoints } from "lucide-react";
 
 import { PageMenu, usePage } from "#app/PageMenu";
+import { PortalLink } from "#app/PortalLink";
 
 import { Admin } from "#pages/Admin";
 import { Environments } from "#pages/Environments";
@@ -33,7 +34,7 @@ import "./App.css";
 
 const currentLanguage = () => locale;
 
-export function App({ token }) {
+export function App({ token, portal }) {
   const language = useSyncExternalStore(
     subscribeLanguage,
     currentLanguage,
@@ -43,9 +44,11 @@ export function App({ token }) {
     document.documentElement.lang = language;
   }, [language]);
   // A job already in progress on reload remains accessible in Activity history.
-  const [resumedId] = useState(() => sessionStorage.getItem("ws.resumeJob"));
+  const [resumedId] = useState(() =>
+    portal ? null : sessionStorage.getItem("ws.resumeJob"),
+  );
   const selection = useFilters();
-  const workspace = useWorkspace(token, selection);
+  const workspace = useWorkspace(token, selection, portal);
   const {
     data,
     error,
@@ -60,7 +63,7 @@ export function App({ token }) {
     cancel,
     run,
   } = workspace;
-  const [route, visit] = usePage(setPanel);
+  const [route, visit] = usePage(setPanel, portal);
   const historyItems = useActivity(workspace);
   const bar = (open) => (
     <LiveBar job={job} open={open} cancel={cancel} online={online} />
@@ -74,64 +77,80 @@ export function App({ token }) {
       <main className="loading">
         <div role="status">
           <Waypoints />
-          {serverMessage(error) || t("Connecting to Workstation...")}
+          {serverMessage(error) || t("common.connectingToWorkstation")}
         </div>
-        {error && <button onClick={() => refresh(true)}>{t("Retry")}</button>}
+        {error && (
+          <button onClick={() => refresh(true)}>{t("common.retry")}</button>
+        )}
       </main>
     );
   return (
     <>
       <Confirmation request={workspace.confirmation} />
       <header>
-        <div className="brand">
-          <b>
-            <Waypoints />
-          </b>
-          Workstation
-        </div>
-        <PageMenu view={route.view} resource={route.resource} visit={visit} />
+        {!portal && (
+          <div className="brand">
+            <b>
+              <Waypoints />
+            </b>
+            Workstation
+          </div>
+        )}
+        <PageMenu
+          portal={portal}
+          view={route.view}
+          resource={route.resource}
+          visit={visit}
+        />
         <div className="project">
           <span>/</span>
           {data.workspace || data.target}
         </div>
         {data.mode && <small className="mode">{t(data.mode)}</small>}
-        {data.preview && <span className="demo">{t("Preview")}</span>}
+        {data.preview && <span className="demo">{t("common.preview")}</span>}
         <div className="live" role="status">
           <i className={error ? "red" : pending ? "orange" : "green"} />
           {error
-            ? t("Disconnected")
+            ? t("common.disconnected")
             : pending ||
-              t("Updated at") + " " + data.time.toLocaleTimeString(language)}
+              t("common.updatedAt") +
+                " " +
+                data.time.toLocaleTimeString(language)}
         </div>
-        <div className="headerTools">
-          <LanguageSelector />
-          <ThemeSelector />
-          <ActivityButton
-            items={historyItems}
-            open={() => setPanel(ACTIVITY)}
-          />
-          <button
-            className="icon"
-            onClick={() => refresh(true)}
-            disabled={!!pending}
-            title={t("Refresh")}
-            aria-label={t("Refresh")}
-          >
-            <RefreshCw />
-          </button>
-        </div>
+        {!portal && (
+          <div className="headerTools">
+            {!data.preview && <PortalLink socket={socket} online={online} />}
+            <LanguageSelector />
+            <ThemeSelector />
+            <ActivityButton
+              items={historyItems}
+              open={() => setPanel(ACTIVITY)}
+            />
+            <button
+              className="icon"
+              onClick={() => refresh(true)}
+              disabled={!!pending}
+              title={t("common.refresh")}
+              aria-label={t("common.refresh")}
+            >
+              <RefreshCw />
+            </button>
+          </div>
+        )}
       </header>
       {job?.id !== resumedId && bar(openJob)}
       {route.resource && !selected && (
         <main className="empty">
-          {t("Resource not found")}
-          <button onClick={() => visit(route.view)}>{t("Go back")}</button>
+          {t("common.resourceNotFound")}
+          <button onClick={() => visit(route.view)}>
+            {t("common.goBack")}
+          </button>
         </main>
       )}
       {!route.resource && route.view === "environments" && (
         <Environments workspace={workspace} inspect={inspect} />
       )}
-      {!route.resource && route.view === "admin" && (
+      {!portal && !route.resource && route.view === "admin" && (
         <Admin
           resources={all}
           change={workspace.adminChange}
@@ -174,7 +193,11 @@ export function App({ token }) {
         />
       )}
       {panel === ACTIVITY && (
-        <Drawer wide title={t("Activity history")} close={() => setPanel(null)}>
+        <Drawer
+          wide
+          title={t("common.activityHistory")}
+          close={() => setPanel(null)}
+        >
           {bar(openJob)}
           <ActivityList
             workspace={workspace}
@@ -204,7 +227,9 @@ export function App({ token }) {
               job.names.every((name) =>
                 all.some(
                   (s) =>
-                    s.name === name && s.control !== "api" && can(s, "stop"),
+                    s.name === name &&
+                    s.control !== "api" &&
+                    can(s, portal ? "force_stop" : "stop"),
                 ),
               )
                 ? workspace.forceStop
@@ -228,6 +253,7 @@ export function App({ token }) {
             key={result.id}
             loadEarlier={workspace.loadEarlier}
             result={result}
+            storageKey={portal?.scope}
             run={run}
             disabled={!online}
             inspect={inspect}

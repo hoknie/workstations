@@ -1,9 +1,11 @@
+use crate::cases::servers::ServerAction;
 use crate::handlers::request::workspace::Input;
 use crate::kernel::router::App;
 use anyhow::{Context, Result, ensure};
 use infrastructure::{progress, providers::application_state::ApplicationState};
 use serde_json::Value;
 use workspaces::Diagnostic;
+use workspaces::Operation as Op;
 
 fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
     let profile = match input.profile {
@@ -13,7 +15,7 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         Some(id) => id,
         None => station.profile.clone(),
     };
-    let mut data = if input.action == "switch" {
+    let mut data = if input.action == Op::Switch.as_ref() {
         let next = input
             .next_profile
             .context(Diagnostic::missing_destination())?;
@@ -26,13 +28,13 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         crate::cases::workspaces::execute(
             station,
             &profile,
-            if input.force && input.action == "stop" {
-                "force_stop"
+            if input.force && input.action == Op::Stop.as_ref() {
+                Op::ForceStop.as_ref()
             } else if input.no_deps {
-                if input.action == "restart" {
-                    "restart_only"
+                if input.action == Op::Restart.as_ref() {
+                    Op::RestartOnly.as_ref()
                 } else {
-                    "up_only"
+                    Op::UpOnly.as_ref()
                 }
             } else {
                 &input.action
@@ -68,7 +70,7 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         }
         data.as_object_mut().unwrap().remove("output");
     }
-    if input.action != "logs"
+    if input.action != Op::Logs.as_ref()
         && let Some(s) = data["output"].as_str()
     {
         let start = s.char_indices().rev().nth(23999).map_or(0, |(i, _)| i);
@@ -85,14 +87,11 @@ pub(in crate::handlers) async fn read(app: &App, mut input: Input) -> Result<Val
         !input.force && !input.no_deps,
         Diagnostic::invalid_request()
     );
-    if input.action == "status" {
-        input.action = "observe".into();
+    if input.action == Op::Status.as_ref() {
+        input.action = Op::Observe.as_ref().into();
     }
     ensure!(
-        matches!(
-            input.action.as_str(),
-            "observe" | "logs" | "inspect" | "placement" | "variables" | "runtime"
-        ),
+        input.action.parse::<Op>().is_ok_and(Op::is_read),
         Diagnostic::unsupported_read()
     );
     tokio::task::spawn_blocking(move || run(&mut station, input)).await?
@@ -104,39 +103,63 @@ pub(in crate::handlers) async fn dispatch(
     request_id: Option<&str>,
 ) -> Result<Value> {
     ensure!(
-        input.log_offset == 0 || input.action == "logs",
+        input.log_offset == 0 || input.action == Op::Logs.as_ref(),
         Diagnostic::invalid_request()
     );
     ensure!(
-        !input.force || (input.action == "stop" && !input.names.is_empty()),
+        !input.force || (input.action == Op::Stop.as_ref() && !input.names.is_empty()),
         Diagnostic::invalid_request()
     );
     ensure!(
         !input.no_deps
-            || (matches!(input.action.as_str(), "up" | "restart") && !input.names.is_empty()),
+            || (matches!(input.action.parse::<Op>(), Ok(Op::Up | Op::Restart))
+                && !input.names.is_empty()),
         Diagnostic::invalid_request()
     );
-    let switching = input.action == "switch";
+    let op = input
+        .action
+        .parse::<Op>()
+        .map_err(|_| Diagnostic::unsupported_operation())?;
+    let switching = op == Op::Switch;
     ensure!(
         switching == input.next_profile.is_some(),
         Diagnostic::invalid_destination()
     );
-    match input.action.as_str() {
-        "switch" => ensure!(
+    match op {
+        Op::Portal => {
+            ensure!(
+                input.names.is_empty()
+                    && input.profile.is_none()
+                    && input.binding.is_none()
+                    && matches!(input.task.as_deref(), None | Some("register"))
+                    && app
+                        .host
+                        .parse::<std::net::SocketAddr>()
+                        .is_ok_and(|addr| addr.ip().is_loopback()),
+                Diagnostic::access_denied()
+            );
+            let station = app.station.lock().await.clone();
+            return crate::portal::from_dashboard(&station, input.task.is_some()).await;
+        }
+        Op::Switch => ensure!(
             input.profile.is_some()
                 && input.names.is_empty()
                 && input.binding.is_none()
                 && input.task.is_none(),
             Diagnostic::invalid_switch()
         ),
-        "admin" => {
+        Op::Admin => {
             ensure!(
                 input.names.is_empty() && input.binding.is_none() && input.profile.is_none(),
                 Diagnostic::invalid_admin_request()
             );
-            let task = input.task.context(Diagnostic::missing_admin_task())?;
+            let task = input
+                .task
+                .context(Diagnostic::missing_admin_task())?
+                .parse::<ServerAction>()
+                .map_err(|_| Diagnostic::invalid_admin_request())?;
             ensure!(
-                input.token_name.is_none() || task == "generate",
+                input.token_name.is_none() || task == ServerAction::Generate,
                 Diagnostic::access_denied()
             );
             let station = app.station.lock().await.clone();
@@ -145,19 +168,20 @@ pub(in crate::handlers) async fn dispatch(
                 let mut status = crate::cases::servers::admin(
                     &station,
                     if input.token_name.is_some() {
-                        "issue"
+                        ServerAction::Issue
                     } else {
-                        &task
+                        task
                     },
                     input.token_name.as_deref(),
                     input.grants,
                     input.ttl_seconds,
                 )?;
-                if task != "status" {
+                if task != ServerAction::Status {
                     // Notify even if the requesting socket closes before reconciliation.
-                    let revision = matches!(task.as_str(), "generate" | "revoke")
+                    let revision = task
+                        .changes_default_token()
                         .then(|| uuid::Uuid::new_v4().to_string());
-                    if task == "generate" {
+                    if task == ServerAction::Generate {
                         status["token_revision"] = serde_json::json!(revision);
                     }
                     live.admin_changed(revision.as_deref());
@@ -170,7 +194,7 @@ pub(in crate::handlers) async fn dispatch(
             }
             return Ok(result);
         }
-        "variables" | "runtime" => {
+        Op::Variables | Op::Runtime => {
             ensure!(
                 app.host
                     .parse::<std::net::SocketAddr>()
@@ -179,11 +203,11 @@ pub(in crate::handlers) async fn dispatch(
             );
             return read(&app, input).await;
         }
-        "logs" | "placement" => return read(&app, input).await,
-        "status" | "bind" => {
-            let binding = input.action == "bind";
+        Op::Logs | Op::Placement => return read(&app, input).await,
+        Op::Status | Op::Bind => {
+            let binding = input.action == Op::Bind.as_ref();
             let mut station = app.station.lock().await.clone();
-            if input.action == "status"
+            if input.action == Op::Status.as_ref()
                 && (app.live.is_busy()
                     || input.profile.as_ref().is_none_or(|p| *p == station.profile))
             {
@@ -202,7 +226,7 @@ pub(in crate::handlers) async fn dispatch(
             }
             return Ok(data);
         }
-        "up" | "stop" | "down" | "restart" | "action" => {}
+        Op::Up | Op::Stop | Op::Down | Op::Restart | Op::Action => {}
         _ => anyhow::bail!(Diagnostic::unsupported_operation()),
     }
     let mut station = app.station.lock().await.clone();

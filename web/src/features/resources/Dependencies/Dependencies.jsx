@@ -51,7 +51,7 @@ export function Dependencies({ row, all, inspect }) {
         onClick={() => inspect(row.name)}
       >
         <Network />
-        {t("Links")} - {names.length}
+        {t("common.links")} - {names.length}
       </button>
       {open &&
         createPortal(
@@ -63,7 +63,9 @@ export function Dependencies({ row, all, inspect }) {
           >
             <h3>
               <Network />
-              {t(row.links?.length ? "Links" : "Dependencies")} - {names.length}
+              {t(
+                row.links?.length ? "common.links" : "common.dependencies",
+              )} - {names.length}
             </h3>
             {names.slice(0, 5).map((name) => {
               const dep = all.find((r) => r.name === name);
@@ -71,7 +73,7 @@ export function Dependencies({ row, all, inspect }) {
                 <div key={name}>
                   <strong>
                     {dep?.title || name}
-                    {row.links?.includes(name) && " ⋯ " + t("Links")}
+                    {row.links?.includes(name) && " ⋯ " + t("common.links")}
                   </strong>
                   {dep && <ResourceBadge s={dep} />}
                 </div>
@@ -79,7 +81,7 @@ export function Dependencies({ row, all, inspect }) {
             })}
             {names.length > 5 && (
               <small>
-                {t("See {count} more in resource details", {
+                {t("resources.seeCountMoreInResourceDetails", {
                   count: names.length - 5,
                 })}
               </small>

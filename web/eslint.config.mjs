@@ -7,6 +7,7 @@ import importPaths from "./tooling/import-paths.mjs";
 import uiText from "./tooling/ui-text.mjs";
 
 const layers = [
+  "portal",
   "app",
   "pages",
   "features",

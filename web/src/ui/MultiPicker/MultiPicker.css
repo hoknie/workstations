@@ -1,0 +1,22 @@
+.multiPicker {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}
+.multiPicker .controls button {
+  background: var(--pale);
+  color: var(--accent);
+  border: 0;
+  min-height: var(--control-sm);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.multiPicker .controls button:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.multiPicker .controls svg {
+  flex: none;
+}

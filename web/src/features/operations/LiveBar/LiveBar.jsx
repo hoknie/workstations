@@ -36,10 +36,10 @@ export function LiveBar({ job, open, cancel, online }) {
           disabled={!online || job.cancelling || job.submitting}
         >
           <Square />
-          {job.cancelling ? t("Cancelling...") : t("Cancel")}
+          {job.cancelling ? t("operations.cancelling") : t("common.cancel")}
         </button>
       )}
-      {!online && <small>{t("Disconnected. Reconnecting...")}</small>}
+      {!online && <small>{t("operations.disconnectedReconnecting")}</small>}
       {job.cancelError && (
         <small role="alert">{serverMessage(job.cancelError)}</small>
       )}

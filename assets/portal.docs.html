@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workstation Portal API</title>
+  <style>
+    :root { color-scheme: light dark; --accent: light-dark(#4338ca, #bab5ff); --line: light-dark(#dce3ee, #374155); --panel: light-dark(#f4f6fb, #202638) }
+    * { box-sizing: border-box }
+    body { max-width: 54rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.55 system-ui; color: light-dark(#18243b, #edf1fa) }
+    h1, h2 { line-height: 1.2; letter-spacing: -.03em; margin-bottom: .75rem }
+    h2 { margin-top: 2rem; font-size: 1.25rem }
+    input, pre { padding: .85rem 1rem; width: 100%; border: 1px solid var(--line); border-radius: .6rem }
+    input { font: inherit }
+    nav { display: flex; flex-wrap: wrap; gap: 1rem }
+    a, b { color: var(--accent) }
+    a { text-underline-offset: .2em }
+    a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+    ul { list-style: none; padding: 0 }
+    li { padding: .65rem 0; border-bottom: 1px solid var(--line) }
+    li:not([hidden]) { display: grid; grid-template-columns: 5rem 1fr }
+    b { font-size: .875rem }
+    code { font-size: .95rem; overflow-wrap: anywhere }
+    pre { background: var(--panel); white-space: pre-wrap }
+  </style>
+  <script defer src="portal.docs.js"></script>
+</head>
+<body>
+  <h1>Workstation Portal API</h1>
+  <nav><a href="portal.openapi.json">OpenAPI 3.1</a> <a href="portal.ws.schema.json">WebSocket events</a></nav>
+  <h2>Check your connection</h2>
+  <p>Set <code>PORTAL_URL</code> to the server origin and <code>PORTAL_TOKEN</code>
+    to a private session or service token. This read-only request returns the current identity and organization.</p>
+  <pre><code>curl -H "Authorization: Bearer $PORTAL_TOKEN" "$PORTAL_URL/api/portal/me"</code></pre>
+  <p>Keep tokens out of shared links and logs. When submitting an operation,
+    give each new operation a unique <code>request_id</code>.</p>
+  <h2>Find an endpoint</h2>
+  <p>Search by method or path. Open the OpenAPI file above for parameters and response formats.</p>
+  <input hidden type="search" aria-label="Filter endpoints" placeholder="Filter by method or path">
+  <p hidden role="status">No matching endpoints.</p>
+  <!-- Refresh with node web/tooling/portal-docs.mjs -->
+  <ul>
+    <li><b>GET</b> <code>/api/portal/me</code></li>
+    <li><b>GET</b> <code>/api/portal/workspaces</code></li>
+    <li><b>POST</b> <code>/api/portal/workspaces</code></li>
+    <li><b>GET</b> <code>/api/portal/workspaces/{id}</code></li>
+    <li><b>DELETE</b> <code>/api/portal/workspaces/{id}</code></li>
+    <li><b>POST</b> <code>/api/portal/workspaces/{id}/query</code></li>
+    <li><b>POST</b> <code>/api/portal/workspaces/{id}/operations</code></li>
+    <li><b>GET</b> <code>/api/portal/operations</code></li>
+    <li><b>POST</b> <code>/api/portal/operations/bulk</code></li>
+    <li><b>POST</b> <code>/api/portal/operations/{id}/approve</code></li>
+    <li><b>POST</b> <code>/api/portal/operations/{id}/cancel</code></li>
+    <li><b>GET</b> <code>/api/portal/audit</code></li>
+    <li><b>GET</b> <code>/api/portal/notifications</code></li>
+    <li><b>POST</b> <code>/api/portal/notifications/{id}</code></li>
+    <li><b>GET</b> <code>/api/portal/preferences</code></li>
+    <li><b>PUT</b> <code>/api/portal/preferences</code></li>
+    <li><b>GET</b> <code>/api/portal/organizations</code></li>
+    <li><b>POST</b> <code>/api/portal/organizations</code></li>
+    <li><b>DELETE</b> <code>/api/portal/organizations/{id}</code></li>
+    <li><b>POST</b> <code>/api/portal/organizations/{id}/session</code></li>
+    <li><b>DELETE</b> <code>/api/portal/organizations/{id}/session</code></li>
+    <li><b>GET</b> <code>/api/portal/config</code></li>
+    <li><b>POST</b> <code>/api/portal/config</code></li>
+    <li><b>GET</b> <code>/api/portal/config/history</code></li>
+    <li><b>GET</b> <code>/api/portal/workspaces/{id}/config</code></li>
+    <li><b>POST</b> <code>/api/portal/workspaces/{id}/config</code></li>
+    <li><b>GET</b> <code>/api/portal/workspaces/{id}/config/history</code></li>
+    <li><b>GET</b> <code>/api/portal/backups</code></li>
+    <li><b>POST</b> <code>/api/portal/backups</code></li>
+    <li><b>GET</b> <code>/api/portal/backups/{id}</code></li>
+    <li><b>GET</b> <code>/api/portal/system</code></li>
+    <li><b>POST</b> <code>/api/portal/bootstrap</code></li>
+    <li><b>GET</b> <code>/api/portal/login</code></li>
+    <li><b>POST</b> <code>/api/portal/login</code></li>
+    <li><b>GET</b> <code>/api/portal/callback</code></li>
+    <li><b>POST</b> <code>/api/portal/logout</code></li>
+    <li><b>POST</b> <code>/api/portal/pair</code></li>
+    <li><b>POST</b> <code>/api/portal/redeem</code></li>
+    <li><b>GET</b> <code>/api/portal/admin</code></li>
+    <li><b>POST</b> <code>/api/portal/admin</code></li>
+    <li><b>GET</b> <code>/api/portal/sessions</code></li>
+    <li><b>POST</b> <code>/api/portal/sessions</code></li>
+    <li><b>POST</b> <code>/api/portal/enrollments</code></li>
+    <li><b>DELETE</b> <code>/api/portal/enrollments/{id}</code></li>
+    <li><b>POST</b> <code>/api/portal/join</code></li>
+    <li><b>GET</b> <code>/health/live</code></li>
+    <li><b>GET</b> <code>/health/ready</code></li>
+    <li><b>GET</b> <code>/metrics</code></li>
+  </ul>
+</body>
+</html>

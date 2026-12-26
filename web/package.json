@@ -2,6 +2,7 @@
   "name": "workstation",
   "private": true,
   "imports": {
+    "#portal/*": "./src/portal/*/*.jsx",
     "#api/*": "./src/api/*.mjs",
     "#app/*.css": "./src/app/*.css",
     "#app/*": "./src/app/*/*.jsx",
@@ -24,7 +25,7 @@
     "#ui/*": "./src/ui/*/*.jsx"
   },
   "scripts": {
-    "build": "esbuild src/main.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/app.js",
+    "build": "esbuild src/main.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/app.js && esbuild src/portal.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/portal.js",
     "test:browser": "node ../scripts/test-run.mjs browser-check",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",
@@ -38,7 +39,8 @@
     "@xyflow/react": "13.1.0",
     "lucide-react": "1.66.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

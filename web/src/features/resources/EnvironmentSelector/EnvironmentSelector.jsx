@@ -17,14 +17,18 @@ export function EnvironmentSelector({ row, workspace, compact }) {
   const { data, disabled, bind, scopeName } = workspace;
   const [open, setOpen] = useState(false);
   const current = scopeName(row.scope);
-  if (!data.scopes?.length) return <span>{current}</span>;
+  if (
+    !data.scopes?.length ||
+    (data.portalScope && !row.allowed.includes("bind"))
+  )
+    return <span>{current}</span>;
   return (
     <>
       <button
         className={compact ? "target" : "environmentButton"}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={t("Edit binding")}
+        title={t("resources.editBinding")}
         onClick={() => setOpen(true)}
       >
         <span>

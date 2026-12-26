@@ -189,7 +189,7 @@ test("language changes update existing views and summaries without navigation", 
   ui.switchLanguage("es");
   const translated = renderToStaticMarkup(detail);
   assert.match(translated, /Detener worker/);
-  assert.match(translated, /En ejecuci\u00f3n/);
+  assert.match(translated, /En ejecución/);
   assert.equal(ui.formatTitle(summary.title), "Iniciando - worker");
   assert.equal(
     ui.formatTitle({ name: "Start", target: "worker" }),
@@ -329,27 +329,9 @@ test("resource environments and launch variables follow the selected language", 
   });
   for (const [lang, environment, heading, hidden, source] of [
     ["en", "Environment", "Launch variables", "Hidden", "Command line"],
-    [
-      "es",
-      "Entorno",
-      "Variables de inicio",
-      "Oculto",
-      "L\u00ednea de comandos",
-    ],
-    [
-      "zh",
-      "\u73af\u5883",
-      "\u542f\u52a8\u53d8\u91cf",
-      "\u5df2\u9690\u85cf",
-      "\u547d\u4ee4\u884c",
-    ],
-    [
-      "ru",
-      "\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435",
-      "\u041f\u0435\u0440\u0435\u043c\u0435\u043d\u043d\u044b\u0435 \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
-      "\u0421\u043a\u0440\u044b\u0442\u043e",
-      "\u041a\u043e\u043c\u0430\u043d\u0434\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430",
-    ],
+    ["es", "Entorno", "Variables de inicio", "Oculto", "Línea de comandos"],
+    ["zh", "环境", "启动变量", "已隐藏", "命令行"],
+    ["ru", "Окружение", "Переменные запуска", "Скрыто", "Командная строка"],
   ]) {
     ui.switchLanguage(lang);
     const html = renderToStaticMarkup(detail);
@@ -453,7 +435,7 @@ test("the theme selector follows the system unless a valid override was saved", 
     assert.match(html, new RegExp('value="' + expected + '" selected=""'));
     assert.equal((html.match(/<option /g) || []).length, 3);
     ui.switchLanguage("ru");
-    assert.match(render(), /aria-label="\u0422\u0435\u043c\u0430"/);
+    assert.match(render(), /aria-label="Тема"/);
   }
 });
 

@@ -66,7 +66,7 @@ export function ResourceDetail({
             name
           );
         })
-      : t("None");
+      : t("common.none");
   }
 
   const DetailIcon =
@@ -83,10 +83,10 @@ export function ResourceDetail({
       >
         <ChevronLeft />
         {route.view === "map"
-          ? t("Back to map")
+          ? t("resources.backToMap")
           : route.view === "environments"
-            ? t("Back to environments")
-            : t("Back to resources")}
+            ? t("resources.backToEnvironments")
+            : t("resources.backToResources")}
       </button>
       <section className="identity">
         <div className="identityTop">
@@ -127,13 +127,13 @@ export function ResourceDetail({
         </div>
         <dl className="facts">
           <div>
-            <dt>{t("Environment")}</dt>
+            <dt>{t("common.environment")}</dt>
             <dd>
               <EnvironmentSelector row={selected} workspace={workspace} />
             </dd>
           </div>
           <div>
-            <dt>{t("Control")}</dt>
+            <dt>{t("common.control")}</dt>
             <dd>
               {t(methods[selected.control]) || selected.control}
               {selected.ssh && " - SSH"}
@@ -142,7 +142,7 @@ export function ResourceDetail({
             </dd>
           </div>
           <div>
-            <dt>{t("Profile")}</dt>
+            <dt>{t("common.profile")}</dt>
             <dd>
               <ProfileSelector workspace={workspace} />
             </dd>
@@ -157,7 +157,7 @@ export function ResourceDetail({
       <div className="pageGrid">
         {!!selected.actions?.length && (
           <section>
-            <h3>{t("Actions")}</h3>
+            <h3>{t("common.actions")}</h3>
             <div className="controls tasks">
               {selected.actions.map((t) => (
                 <button
@@ -173,90 +173,91 @@ export function ResourceDetail({
           </section>
         )}
         <Addresses
-          title={t("Endpoints")}
+          title={t("resources.endpoints")}
           values={selected.endpoints}
           ports={selected.ports}
         />
         <section className="dependenciesPanel">
           <h3>
             <Network />
-            {t("Dependencies")} ({selected.dependencies.length})
+            {t("common.dependencies")} ({selected.dependencies.length})
           </h3>
           <RelatedList>{related(selected.dependencies)}</RelatedList>
         </section>
         <section>
           <h3>
-            {t("Used by")} ({usedBy.length})
+            {t("common.usedBy")} ({usedBy.length})
           </h3>
           <RelatedList>{related(usedBy)}</RelatedList>
         </section>
         {!!linked.length && (
           <section>
-            <h3>{t("Links")}</h3>
+            <h3>{t("common.links")}</h3>
             {related(linked)}
           </section>
         )}
         <Addresses
-          title={t("Web links")}
+          title={t("resources.webLinks")}
           values={selected.urls?.filter(
             (url) => !Object.values(selected.endpoints || {}).includes(url),
           )}
         />
-        {!data.preview && ["local", "compose"].includes(selected.control) && (
-          <RuntimeDetails
-            key={JSON.stringify([
-              selected.name,
-              data.profile,
-              selected.scope,
-              selected.control,
-              selected.connection,
-              selected.state,
-              workspace.bindingRevision,
-              workspace.online,
-              workspace.activeJob,
-            ])}
-            workspace={workspace}
-            row={selected}
-          />
-        )}
+        {!data.preview &&
+          (!data.portalScope || selected.allowed.includes("runtime")) &&
+          ["local", "compose"].includes(selected.control) && (
+            <RuntimeDetails
+              key={JSON.stringify([
+                selected.name,
+                data.profile,
+                selected.scope,
+                selected.control,
+                selected.connection,
+                selected.state,
+                workspace.bindingRevision,
+                workspace.online,
+                workspace.activeJob,
+              ])}
+              workspace={workspace}
+              row={selected}
+            />
+          )}
         {selected.control !== "api" &&
           (selected.launch ||
             Object.keys(selected.variables ?? {}).length > 0 ||
             !!selected.compose_services?.length) && (
             <section className="launchPanel">
-              <h2>{t("Launch configuration")}</h2>
-              <LaunchVariables
-                key={JSON.stringify([
-                  selected.name,
-                  data.profile,
-                  selected.scope,
-                  selected.control,
-                  selected.connection,
-                  workspace.online,
-                ])}
-                row={selected}
-                workspace={workspace}
-              />
+              <h2>{t("resources.launchConfiguration")}</h2>
+              {(!data.portalScope ||
+                selected.allowed.includes("variables")) && (
+                <LaunchVariables
+                  key={JSON.stringify([
+                    selected.name,
+                    data.profile,
+                    selected.scope,
+                    selected.control,
+                    selected.connection,
+                    workspace.online,
+                  ])}
+                  row={selected}
+                  workspace={workspace}
+                />
+              )}
               {selected.launch && (
                 <details className="launchSettings" key={selected.name}>
-                  <summary>{t("Launch settings")}</summary>
-                  <small>
-                    {t(
-                      "Configured for the next launch. Running processes may differ.",
-                    )}
-                  </small>
+                  <summary>{t("resources.launchSettings")}</summary>
+                  <small>{t("profiles.nextLaunch")}</small>
                   <dl>
                     {[
-                      ["source_dir", t("Source directory")],
-                      ["workspace", t("Working directory")],
-                      ["autostart", t("Start with stack")],
-                      ["wait_healthy", t("Wait for health")],
-                      ["signal", t("Stop signal")],
-                      ["stop_timeout", t("Stop timeout")],
-                      ["healthcheck", t("Health check")],
-                      ["interval", t("Check interval")],
-                      ["timeout", t("Check timeout")],
-                      ["retries", t("Attempts")],
+                      ["source_dir", t("resources.sourceDirectory")],
+                      ["workspace", t("resources.workingDirectory")],
+                      ["autostart", t("resources.startWithStack")],
+                      ["wait_healthy", t("resources.waitForHealth")],
+                      ["signal", t("resources.stopSignal")],
+                      ["stop_timeout", t("resources.stopTimeout")],
+                      ["healthcheck", t("resources.healthCheck")],
+                      ["interval", t("resources.checkInterval")],
+                      ["timeout", t("resources.checkTimeout")],
+                      ["retries", t("resources.attempts")],
                     ].map(([key, label]) => {
                       const item = selected.launch[key];
                       if (!item) return null;
@@ -273,12 +274,14 @@ export function ResourceDetail({
                           <dd>
                             {typeof item.value === "boolean"
                               ? item.value
-                                ? t("Enabled")
-                                : t("Disabled")
+                                ? t("common.enabled")
+                                : t("common.disabled")
                               : item.value}
                           </dd>
                           <small>
-                            {item.configured ? t("Configured") : t("Default")}
+                            {item.configured
+                              ? t("resources.configured")
+                              : t("common.default")}
                           </small>
                         </div>
                       );

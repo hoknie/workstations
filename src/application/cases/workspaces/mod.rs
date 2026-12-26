@@ -1,7 +1,9 @@
 mod bindings;
 pub use bindings::bindings;
 mod access;
+pub(crate) use access::Access;
 mod execution;
+pub(crate) use execution::execute_locked;
 mod launch;
 mod logs;
 pub use logs::logs;
@@ -14,5 +16,6 @@ mod requests;
 mod resource_request;
 mod session;
 mod snapshot;
+pub(crate) use requests::switch_locked;
 pub use requests::{execute, peer_operation, switch_profile};
 pub use resource_request::ResourceRequest;

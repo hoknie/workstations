@@ -1,0 +1,30 @@
+.actionMenu {
+  position: fixed;
+  z-index: 110;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border: var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  min-width: min(220px, 95vw);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.actionMenu button {
+  justify-content: flex-start;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+.actionMenu button.danger {
+  color: var(--danger);
+}
+.actionMenu hr {
+  width: 100%;
+  border: 0;
+  border-top: var(--border);
+  margin: var(--space-4) 0;
+}

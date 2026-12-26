@@ -71,25 +71,25 @@ export function ResourceAction({
             centered
             title={
               batch
-                ? t("{action} on {target}?", {
+                ? t("common.actionOnTarget", {
                     action: t(labels[action]),
                     target: data.target,
                   })
                 : restart
-                  ? t("Restart {name}?", { name })
-                  : t("Start {name}?", { name })
+                  ? t("resources.restartName", { name })
+                  : t("resources.startName", { name })
             }
             close={() => setChoice(null)}
           >
             {batch && (
               <p>
-                <strong>{t("Selected")}</strong>
+                <strong>{t("common.selected")}</strong>
                 {" - "}
                 {name}
               </p>
             )}
             <p>
-              <strong>{t("Dependencies not ready")}</strong>
+              <strong>{t("resources.dependenciesNotReady")}</strong>
               {" - "}
               {pending
                 .map(
@@ -99,13 +99,7 @@ export function ResourceAction({
                 .join(", ")}
             </p>
             <p>
-              {batch
-                ? t(
-                    "Without dependencies, some selected services may fail to start. Check their logs for details.",
-                  )
-                : t(
-                    "Without dependencies, the service may fail to start. Check its logs for details.",
-                  )}
+              {batch ? t("operations.noDepsMany") : t("operations.noDepsOne")}
             </p>
             <button
               className="primary"
@@ -114,13 +108,13 @@ export function ResourceAction({
             >
               {restart ? <RotateCw /> : <Play />}
               {restart
-                ? t("Restart with dependencies")
-                : t("Start with dependencies")}
+                ? t("resources.restartWithDependencies")
+                : t("resources.startWithDependencies")}
             </button>
             <button disabled={disabled} onClick={() => submit(true)}>
               {restart
-                ? t("Restart without dependencies")
-                : t("Start without dependencies")}
+                ? t("resources.restartWithoutDependencies")
+                : t("resources.startWithoutDependencies")}
             </button>
           </Drawer>,
           document.body,

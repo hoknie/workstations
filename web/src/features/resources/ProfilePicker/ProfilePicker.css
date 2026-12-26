@@ -8,11 +8,16 @@
   padding: 0 var(--space-10);
 }
 .profileSwitcher .pickerMenu {
-  min-width: min(320px, 90vw);
+  min-width: min(360px, 90vw);
+  max-height: min(450px, 55dvh);
+  display: flex;
+  flex-direction: column;
   font-size: var(--text-body);
   font-weight: var(--weight-normal);
   overflow-wrap: anywhere;
 }
-.facts .pickerMenu {
+.facts .profileSwitcher .pickerMenu {
+  left: auto;
+  width: 100%;
   min-width: min(320px, 80vw);
 }

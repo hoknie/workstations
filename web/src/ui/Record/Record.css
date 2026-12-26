@@ -1,0 +1,73 @@
+.record,
+a.record,
+button.record {
+  display: flex;
+  width: 100%;
+  padding: var(--space-12) var(--space-8);
+  gap: var(--space-12);
+  align-items: center;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  justify-content: flex-start;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.record + .record {
+  border-top: var(--border);
+  border-radius: 0;
+}
+.recordIcon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--pale);
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: var(--radius-tile);
+  font-weight: var(--weight-semibold);
+}
+.recordText {
+  flex: 1 1 130px;
+  display: grid;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.recordText small,
+.record > svg {
+  color: var(--sub);
+  font-weight: normal;
+}
+.record > button {
+  margin-left: auto;
+}
+.record .phase {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.record {
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+a.record:hover,
+a.record:focus-visible {
+  background: var(--surface-muted);
+}
+a.record:is(:hover, :focus-visible) strong {
+  color: var(--accent);
+}
+@media (max-width: 540px) {
+  a.record .recordIcon {
+    display: none;
+  }
+  a.record .recordText {
+    flex-basis: 0;
+  }
+  a.record .badge {
+    max-width: 45%;
+  }
+}

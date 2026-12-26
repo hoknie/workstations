@@ -28,7 +28,8 @@ function completedJob(snapshot) {
   };
 }
 
-export function useWorkspace(token, { restore, setChecked }) {
+export function useWorkspace(token, { restore, setChecked }, portal) {
+  const openKey = portal ? "portal.openJob." + portal.scope : "ws.openJob";
   const [adminChange, setAdminChange] = useState({});
   const [bindingRevision, setBindingRevision] = useState(0);
   const [data, setData] = useState(null),
@@ -54,11 +55,11 @@ export function useWorkspace(token, { restore, setChecked }) {
   // Keep only the drawer identity in this tab. Progress and logs come from the server.
   useEffect(() => {
     if (!job) return;
-    if (panel === JOB && !job.complete)
-      sessionStorage.setItem("ws.openJob", job.id);
-    else sessionStorage.removeItem("ws.openJob");
+    if (panel === JOB && !job.complete) sessionStorage.setItem(openKey, job.id);
+    else sessionStorage.removeItem(openKey);
   }, [panel, job?.id, job?.complete]);
   function snapshot(next) {
+    if (portal && !portal.current()) return;
     restore(next);
     if (profile.current !== next.profile) {
       setResult(null);
@@ -72,13 +73,13 @@ export function useWorkspace(token, { restore, setChecked }) {
     setError("");
   }
   async function refresh(manual = false, next = profile.current) {
-    if (manual) setPending("Refreshing");
+    if (manual) setPending("common.refreshing");
     try {
       snapshot(
         await socket.current.request({
           action: "status",
           names: [],
-          profile: next,
+          profile: portal && !manual ? undefined : next,
         }),
       );
     } catch (e) {
@@ -99,7 +100,7 @@ export function useWorkspace(token, { restore, setChecked }) {
         old && events[0].id === old.id ? append(old, events) : old,
       );
     }
-    const client = connect(token, (event) => {
+    const client = (portal?.connect || connect)(token, (event) => {
       switch (event.type) {
         case "ready": {
           flush();
@@ -108,7 +109,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           setAdminChange({});
           setError("");
           const resumed = event.active ?? event.completed;
-          const openJob = sessionStorage.getItem("ws.openJob");
+          const openJob = sessionStorage.getItem(openKey);
           if (
             openJob &&
             (openJob === resumed?.id || openJob === resumed?.requestId)
@@ -138,8 +139,7 @@ export function useWorkspace(token, { restore, setChecked }) {
                 ? {
                     ...old,
                     complete: true,
-                    error:
-                      "The operation ended while disconnected. Check resource status.",
+                    error: "activity.disconnected",
                   }
                 : old,
             );
@@ -193,7 +193,7 @@ export function useWorkspace(token, { restore, setChecked }) {
           break;
         case "status":
           if (event.error) setError(event.error);
-          else if (profile.current === event.data?.profile)
+          else if (portal || profile.current === event.data?.profile)
             snapshot(event.data);
           break;
         case "logs":
@@ -242,10 +242,10 @@ export function useWorkspace(token, { restore, setChecked }) {
     if (action === "logs") {
       setResult({
         id: crypto.randomUUID(),
-        title: { key: "Logs", target },
+        title: { key: "common.logs", target },
         names,
         action,
-        phase: "In progress...",
+        phase: "common.inProgress",
         output: "",
       });
       setPanel(OUTPUT);
@@ -259,13 +259,13 @@ export function useWorkspace(token, { restore, setChecked }) {
       profiles:
         action === "switch" ? [profile.current, nextProfile] : undefined,
     };
-    if (task || action === "down" || (batch && !confirmed)) {
+    if (!portal && (task || action === "down" || (batch && !confirmed))) {
       const accepted = await confirmation.ask({
         title: task
           ? formatTitle(title) + "?"
           : action === "down"
-            ? t("Stop managed resources in the current profile?")
-            : t("{action} on {target}?", {
+            ? t("operations.stopConfirmation")
+            : t("common.actionOnTarget", {
                 action: t(labels[action]),
                 target: data.target,
               }),
@@ -324,9 +324,9 @@ export function useWorkspace(token, { restore, setChecked }) {
   }
   async function bind(name, binding) {
     if (busy.current || activeJob)
-      throw new Error("Wait for the command to finish");
+      throw new Error("common.waitForTheCommandToFinish");
     busy.current = true;
-    setPending("Updating binding");
+    setPending("common.updatingBinding");
     try {
       snapshot(
         await socket.current.request({

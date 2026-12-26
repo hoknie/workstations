@@ -44,45 +44,42 @@ export function Admin({ resources, socket, online, preview, change }) {
   return (
     <main className="pageSheet">
       <Confirmation request={confirmation} />
-      <h1>{t("Admin")}</h1>
-      <p>{t("Access to resource status from other workstations")}</p>
+      <h1>{t("sharing.admin")}</h1>
+      <p>{t("sharing.description")}</p>
       {preview ? (
         <div className="tip">
           <ShieldCheck />
-          {t("Access management is disabled in the example.")}
+          {t("sharing.preview")}
         </div>
       ) : (
         <>
           {(!online || error) && (
             <p role="alert">
-              {serverMessage(error) || t("Dashboard disconnected")}
+              {serverMessage(error) || t("sharing.dashboardDisconnected")}
             </p>
           )}
           <div className="pageGrid">
             <section>
               <h2>
                 <Radio />
-                {t("Server mode")}
+                {t("sharing.serverMode")}
               </h2>
               <p>
-                {t(
-                  "The API provides read access to local resource status and endpoints.",
-                )}{" "}
-                {t("Named tokens can also grant access to logs and controls.")}
+                {t("sharing.apiHint")} {t("sharing.tokenPermissions")}
               </p>
               <button
                 role="switch"
-                aria-label={t("Server mode")}
+                aria-label={t("sharing.serverMode")}
                 aria-checked={!!state?.enabled}
                 disabled={locked}
                 onClick={() => send(state.enabled ? "disable" : "enable")}
               >
                 <span className="switchTrack" />
                 {!state
-                  ? t("Loading...")
+                  ? t("common.loading")
                   : state.enabled
-                    ? t("Enabled")
-                    : t("Disabled")}
+                    ? t("common.enabled")
+                    : t("common.disabled")}
               </button>
               {state?.overridden && (
                 <button
@@ -90,7 +87,7 @@ export function Admin({ resources, socket, online, preview, change }) {
                   disabled={locked}
                   onClick={() => send("reset")}
                 >
-                  {t("Restore YAML setting")}
+                  {t("sharing.restoreYamlSetting")}
                 </button>
               )}
               <div className="apiPath">
@@ -99,33 +96,29 @@ export function Admin({ resources, socket, online, preview, change }) {
               </div>
               <small>
                 {state?.listen_error
-                  ? t("Startup failed")
+                  ? t("sharing.startupFailed")
                   : ready
-                    ? t("Bearer token access")
+                    ? t("sharing.bearerTokenAccess")
                     : state?.enabled
-                      ? t("Create a token to allow access")
-                      : t("Access blocked")}{" "}
+                      ? t("sharing.createATokenToAllowAccess")
+                      : t("sharing.accessBlocked")}{" "}
                 -{" "}
                 {state?.host
-                  ? t("Interface {host} - port {port}", state)
-                  : t("Localhost only")}
+                  ? t("sharing.interfaceHostPortPort", state)
+                  : t("sharing.localhostOnly")}
               </small>
             </section>
             <section>
               <h2>
                 <KeyRound />
-                {t("Access token")}
+                {t("portal.accessToken")}
               </h2>
               <p>
                 {state?.external
-                  ? t(
-                      "WS_PEER_KEY sets the token. Change the environment variable and restart the dashboard.",
-                    )
+                  ? t("sharing.externalToken")
                   : state?.has_token
-                    ? t(
-                        "Token created. If you replace it, update connected workstations.",
-                      )
-                    : t("Create a token to read status. Save it immediately.")}
+                    ? t("sharing.created")
+                    : t("sharing.tokenHint")}
               </p>
               {state?.has_token && (
                 <p>
@@ -156,13 +149,13 @@ export function Admin({ resources, socket, online, preview, change }) {
                     >
                       <KeyRound />
                       {state?.has_token
-                        ? t("Replace token")
-                        : t("Create token")}
+                        ? t("common.replaceToken")
+                        : t("common.createToken")}
                     </button>
                     {state?.has_token && (
                       <button disabled={locked} onClick={() => send("revoke")}>
                         <Trash2 />
-                        {t("Revoke")}
+                        {t("common.revoke")}
                       </button>
                     )}
                   </div>
@@ -173,7 +166,7 @@ export function Admin({ resources, socket, online, preview, change }) {
           {secret && (
             <div className="tokenBox" ref={result} role="status">
               <strong>
-                {t("This token is shown only once")} {issuedName}
+                {t("sharing.thisTokenIsShownOnlyOnce")} {issuedName}
               </strong>
               <code>{secret}</code>
               <div className="controls">
@@ -183,16 +176,16 @@ export function Admin({ resources, socket, online, preview, change }) {
                       await navigator.clipboard.writeText(secret);
                       setCopied(true);
                     } catch {
-                      setError("Copy the token manually");
+                      setError("sharing.copyTheTokenManually");
                     }
                   }}
                 >
                   {copied ? <Check /> : <Copy />}
-                  {copied ? t("Copied") : t("Copy")}
+                  {copied ? t("common.copied") : t("common.copy")}
                 </button>
                 <button onClick={hide}>
                   <X />
-                  {t("Hide")}
+                  {t("common.hide")}
                 </button>
               </div>
             </div>

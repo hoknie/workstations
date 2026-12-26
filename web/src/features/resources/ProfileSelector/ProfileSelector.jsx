@@ -12,7 +12,13 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
   const { data, pending, activeJob, online, refresh } = workspace;
   const [choice, setChoice] = useState(null);
   const profileName = (id) =>
-    data.profiles.find((p) => p.id === id)?.name || id || t("Default");
+    data.profiles.find((p) => p.id === id)?.name || id || t("common.default");
+  const restart = !data.portalScope || data.allowed.includes("switch");
+  const applyOnly = !data.portalScope || data.allowed.includes("profile");
+  if (!restart && !applyOnly)
+    return apply === undefined ? (
+      <span>{profileName(data.profile)}</span>
+    ) : null;
   function selectProfile(next) {
     if (next === data.profile) return;
     if (data.preview) return refresh(true, next);
@@ -23,31 +29,34 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
       {choice &&
         choice.from === data.profile &&
         createPortal(
-          <Drawer title={t("Restart the stack?")} close={() => setChoice(null)}>
+          <Drawer
+            title={t("resources.restartTheStack")}
+            close={() => setChoice(null)}
+          >
             <p>
-              {t("Stop managed resources for profile")}{" "}
+              {t("resources.stopManagedResourcesForProfile")}{" "}
               <strong>{profileName(choice.from)}</strong>{" "}
-              {t("and start the stack for")}{" "}
+              {t("resources.andStartTheStackFor")}{" "}
               <strong>{profileName(choice.to)}</strong>.
             </p>
             <button
               className="primary"
-              disabled={!!pending || activeJob || !online}
+              disabled={!restart || !!pending || activeJob || !online}
               onClick={() => {
                 setChoice(null);
                 workspace.run("switch", [], { nextProfile: choice.to });
               }}
             >
-              {t("Stop and start")}
+              {t("resources.stopAndStart")}
             </button>
             <button
-              disabled={!!pending || activeJob || !online}
+              disabled={!applyOnly || !!pending || activeJob || !online}
               onClick={() => {
                 setChoice(null);
                 refresh(true, choice.to);
               }}
             >
-              {t("Without restart")}
+              {t("resources.withoutRestart")}
             </button>
           </Drawer>,
           document.body,
@@ -65,14 +74,14 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
           onClick={() => selectProfile(apply)}
         >
           <Layers />
-          {t("Apply profile")}
+          {t("resources.applyProfile")}
         </button>
       ) : (
         <ProfilePicker
           profiles={
             data.default_profile
               ? data.profiles
-              : [{ id: "", name: t("Default") }, ...data.profiles]
+              : [{ id: "", name: t("common.default") }, ...data.profiles]
           }
           value={data.profile}
           active={data.profile}

@@ -18,6 +18,7 @@ fn main() {
     for path in [
         "web/src",
         "web/index.html",
+        "web/portal.html",
         "web/package.json",
         "web/package-lock.json",
     ] {
@@ -33,7 +34,7 @@ fn main() {
     }
     fs::write(stamp, lock).unwrap();
     npm(&["run", "build"]);
-    for asset in ["app.js", "app.css"] {
+    for asset in ["app.js", "app.css", "portal.js", "portal.css"] {
         fs::copy(
             Path::new("web/dist").join(asset),
             Path::new(&output).join(asset),

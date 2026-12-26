@@ -12,13 +12,17 @@ const icons = { system: Monitor, light: Sun, dark: Moon };
 
 export function ThemeSelector() {
   const { theme, chooseTheme } = useContext(ThemeContext);
-  const labels = { system: t("System"), light: t("Light"), dark: t("Dark") };
+  const labels = {
+    system: t("common.system"),
+    light: t("common.light"),
+    dark: t("common.dark"),
+  };
   return (
     <Select
       icon={icons[theme]}
       fieldClassName="themeField"
-      aria-label={t("Theme")}
-      title={t("Theme - {mode}", { mode: labels[theme] })}
+      aria-label={t("common.theme")}
+      title={t("common.themeMode", { mode: labels[theme] })}
       value={theme}
       onChange={(event) => chooseTheme(event.target.value)}
     >

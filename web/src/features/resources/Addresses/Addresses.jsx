@@ -33,7 +33,7 @@ export function Addresses({ title, values, ports = [] }) {
       ))}
       {!!extra.length && (
         <div className="endpoint">
-          <strong>{t("Ports")}</strong>
+          <strong>{t("common.ports")}</strong>
           <code>{extra.join(", ")}</code>
         </div>
       )}

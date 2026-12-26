@@ -1,0 +1,91 @@
+use crate::Action;
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    strum::AsRefStr,
+    strum::EnumString,
+    strum::VariantArray,
+    serde::Serialize,
+)]
+#[strum(serialize_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum BuiltinRole {
+    Owner,
+    Admin,
+    Operator,
+    Developer,
+    Viewer,
+    Auditor,
+}
+
+impl BuiltinRole {
+    pub fn grants(self) -> &'static [Action] {
+        match self {
+            Self::Owner => &[Action::All],
+            Self::Admin => &[
+                Action::View,
+                Action::Logs,
+                Action::Download,
+                Action::Start,
+                Action::Stop,
+                Action::Restart,
+                Action::ForceStop,
+                Action::NamedActions,
+                Action::Placement,
+                Action::Profile,
+                Action::Switch,
+                Action::Bind,
+                Action::Runtime,
+                Action::Variables,
+                Action::History,
+                Action::Output,
+                Action::Cancel,
+                Action::Approve,
+                Action::Audit,
+                Action::Config,
+                Action::Inventory,
+                Action::Backup,
+                Action::Admin,
+                Action::Users,
+                Action::Roles,
+                Action::Tokens,
+                Action::Settings,
+                Action::Book,
+                Action::Extend,
+                Action::Release,
+                Action::Override,
+            ],
+            Self::Operator => &[
+                Action::View,
+                Action::Logs,
+                Action::Start,
+                Action::Stop,
+                Action::Restart,
+                Action::NamedActions,
+                Action::Placement,
+                Action::Profile,
+                Action::Switch,
+                Action::Runtime,
+                Action::History,
+                Action::Cancel,
+                Action::Inventory,
+                Action::Book,
+                Action::Extend,
+                Action::Release,
+            ],
+            Self::Developer => &[
+                Action::View,
+                Action::Logs,
+                Action::Runtime,
+                Action::Placement,
+                Action::History,
+                Action::Inventory,
+            ],
+            Self::Viewer => &[Action::View, Action::Placement, Action::Inventory],
+            Self::Auditor => &[Action::Audit, Action::History],
+        }
+    }
+}

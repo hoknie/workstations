@@ -57,7 +57,7 @@ export function ResourceList({ workspace, selection, inspect }) {
   return (
     <div className="layout">
       <Sidebar choices={choices} workspace={workspace} selection={selection} />
-      <main>
+      <main className="resourceList">
         <div className="intro">
           <div>
             <h1>
@@ -65,20 +65,20 @@ export function ResourceList({ workspace, selection, inspect }) {
                 selected.find((item) => item.key === groupPicks[0])?.name) ||
                 (selected.length === 1 &&
                   (selected[0].name || t(groups[selected[0].kind]))) ||
-                (selected.length > 1 && t("Resources")) ||
+                (selected.length > 1 && t("common.resources")) ||
                 tagLabel ||
                 t(groups[group]) ||
                 (scope && scopeName(scope)) ||
-                t("All resources")}
+                t("common.allResources")}
             </h1>
             <p>
               {data.preview
-                ? t("Example resources") + " - " + members.length
-                : t("{count} of {total} running", {
+                ? t("resources.exampleResources") + " - " + members.length
+                : t("resources.countOfTotalRunning", {
                     count,
                     total: members.length,
                   })}{" "}
-              <span>-</span> {t("Environment")} -{" "}
+              <span>-</span> {t("common.environment")} -{" "}
               {scopeName(shared ? data.target : scope || data.target)}
             </p>
           </div>
@@ -95,11 +95,7 @@ export function ResourceList({ workspace, selection, inspect }) {
         {data.preview && (
           <div className="tip">
             <SlidersHorizontal />
-            <span>
-              {t(
-                "Select a profile or change a resource binding. Commands and checks are disabled in this example.",
-              )}
-            </span>
+            <span>{t("profiles.exampleHint")}</span>
           </div>
         )}
         {(error || data.error) && (
@@ -132,8 +128,8 @@ export function ResourceList({ workspace, selection, inspect }) {
             <Search />
             <input
               type="search"
-              placeholder={t("Name, tag, address...")}
-              aria-label={t("Find resource")}
+              placeholder={t("resources.nameTagAddress")}
+              aria-label={t("resources.findResource")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -142,11 +138,11 @@ export function ResourceList({ workspace, selection, inspect }) {
         {chosen.length > 0 && (
           <div className="batch controls">
             <strong>
-              {t("Selected")} - {chosen.length}
+              {t("common.selected")} - {chosen.length}
             </strong>
             <GroupActions workspace={workspace} members={chosen} />
             <button
-              aria-label={t("Clear selection")}
+              aria-label={t("resources.clearSelection")}
               onClick={() => setChecked([])}
             >
               <X />
@@ -162,8 +158,10 @@ export function ResourceList({ workspace, selection, inspect }) {
         />
         {!visible.length && (
           <div className="empty">
-            {t("No resources found")}
-            <button onClick={() => reset()}>{t("Reset filters")}</button>
+            {t("resources.noResourcesFound")}
+            <button onClick={() => reset()}>
+              {t("resources.resetFilters")}
+            </button>
           </div>
         )}
       </main>

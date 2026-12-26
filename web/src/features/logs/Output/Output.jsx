@@ -11,19 +11,32 @@ import { cleanOutput, parseLogs } from "#model/logs";
 
 import "./Output.css";
 
-export function Output({ result, run, disabled, inspect, loadEarlier }) {
+export function Output({
+  result,
+  run,
+  disabled,
+  inspect,
+  loadEarlier,
+  storageKey,
+}) {
+  const levelKey = storageKey && "portal.level." + storageKey;
   const [query, setQuery] = useState("");
   const [copy, setCopy] = useState("");
   const { action, names, output: rawOutput, phase } = result;
-  const output = phase === "Error" ? serverMessage(rawOutput) : rawOutput;
-  const [level, setLevel] = useState("");
+  const output = phase === "state.error" ? serverMessage(rawOutput) : rawOutput;
+  const [level, setLevel] = useState(
+    () => (levelKey && sessionStorage.getItem(levelKey)) || "",
+  );
+  useEffect(() => {
+    if (levelKey) sessionStorage.setItem(levelKey, level);
+  }, [levelKey, level]);
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => setDismissed(false), [result.pageError, result.id, phase]);
-  const logFailure = action === "logs" && phase === "Error";
+  const logFailure = action === "logs" && phase === "state.error";
   const pageError =
     !dismissed &&
     (logFailure ? output : result.pageError && serverMessage(result.pageError));
-  const logs = action === "logs" && phase !== "Error";
+  const logs = action === "logs" && phase !== "state.error";
   const rows = useMemo(() => (logs ? parseLogs(output) : []), [logs, output]);
   const levels = [...new Set(rows.map((r) => r.level).filter(Boolean))];
   if (level && !levels.includes(level)) levels.push(level);
@@ -37,7 +50,7 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
     [rows, term, level],
   );
   const text = logs
-    ? visible.map((r) => r.raw).join("\n")
+    ? visible.map((r) => r.raw).join("\\n")
     : cleanOutput(output);
   useEffect(() => setCopy(""), [text, phase]);
   return (
@@ -46,18 +59,20 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
         {names.length === 1 && (
           <button onClick={() => inspect(names[0])}>
             <ChevronLeft />
-            {t("Back to resource")}
+            {t("logs.backToResource")}
           </button>
         )}
         {logs && (
           <button disabled={disabled} onClick={() => run("logs", names)}>
             <RefreshCw />
-            {t("Refresh logs")}
+            {t("logs.refreshLogs")}
           </button>
         )}
         {logs && result.hasMore && (
           <button disabled={disabled || result.loading} onClick={loadEarlier}>
-            {result.loading ? t("Loading...") : t("Load 100 earlier lines")}
+            {result.loading
+              ? t("common.loading")
+              : t("logs.load100EarlierLines")}
           </button>
         )}
         <button
@@ -65,14 +80,14 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(text);
-              setCopy("Copied");
+              setCopy("common.copied");
             } catch {
-              setCopy("Copy failed");
+              setCopy("common.copyFailed");
             }
           }}
         >
           <Copy />
-          {t(copy || "Copy")}
+          {t(copy || "common.copy")}
         </button>
       </div>
       <div className="logStatus">
@@ -80,25 +95,25 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           role="status"
           className={
             "phase " +
-            (phase === "Error"
+            (phase === "state.error"
               ? "red"
-              : phase === "In progress..." || (logs && disabled)
+              : phase === "common.inProgress" || (logs && disabled)
                 ? "orange"
                 : "green")
           }
         >
           <i />
-          {logs && phase === "Done"
+          {logs && phase === "state.done"
             ? disabled
-              ? t("Disconnected")
-              : t("Live")
+              ? t("common.disconnected")
+              : t("logs.live")
             : t(phase)}
         </p>
         {pageError && (
           <div role="alert" title={pageError}>
             <span>{pageError}</span>
             <button
-              aria-label={t("Dismiss error")}
+              aria-label={t("logs.dismissError")}
               onClick={() => setDismissed(true)}
             >
               <X />
@@ -106,17 +121,17 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           </div>
         )}
       </div>
-      {logs && phase === "Done" && !disabled && (
-        <small>{t("New lines arrive automatically via WebSocket")}</small>
+      {logs && phase === "state.done" && !disabled && (
+        <small>{t("logs.liveHint")}</small>
       )}
-      {logs && phase === "Done" && (
+      {logs && phase === "state.done" && (
         <div className="logFilters">
           <label className="search">
             <Search />
             <input
               type="search"
-              placeholder={t("Search log lines")}
-              aria-label={t("Search log lines")}
+              placeholder={t("logs.searchLogLines")}
+              aria-label={t("logs.searchLogLines")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -126,11 +141,11 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
           </label>
           <Select
             icon={Filter}
-            aria-label={t("Log level")}
+            aria-label={t("logs.logLevel")}
             value={level}
             onChange={(e) => setLevel(e.target.value)}
           >
-            <option value="">{t("All levels")}</option>
+            <option value="">{t("logs.allLevels")}</option>
             {levels.map((value) => (
               <option key={value} value={value}>
                 {t(value)}
@@ -140,8 +155,8 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
         </div>
       )}
       {!logFailure &&
-        phase !== "In progress..." &&
-        (logs && phase === "Done" ? (
+        phase !== "common.inProgress" &&
+        (logs && phase === "state.done" ? (
           <LogView
             pages={result.pages}
             loadEarlier={
@@ -155,7 +170,7 @@ export function Output({ result, run, disabled, inspect, loadEarlier }) {
             level={level}
           />
         ) : (
-          <pre>{text || t("No output")}</pre>
+          <pre>{text || t("logs.noOutput")}</pre>
         ))}
     </>
   );

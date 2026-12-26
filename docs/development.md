@@ -33,6 +33,9 @@ files. Each run builds its own binary. Failed browser runs keep reports in
 
 | Integration subset | Coverage |
 | --- | --- |
+| `just portal-check` | Portal domain, application and browser model tests |
+| `just portal-browser-check` | Chromium with temporary Portal workspaces |
+| `just portal-integration-check` | Loopback OIDC, agents, Medium workload, TLS and disposable Docker PostgreSQL |
 | `just api-check` | CLI, HTTP and WebSocket fixtures |
 | `just installer-check` | Offline installation and upgrades |
 | `just golden-check` | Fast Chromium tests marked `@golden` |

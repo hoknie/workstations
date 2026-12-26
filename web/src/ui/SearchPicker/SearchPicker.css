@@ -27,6 +27,10 @@
   padding: var(--space-10);
   box-shadow: var(--shadow-popover);
 }
+.pickerMenu .search {
+  min-width: 0;
+  flex-shrink: 0;
+}
 .pickerMenu [role="listbox"] {
   max-height: min(320px, 38dvh);
   overflow: auto;

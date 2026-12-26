@@ -1,0 +1,15 @@
+.emptyState {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-12);
+  padding: var(--space-32) var(--space-16);
+  color: var(--sub);
+  background: var(--surface-muted);
+  border-radius: var(--radius-card);
+}
+.emptyState svg {
+  width: var(--tile);
+  height: var(--tile);
+  color: var(--accent);
+}

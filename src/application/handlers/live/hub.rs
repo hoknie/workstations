@@ -9,6 +9,7 @@ use std::sync::{
 use tokio::sync::{broadcast, watch};
 use uuid::Uuid;
 use workspaces::Diagnostic;
+use workspaces::Operation as Op;
 
 use super::{operation::Operation, state::State};
 
@@ -142,8 +143,8 @@ impl Hub {
         );
         ensure!(
             matches!(
-                op.start["action"].as_str(),
-                Some("up" | "switch" | "restart" | "action")
+                op.start["action"].as_str().and_then(|s| s.parse().ok()),
+                Some(Op::Up | Op::Switch | Op::Restart | Op::Action)
             ),
             Diagnostic::shutdown_not_cancellable()
         );

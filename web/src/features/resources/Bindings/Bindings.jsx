@@ -26,7 +26,9 @@ export function Bindings({ data, row, bind, disabled }) {
       ? "api"
       : row.profile_control;
   const profileLabel = (value) =>
-    value ? t("Use profile") + " - " + value : t("Use profile");
+    value
+      ? t("resources.useProfile") + " - " + value
+      : t("resources.useProfile");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(null);
   const changed = scope !== savedScope || control !== savedControl;
@@ -59,16 +61,16 @@ export function Bindings({ data, row, bind, disabled }) {
     <section className="binding">
       <h3>
         <Pin />
-        {t("Manual binding")}
+        {t("common.manualBinding")}
       </h3>
       <p>
-        {data.preview ? t("Bindings apply only to this preview.") + " " : ""}
-        {t(
-          "This choice overrides the profile. Running processes will continue.",
-        )}
+        {data.preview
+          ? t("resources.bindingsApplyOnlyToThisPreview") + " "
+          : ""}
+        {t("profiles.overrideHint")}
       </p>
       <div className="environmentChoices">
-        {t("Environment")}
+        {t("common.environment")}
         <EnvironmentPicker
           data={data}
           bindingRow={row}
@@ -79,10 +81,10 @@ export function Bindings({ data, row, bind, disabled }) {
         />
       </div>
       <label className="bindingControl">
-        {t("Control")}
+        {t("common.control")}
         <Select
           icon={SlidersHorizontal}
-          aria-label={t("Control")}
+          aria-label={t("common.control")}
           disabled={disabled}
           value={control}
           onChange={(e) => edit("control", e.target.value, savedControl)}
@@ -105,12 +107,12 @@ export function Bindings({ data, row, bind, disabled }) {
             save({ ...(scope && { scope }), ...(control && { control }) })
           }
         >
-          {t("Apply")}
+          {t("resources.apply")}
         </button>
         {row.binding && (
           <button disabled={disabled} onClick={() => save({})}>
             <RotateCcw />
-            {t("Reset binding")}
+            {t("resources.resetBinding")}
           </button>
         )}
       </div>
@@ -120,8 +122,8 @@ export function Bindings({ data, row, bind, disabled }) {
         (notice.control ?? "") === savedControl && (
           <p role="status">
             {Object.keys(notice).length
-              ? t("Binding applied")
-              : t("Profile settings restored")}
+              ? t("resources.bindingApplied")
+              : t("resources.profileSettingsRestored")}
           </p>
         )}
     </section>

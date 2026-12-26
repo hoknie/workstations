@@ -5,10 +5,10 @@ use serde_json::Value;
 
 use super::values::{fields, items, strings, text};
 
-pub(super) const KINDS: [&str; 2] = ["services", "infrastructure"];
-pub(super) const METHODS: [&str; 3] = ["local", "compose", "command"];
+use crate::{ControlMethod, ResourceKind};
+use strum::VariantArray;
 pub(super) fn id(kind: &str, key: &str) -> String {
-    if kind == "services" {
+    if kind == ResourceKind::Services.as_ref() {
         key.to_owned()
     } else {
         format!("i:{key}")
@@ -96,7 +96,8 @@ pub fn validate(doc: &Value) -> Result<()> {
     }
     for (name, p) in fields(&doc["profiles"]) {
         check_scope(doc, text(&p["scope"]))?;
-        for kind in KINDS {
+        for category in ResourceKind::VARIANTS {
+            let kind = category.as_ref();
             for (key, o) in fields(&p["overrides"][kind]) {
                 let c = &doc[kind][key]["control"];
                 ensure!(!c.is_null(), "profile {name}: unknown {kind}/{key}");
@@ -109,10 +110,12 @@ pub fn validate(doc: &Value) -> Result<()> {
             }
         }
     }
-    for kind in KINDS {
+    for category in ResourceKind::VARIANTS {
+        let kind = category.as_ref();
         for (key, r) in fields(&doc[kind]) {
             let c = &r["control"];
-            for m in METHODS {
+            for &method in ControlMethod::VARIANTS {
+                let m = method.as_ref();
                 let v = &c[m];
                 if let Some(reference) = v["ref"].as_str() {
                     ensure!(
@@ -123,7 +126,7 @@ pub fn validate(doc: &Value) -> Result<()> {
                 check_connection(doc, v)?;
                 if v["provision_postgres"].is_object() {
                     ensure!(
-                        kind == "infrastructure"
+                        *category == ResourceKind::Infrastructure
                             && key == "postgres"
                             && v["wait_healthy"] == true
                             && v["permissions"]["exec"] != false
@@ -135,7 +138,7 @@ pub fn validate(doc: &Value) -> Result<()> {
                 for scope in strings(&v["scopes"]).chain(strings(&v["when"]["scopes"])) {
                     check_scope(doc, scope)?
                 }
-                if m == "local" && v["wait_healthy"] == true {
+                if method == ControlMethod::Local && v["wait_healthy"] == true {
                     ensure!(
                         !r["healthcheck"].is_null() && r["healthcheck"]["compose"] != true,
                         "{key}: wait_healthy requires a local healthcheck"
@@ -143,7 +146,7 @@ pub fn validate(doc: &Value) -> Result<()> {
                 }
                 for task in items(&v["hooks"]["before_start"]) {
                     ensure!(
-                        m != "compose" || task["target"] == "host",
+                        method != ControlMethod::Compose || task["target"] == "host",
                         "{key}: before_start requires target host"
                     );
                 }
@@ -151,7 +154,10 @@ pub fn validate(doc: &Value) -> Result<()> {
                     .map(|(_, v)| v)
                     .chain(fields(&v["hooks"]).flat_map(|(_, v)| items(v)))
                 {
-                    if m == "compose" && task["command"].is_string() && task["target"] != "host" {
+                    if method == ControlMethod::Compose
+                        && task["command"].is_string()
+                        && task["target"] != "host"
+                    {
                         let mut services = strings(&v["services"]);
                         ensure!(
                             match task["service"].as_str() {

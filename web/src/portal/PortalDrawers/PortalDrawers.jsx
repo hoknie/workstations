@@ -1,0 +1,298 @@
+import React, { useState } from "react";
+import {
+  Clipboard,
+  ExternalLink,
+  FolderOpen,
+  PenLine,
+  RefreshCw,
+  Search,
+  Star,
+  Trash2,
+} from "lucide-react";
+
+import { PortalConfig } from "#portal/PortalConfig";
+import { WorkspaceForm } from "#portal/WorkspaceForm";
+
+import { ActionMenu } from "#ui/ActionMenu";
+import { Drawer } from "#ui/Drawer";
+import { EmptyState } from "#ui/EmptyState";
+import { Select } from "#ui/Select";
+
+import { t } from "#i18n";
+
+import { actionName, date, pathFor, searchable } from "#model/portal";
+
+export function PortalDrawers({ drawer, ctx }) {
+  const { type, entry, targets = [], action } = drawer;
+  const { entries, route, show, me, prefs, notifications, api, refresh } = ctx;
+  const [query, search] = useState("");
+  const [strategy, choose] = useState("continue");
+  const [message, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const close = () => show(null);
+  const term = query.toLowerCase().trim();
+  const go = (path) => {
+    close();
+    route.go(path);
+  };
+  const resourceHits = entries
+    .flatMap((e) =>
+      e.services
+        .filter((s) => [s.name, s.title].join(" ").toLowerCase().includes(term))
+        .slice(0, 10)
+        .map((s) => ({ entry: e, s })),
+    )
+    .slice(0, 25);
+  async function send(fn) {
+    wait(true);
+    try {
+      await fn();
+      refresh();
+      close();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  if (type === "palette")
+    return (
+      <Drawer centered title={t("common.search")} close={close}>
+        <label className="search">
+          <Search />
+          <input
+            autoFocus
+            type="search"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            placeholder={t("portal.searchWorkspacesAndResources")}
+          />
+        </label>
+        <h3>{t("common.workspaces")}</h3>
+        {entries
+          .filter((e) => searchable(e).includes(term))
+          .slice(0, 20)
+          .map((e) => (
+            <button key={e.id} className="link" onClick={() => ctx.open(e.id)}>
+              {e.name}
+              <small>
+                {e.organization || me.organization || t("common.personal")}
+              </small>
+            </button>
+          ))}
+        {term && resourceHits.length > 0 && (
+          <>
+            <h3>{t("common.resources")}</h3>
+            {resourceHits.map(({ entry, s }) => (
+              <button
+                className="link"
+                key={JSON.stringify([entry.id, s.name])}
+                onClick={() => go(pathFor(entry.id, "resources", s.name))}
+              >
+                {s.title || s.name}
+                <small>{entry.name}</small>
+              </button>
+            ))}
+          </>
+        )}
+        <h3>{t("common.actions")}</h3>
+        {me.admin && (
+          <button className="link" onClick={() => show({ type: "edit" })}>
+            {t("portal.addWorkspace")}
+          </button>
+        )}
+        <button
+          className="link"
+          onClick={() => {
+            refresh();
+            close();
+          }}
+        >
+          {t("common.refresh")}
+        </button>
+      </Drawer>
+    );
+  if (type === "notifications")
+    return (
+      <Drawer title={t("portal.notifications")} close={close}>
+        {notifications.length === 0 && (
+          <EmptyState>{t("portal.noNotifications")}</EmptyState>
+        )}
+        {notifications.map((n) => (
+          <button
+            key={n.id}
+            className="pt-notice"
+            onClick={() =>
+              send(async () => {
+                await api("/notifications/" + encodeURIComponent(n.id), {});
+                if (n.workspace) go(pathFor(n.workspace));
+              })
+            }
+          >
+            <b>
+              {!n.read && <i />}
+              {n.title}
+            </b>
+            {n.message}
+            <small>{date(n.created)}</small>
+          </button>
+        ))}
+        {message && <p role="alert">{message}</p>}
+      </Drawer>
+    );
+  if (type === "config")
+    return (
+      <Drawer wide title={entry.name} close={close}>
+        <PortalConfig ctx={ctx} workspace={entry.id} />
+      </Drawer>
+    );
+  if (type === "edit")
+    return (
+      <Drawer
+        centered
+        title={entry ? t("portal.editWorkspace") : t("portal.addWorkspace")}
+        close={close}
+      >
+        <WorkspaceForm ctx={ctx} entry={entry} />
+      </Drawer>
+    );
+  if (type === "options") {
+    const path = pathFor(entry.id);
+    return (
+      <ActionMenu anchor={drawer.anchor} label={entry.name} close={close}>
+        <button onClick={() => ctx.open(entry.id)}>
+          <FolderOpen />
+          {t("portal.open")}
+        </button>
+        <button
+          onClick={() => {
+            // A same-origin child inherits the tab session without putting credentials in a URL.
+            const child = window.open(path);
+            if (child) child.opener = null;
+            else ctx.open(entry.id);
+            close();
+          }}
+        >
+          <ExternalLink />
+          {t("portal.openInNewTab")}
+        </button>
+        <button
+          onClick={() => {
+            ctx.favorite(entry.id);
+            close();
+          }}
+        >
+          <Star />
+          {prefs.favorites?.includes(entry.id)
+            ? t("portal.removeFromFavorites")
+            : t("portal.addToFavorites")}
+        </button>
+        <button
+          onClick={() => {
+            refresh();
+            close();
+          }}
+        >
+          <RefreshCw />
+          {t("common.refresh")}
+        </button>
+        <button
+          onClick={() =>
+            send(async () => {
+              await navigator.clipboard.writeText(location.origin + path);
+              ctx.status(t("common.copied"));
+            })
+          }
+        >
+          <Clipboard />
+          {t("portal.copyLink")}
+        </button>
+        {me.admin && !entry.organization_id && (
+          <>
+            {" "}
+            <hr />
+            <button onClick={() => show({ type: "edit", entry })}>
+              <PenLine />
+              {t("common.edit")}
+            </button>
+            <button
+              className="danger"
+              onClick={() => show({ type: "remove", entry })}
+            >
+              <Trash2 />
+              {t("portal.removeFromPortal")}
+            </button>
+          </>
+        )}
+        {message && <p role="alert">{message}</p>}
+      </ActionMenu>
+    );
+  }
+  const bulk = type === "bulk";
+  const confirmation = bulk ? "BULK" : entry.name;
+  return (
+    <Drawer
+      centered
+      title={bulk ? actionName(action) : t("portal.removeFromPortal")}
+      close={close}
+    >
+      {bulk ? (
+        <>
+          {targets.map((row) => (
+            <div className="pt-stack" key={row.id}>
+              <strong>
+                {row.name} · {row.environment || t("common.default")}
+              </strong>
+              <small>
+                {row.services.map((s) => s.title || s.name).join(", ")}
+              </small>
+            </div>
+          ))}
+          <Select value={strategy} onChange={(e) => choose(e.target.value)}>
+            <option value="continue">
+              {t("portal.continueIndependentOperations")}
+            </option>
+            <option value="stop">{t("portal.stopAtFirstError")}</option>
+          </Select>
+        </>
+      ) : (
+        <p>{t("portal.removeHint")}</p>
+      )}
+      <label className="pt-field">
+        {t("portal.typeNameToConfirm", { name: confirmation })}
+        <input
+          autoComplete="off"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      </label>
+      {message && <p role="alert">{message}</p>}
+      <div className="controls">
+        <button onClick={close}>{t("common.cancel")}</button>
+        <button
+          className="primary"
+          disabled={query !== confirmation || busy}
+          onClick={() =>
+            send(() =>
+              bulk
+                ? api("/operations/bulk", {
+                    action,
+                    workspaces: targets.map((r) => r.id),
+                    confirm: query,
+                    strategy,
+                  })
+                : api(
+                    (entry.reverse ? "/enrollments/" : "/workspaces/") +
+                      encodeURIComponent(entry.id),
+                    undefined,
+                    { method: "DELETE" },
+                  ),
+            )
+          }
+        >
+          {t("common.confirm")}
+        </button>
+      </div>
+    </Drawer>
+  );
+}

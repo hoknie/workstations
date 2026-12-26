@@ -11,7 +11,7 @@ export function LanguageSelector() {
     <Select
       fieldClassName="languageField"
       className="language"
-      aria-label={t("Language")}
+      aria-label={t("common.language")}
       value={locale}
       onChange={(event) => switchLanguage(event.target.value)}
     >

@@ -15,7 +15,9 @@ const initial = {
   checked: [],
 };
 
-export function filterKey({ workspace, profile, preview }) {
+export function filterKey({ workspace, profile, preview, portalScope }) {
+  if (portalScope)
+    return "ws.filters." + JSON.stringify([portalScope, profile]);
   return "ws.filters." + JSON.stringify([workspace, profile, !!preview]);
 }
 
@@ -169,7 +171,7 @@ export function useFilters() {
   }, [state]);
   useEffect(() => {
     function onBack() {
-      if (!snapshot.current) return;
+      if (!snapshot.current || snapshot.current.portalScope) return;
       const saved = readFilterParams(
         new URLSearchParams(location.search),
         snapshot.current,

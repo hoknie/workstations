@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS portal_records (
+ kind TEXT NOT NULL,
+ id TEXT NOT NULL,
+ data TEXT NOT NULL,
+ PRIMARY KEY(kind,id)
+)

@@ -20,7 +20,18 @@ const nodeTypes = { resource: ResourceNode };
 export function Diagram({ rows, workspace, inspect, children }) {
   const flow = useRef(null);
   const canvas = useRef(null);
-  const autoFit = useRef(true);
+  const mapKey =
+    workspace.data.portalScope &&
+    "portal.map." +
+      JSON.stringify([workspace.data.portalScope, workspace.data.profile]);
+  const [viewport] = useState(() => {
+    try {
+      return mapKey ? JSON.parse(sessionStorage.getItem(mapKey)) : null;
+    } catch {
+      return null;
+    }
+  });
+  const autoFit = useRef(!viewport);
   const [focus, setFocus] = useState("");
   const [hover, setHover] = useState(null);
   const topology = JSON.stringify(
@@ -58,9 +69,7 @@ export function Diagram({ rows, workspace, inspect, children }) {
       ...edge,
       className: connected ? (incoming ? "mapIncoming" : "mapOutgoing") : "",
       ariaLabel: t(
-        edge.soft
-          ? "{source} linked to {target}"
-          : "{source} depends on {target}",
+        edge.soft ? "map.sourceLinkedToTarget" : "map.sourceDependsOnTarget",
         {
           source:
             rows[Number(edge.source)].title || rows[Number(edge.source)].name,
@@ -99,7 +108,7 @@ export function Diagram({ rows, workspace, inspect, children }) {
   );
 
   useEffect(() => {
-    autoFit.current = true;
+    autoFit.current = !viewport;
     let previous;
     const observer = new ResizeObserver(([entry]) => {
       const next = entry.contentRect;
@@ -150,34 +159,43 @@ export function Diagram({ rows, workspace, inspect, children }) {
 
   return (
     <section className="resourceMap">
-      <h1>{t("Dependency map")}</h1>
+      <h1>{t("map.dependencyMap")}</h1>
       <p>
-        {t("Resources")} - {nodes.length} - {t("Links")} - {edges.length}
+        {t("common.resources")} - {nodes.length} - {t("common.links")} -{" "}
+        {edges.length}
       </p>
       {children}
       <div className="mapToolbar">
         <Select
           icon={Workflow}
-          aria-label={t("Resource on map")}
+          aria-label={t("map.resourceOnMap")}
           value={rows.some((r) => r.name === focus) ? focus : ""}
           onChange={(event) => center(event.target.value)}
         >
-          <option value="">{t("All resources")}</option>
+          <option value="">{t("common.allResources")}</option>
           {rows.map((row) => (
             <option key={row.name} value={row.name}>
               {row.title || row.name}
             </option>
           ))}
         </Select>
-        <button className="icon" title={t("Zoom out")} onClick={() => zoom(-1)}>
+        <button
+          className="icon"
+          title={t("map.zoomOut")}
+          onClick={() => zoom(-1)}
+        >
           <Minus />
         </button>
-        <button className="icon" title={t("Zoom in")} onClick={() => zoom(1)}>
+        <button
+          className="icon"
+          title={t("map.zoomIn")}
+          onClick={() => zoom(1)}
+        >
           <Plus />
         </button>
         <button
           className="icon"
-          title={t("Fit map")}
+          title={t("map.fitMap")}
           onClick={() => center("")}
         >
           <Maximize />
@@ -193,14 +211,14 @@ export function Diagram({ rows, workspace, inspect, children }) {
           <ReactFlow
             key={topology}
             onPaneClick={() => setPicked("")}
-            aria-label={t("Dependency map")}
+            aria-label={t("map.dependencyMap")}
             ariaLabelConfig={{
-              "node.a11yDescription.default": t("Open resource details"),
+              "node.a11yDescription.default": t("map.openResourceDetails"),
               "node.a11yDescription.keyboardDisabled": t(
-                "Open resource details",
+                "map.openResourceDetails",
               ),
-              "edge.a11yDescription.default": t("Resource -> dependency"),
-              "handle.ariaLabel": t("Dependency connection"),
+              "edge.a11yDescription.default": t("map.resourceDependency"),
+              "handle.ariaLabel": t("map.dependencyConnection"),
             }}
             onMoveStart={(event) => {
               if (event) autoFit.current = false;
@@ -211,7 +229,11 @@ export function Diagram({ rows, workspace, inspect, children }) {
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
-            fitView
+            fitView={!viewport}
+            defaultViewport={viewport ?? undefined}
+            onMoveEnd={(_, next) => {
+              if (mapKey) sessionStorage.setItem(mapKey, JSON.stringify(next));
+            }}
             fitViewOptions={fit}
             minZoom={0.05}
             maxZoom={2}
@@ -225,7 +247,7 @@ export function Diagram({ rows, workspace, inspect, children }) {
           >
             <Background gap={22} color="var(--map-grid)" />
           </ReactFlow>
-          {!rows.length && <p>{t("No resources to display")}</p>}
+          {!rows.length && <p>{t("map.noResourcesToDisplay")}</p>}
         </div>
         {selected && (
           <MapInspector
@@ -241,16 +263,16 @@ export function Diagram({ rows, workspace, inspect, children }) {
       </div>
       <div className="mapLegend">
         <span>
-          <Box /> {t("Services")}
+          <Box /> {t("map.services")}
         </span>
         <span>
-          <Layers /> {t("Infrastructure")}
+          <Layers /> {t("map.infrastructure")}
         </span>
-        <span>{t("Resource -> dependency")}</span>
+        <span>{t("map.resourceDependency")}</span>
         {edges.some((e) => e.soft) && (
           <span>
             <span className="softSample" />
-            {t("Links")}
+            {t("common.links")}
           </span>
         )}
       </div>

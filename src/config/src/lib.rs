@@ -11,3 +11,5 @@ mod schema_errors;
 mod settings;
 mod source;
 pub use settings::{discover, example, init_workspace, load};
+mod portal;
+pub use portal::{load_portal, validate_portal, validate_workspace_text};
