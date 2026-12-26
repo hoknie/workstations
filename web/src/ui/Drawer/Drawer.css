@@ -5,14 +5,15 @@
   gap: var(--space-8);
 }
 dialog {
-  margin: 0 0 0 auto;
-  height: 100dvh;
-  max-height: 100dvh;
-  width: min(100%, 520px);
+  margin: auto;
+  width: min(var(--drawer-width, 680px), 100% - 2 * var(--space-12));
+  height: fit-content;
+  max-height: calc(100dvh - 2 * var(--space-12));
   max-width: 100%;
-  border: 0;
+  border: var(--border);
+  border-radius: var(--radius-panel);
   padding: 0;
-  box-shadow: var(--shadow-drawer);
+  box-shadow: var(--shadow-popover);
   color: var(--ink);
   background: var(--surface);
 }
@@ -39,20 +40,24 @@ aside section {
   color: var(--sub);
 }
 dialog.wide {
-  width: min(100%, 860px);
+  --drawer-width: 860px;
+}
+dialog.fill {
+  height: 100dvh;
+}
+@media (max-width: 900px) {
+  dialog:not(.centered) {
+    margin: 0 0 0 auto;
+    width: min(100%, 860px);
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: var(--shadow-drawer);
+  }
 }
 @media (max-width: 520px) {
   aside {
     padding: var(--space-16);
   }
-}
-
-dialog.centered {
-  margin: auto;
-  width: min(680px, 100% - 2 * var(--space-12));
-  height: fit-content;
-  max-height: calc(100dvh - 2 * var(--space-12));
-  border: var(--border);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-popover);
 }

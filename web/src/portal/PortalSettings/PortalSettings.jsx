@@ -28,11 +28,10 @@ import { PortalConfig } from "#portal/PortalConfig";
 import { PortalError } from "#portal/PortalError";
 import { SystemInfo } from "#portal/SystemInfo";
 
+import { AppearanceControls } from "#ui/AppearanceControls";
 import { EmptyState } from "#ui/EmptyState";
-import { LanguageSelector } from "#ui/LanguageSelector";
 import { Record } from "#ui/Record";
-import { Select } from "#ui/Select";
-import { ThemeSelector } from "#ui/ThemeSelector";
+import { SectionNavigation } from "#ui/SectionNavigation";
 import { Toggle } from "#ui/Toggle";
 
 import { t } from "#i18n";
@@ -151,34 +150,19 @@ export function PortalSettings({ ctx }) {
         <h1>{title}</h1>
       </div>
       <div className="pt-options">
-        <div className="pt-stack pt-settings-nav">
-          {sections.map((s) => {
-            const Icon = icons[s];
-            return (
-              <button
-                key={s}
-                aria-current={s === page ? "page" : undefined}
-                onClick={() => navigate(s)}
-              >
-                <Icon />
-                {sectionTitle(s)}
-              </button>
-            );
-          })}
-        </div>
-        <Select
-          fieldClassName="pt-settings-select"
-          aria-label={title}
-          value={page}
-          onChange={(e) => navigate(e.target.value)}
-        >
-          {sections.map((s) => (
-            <option value={s} key={s}>
-              {sectionTitle(s)}
-            </option>
-          ))}
-        </Select>
-        <section className="pt-panel pt-stack">
+        <SectionNavigation
+          sections={sections.map((id) => ({
+            id,
+            label: sectionTitle(id),
+            icon: icons[id],
+          }))}
+          current={page}
+          label={title}
+          onSelect={navigate}
+          buttonsClassName="uiStack uiNav sectionRail"
+          pickerClassName="sectionRailPicker"
+        />
+        <section className="uiCard uiStack">
           {error && (
             <PortalError error={error} reauthenticate={ctx.reauthenticate} />
           )}
@@ -212,8 +196,7 @@ export function PortalSettings({ ctx }) {
                   <div className="pt-preference">
                     <strong>{t("portal.appearance")}</strong>
                     <div className="controls">
-                      <LanguageSelector />
-                      <ThemeSelector />
+                      <AppearanceControls />
                     </div>
                   </div>
                   {me.team && <Organizations ctx={ctx} />}

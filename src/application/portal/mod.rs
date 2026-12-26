@@ -2,6 +2,7 @@ mod access;
 mod api;
 mod audit_event;
 mod audit_outcome;
+mod error_response;
 mod portal_error;
 pub(crate) use portal_error::PortalError;
 mod backup;

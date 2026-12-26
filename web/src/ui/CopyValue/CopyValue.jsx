@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import React from "react";
 import { Check, Copy } from "lucide-react";
+
+import { useClipboard } from "#hooks/useClipboard";
 
 import { t } from "#i18n";
 
@@ -10,11 +12,10 @@ export function CopyValue({
   label = t("common.copy"),
   fallback = t("sharing.copyTheTokenManually"),
 }) {
-  const [copied, setCopied] = useState(null);
-  const [manual, setManual] = useState(null);
+  const { copy, result } = useClipboard(value);
   return (
     <div className="copyValue">
-      {manual === value ? (
+      {result?.ok === false ? (
         <label>
           {fallback}
           <input
@@ -30,20 +31,11 @@ export function CopyValue({
       <button
         type="button"
         className="icon"
-        title={copied === value ? t("common.copied") : label}
+        title={result?.ok ? t("common.copied") : label}
         aria-label={label}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setManual(null);
-            setCopied(value);
-          } catch {
-            setCopied(null);
-            setManual(value);
-          }
-        }}
+        onClick={() => copy(value)}
       >
-        {copied === value ? <Check /> : <Copy />}
+        {result?.ok ? <Check /> : <Copy />}
       </button>
     </div>
   );

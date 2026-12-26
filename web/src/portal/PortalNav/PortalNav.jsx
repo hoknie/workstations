@@ -45,7 +45,7 @@ export function PortalNav({ ctx, close }) {
   return (
     <div
       id="portal-nav"
-      className="pt-nav"
+      className="pt-nav uiNav"
       role="navigation"
       aria-label={t("portal.portalNavigation")}
     >

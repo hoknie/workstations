@@ -28,7 +28,7 @@ export function SystemInfo({ data }) {
     [SystemMetric.Version, GitBranch, t("portal.version")],
   ];
   return (
-    <dl className="pt-fields pt-metrics">
+    <dl className="uiFields pt-metrics">
       {metrics.map(([key, Icon, label]) => (
         <div key={key}>
           <dt>

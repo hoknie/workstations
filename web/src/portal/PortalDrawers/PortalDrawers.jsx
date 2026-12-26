@@ -4,20 +4,25 @@ import {
   Clipboard,
   ExternalLink,
   FolderOpen,
+  Link2,
   PenLine,
   RefreshCw,
-  Search,
   Star,
   Trash2,
 } from "lucide-react";
 
 import { PortalConfig } from "#portal/PortalConfig";
+import { WorkspaceAgent } from "#portal/WorkspaceAgent";
 import { WorkspaceForm } from "#portal/WorkspaceForm";
 
 import { ActionMenu } from "#ui/ActionMenu";
+import { ConfirmationDialog } from "#ui/ConfirmationDialog";
 import { Drawer } from "#ui/Drawer";
 import { EmptyState } from "#ui/EmptyState";
+import { SearchField } from "#ui/SearchField";
 import { Select } from "#ui/Select";
+
+import { copyText } from "#hooks/useClipboard";
 
 import { t } from "#i18n";
 
@@ -29,7 +34,7 @@ import {
   pathFor,
   searchable,
 } from "#model/portal";
-import { DrawerKind, PortalPage } from "#model/portalTypes";
+import { ConnectionKind, DrawerKind, PortalPage } from "#model/portalTypes";
 
 export function PortalDrawers({ drawer, ctx }) {
   const { type, entry, targets = [], action } = drawer;
@@ -68,16 +73,13 @@ export function PortalDrawers({ drawer, ctx }) {
   if (type === DrawerKind.Palette)
     return (
       <Drawer centered title={t("common.search")} close={close}>
-        <label className="search">
-          <Search />
-          <input
-            autoFocus
-            type="search"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            placeholder={t("portal.searchWorkspacesAndResources")}
-          />
-        </label>
+        <SearchField
+          autoFocus
+
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder={t("portal.searchWorkspacesAndResources")}
+        />
         <h3>{t("common.workspaces")}</h3>
         {entries
           .filter((e) => searchable(e).includes(term))
@@ -177,6 +179,8 @@ export function PortalDrawers({ drawer, ctx }) {
         <PortalConfig ctx={ctx} workspace={entry.id} />
       </Drawer>
     );
+  if (type === DrawerKind.Agent)
+    return <WorkspaceAgent ctx={ctx} drawer={drawer} close={close} />;
   if (type === DrawerKind.Edit)
     return (
       <Drawer
@@ -230,7 +234,7 @@ export function PortalDrawers({ drawer, ctx }) {
         <button
           onClick={() =>
             send(async () => {
-              await navigator.clipboard.writeText(location.origin + path);
+              await copyText(location.origin + path);
               ctx.status(t("common.copied"));
             })
           }
@@ -242,6 +246,15 @@ export function PortalDrawers({ drawer, ctx }) {
           <>
             {" "}
             <hr />
+            {!me.team &&
+              (entry.kind === ConnectionKind.Local || entry.agent) && (
+                <button onClick={() => show({ type: DrawerKind.Agent, entry })}>
+                  <Link2 />
+                  {entry.agent
+                    ? t("portal.teamConnection")
+                    : t("portal.connectTeam")}
+                </button>
+              )}
             <button onClick={() => show({ type: DrawerKind.Edit, entry })}>
               <PenLine />
               {t("common.edit")}
@@ -262,15 +275,33 @@ export function PortalDrawers({ drawer, ctx }) {
   const bulk = type === DrawerKind.Bulk;
   const confirmation = bulk ? "BULK" : entry.name;
   return (
-    <Drawer
-      centered
+    <ConfirmationDialog
+      requiredName={confirmation}
+      busy={busy}
+      confirm={(value) =>
+        send(() =>
+          bulk
+            ? api("/operations/bulk", {
+                action,
+                workspaces: targets.map((r) => r.id),
+                confirm: value,
+                strategy,
+              })
+            : api(
+                (entry.reverse ? "/enrollments/" : "/workspaces/") +
+                  encodeURIComponent(entry.id),
+                undefined,
+                { method: "DELETE" },
+              ),
+        )
+      }
       title={bulk ? actionName(action) : t("portal.removeFromPortal")}
       close={close}
     >
       {bulk ? (
         <>
           {targets.map((row) => (
-            <div className="pt-stack" key={row.id}>
+            <div className="uiStack" key={row.id}>
               <strong>
                 {row.name} · {row.environment || t("common.default")}
               </strong>
@@ -291,41 +322,7 @@ export function PortalDrawers({ drawer, ctx }) {
       ) : (
         <p>{t("portal.removeHint")}</p>
       )}
-      <label className="pt-field">
-        {t("portal.typeNameToConfirm", { name: confirmation })}
-        <input
-          autoComplete="off"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-      </label>
       {message && <p role="alert">{message}</p>}
-      <div className="controls">
-        <button onClick={close}>{t("common.cancel")}</button>
-        <button
-          className="primary"
-          disabled={query !== confirmation || busy}
-          onClick={() =>
-            send(() =>
-              bulk
-                ? api("/operations/bulk", {
-                    action,
-                    workspaces: targets.map((r) => r.id),
-                    confirm: query,
-                    strategy,
-                  })
-                : api(
-                    (entry.reverse ? "/enrollments/" : "/workspaces/") +
-                      encodeURIComponent(entry.id),
-                    undefined,
-                    { method: "DELETE" },
-                  ),
-            )
-          }
-        >
-          {t("common.confirm")}
-        </button>
-      </div>
-    </Drawer>
+    </ConfirmationDialog>
   );
 }

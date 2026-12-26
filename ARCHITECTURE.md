@@ -96,11 +96,11 @@ Give each component and page a directory named after its exported component. Kee
 
 Import local styles from the component. Keep media queries with the rules they adapt and put styles shared by siblings in their nearest common directory. Omit the stylesheet if the component has no styles of its own.
 
-The CSS cascade is global. The [esbuild command](web/package.json) injects [global.mjs](web/src/app/styles/global.mjs) before the component tree. It loads [tokens.css](web/src/app/styles/tokens.css), `base.css`, `shared.css` and `page-sheet.css` in that order. Cargo embeds the resulting `app.css`. Node rendering tests skip CSS, so check layout changes in the browser.
+The CSS cascade is global. The [esbuild command](web/package.json) injects [global.mjs](web/src/ui/styles/global.mjs) before the component tree. It loads [tokens.css](web/src/ui/styles/tokens.css), `base.css`, `shared.css`, `layout.css`, `forms.css` and `page-sheet.css` in that order. Cargo embeds the resulting `app.css`. Node rendering tests skip CSS, so check layout changes in the browser.
 
 #### CSS custom properties
 
-Define shared values once on `:root` in [tokens.css](web/src/app/styles/tokens.css). All pages, features and UI components inherit them, including dialogs and tooltips mounted outside the app root.
+Define shared values once on `:root` in [tokens.css](web/src/ui/styles/tokens.css). All pages, features and UI components inherit them, including dialogs and tooltips mounted outside the app root.
 
 - Choose colors by purpose. Use `--surface`, `--ink`, `--sub`, `--accent` and the status pairs such as `--success` and `--success-bg`. Keep literal colors, shadows, borders and focus rings in the shared file. Use `var(...)` for SVG colors passed through JSX too.
 - Use `--space-*` for gaps, margins and padding. The suffix gives the nominal pixel step. Prefer shared combinations such as `--control-padding`, `--compact-padding` and `--panel-padding`. Reserve space for hover and keyboard focus in the resting layout so interaction never moves content.
@@ -113,7 +113,7 @@ Define shared values once on `:root` in [tokens.css](web/src/app/styles/tokens.c
 
 The theme selector next to the language selector offers System, Light and Dark. [ThemeProvider](web/src/ui/ThemeProvider/ThemeProvider.jsx) applies the header preference to the entire page and dialogs, writes `ws.theme` to local storage and reflects it on the document root. Missing, invalid or inaccessible preferences use System. The browser follows the OS through `color-scheme: light dark` and updates colors without restarting React or the socket.
 
-Pair light and dark colors with `light-dark()` in [tokens.css](web/src/app/styles/tokens.css). Keep solid button backgrounds separate from text accents and use `--on-solid` for their content. Native controls, dialogs and the map inherit the root scheme. The log viewer keeps its terminal palette in both modes.
+Pair light and dark colors with `light-dark()` in [tokens.css](web/src/ui/styles/tokens.css). Keep solid button backgrounds separate from text accents and use `--on-solid` for their content. Native controls, dialogs and the map inherit the root scheme. The log viewer keeps its terminal palette in both modes.
 
 #### Language selection
 
@@ -288,7 +288,10 @@ precedence. [Operation rules](src/libs/portal/src/) control confirmation and app
 The engine validates the selected profile, revision and targets at execution.
 Local requests share the workspace lock and execution cases with the CLI.
 Direct API peers enforce their own grants. Outbound agents accept structured
-commands for one registered workspace.
+commands for one registered workspace. Personal can run one outbound agent per
+local entry. It stores the device credential in an encrypted record and resumes
+only the registered path and mode. Browser input cannot supply paths or secret
+references. Disconnecting stops the agent and forgets the local credential.
 
 [Storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL.
 Authenticated encryption binds each value to its record kind and ID. The

@@ -3,6 +3,7 @@ import { Check, OctagonX } from "lucide-react";
 
 import { Drawer } from "#ui/Drawer";
 import { EmptyState } from "#ui/EmptyState";
+import { SearchField } from "#ui/SearchField";
 
 import { t } from "#i18n";
 
@@ -55,7 +56,7 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
     }
   }
   const feed = (
-    <div className="pt-panel">
+    <div className="uiCard">
       {(preview ? matches.slice(0, 6) : matches).map((o) => (
         <button
           className="pt-row"
@@ -98,7 +99,7 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
           {active.output && <pre>{active.output}</pre>}
           {openStatuses.includes(active.status) && (
             <>
-              <label className="pt-field">
+              <label className="uiField">
                 {t("portal.reason")}
                 <input
                   value={reason}
@@ -135,14 +136,11 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
     <main className="pt-main">
       <div className="pt-heading">
         <h1>{t("portal.activity")}</h1>
-        <label className="search">
-          <input
-            type="search"
-            placeholder={t("common.search")}
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
+        <SearchField
+          placeholder={t("common.search")}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
       </div>
       {feed}
     </main>

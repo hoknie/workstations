@@ -53,8 +53,18 @@ authorize access.
 ## Connect from behind a firewall
 
 1. In the team Portal, add a workspace and select **Outbound connection**.
-   Copy the single-use token. It expires after ten minutes.
-2. On the workspace host, put the token in a private file and run the agent.
+   Copy the single-use token. It expires after ten minutes. A `join.` token
+   registers an agent. For **Settings > Organizations**, use the pairing code
+   from **Settings > Profile** in the team Portal.
+2. In Personal, open **Workspaces > ... > Connect workspace to Team**.
+   Choose the team or enter its portal URL, paste the token and confirm.
+   Only trust a server that may read logs and control the selected services.
+
+Personal reconnects when restarted. To stop sharing, use **Workspaces >
+... > Team connection > Disconnect workspace**. This deletes the local key.
+A team administrator can remove the offline registration in Team.
+
+For a host without Personal, put the token in a private file and run the agent.
 
 ```sh
 ws portal catalog join https://portal.example.org --workspace ./workspace.yaml --token file:/run/secrets/portal-join

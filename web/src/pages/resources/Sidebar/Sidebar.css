@@ -20,15 +20,9 @@ nav {
   margin: 0 var(--space-4) var(--space-24);
 }
 nav button {
-  background: transparent;
-  border: 0;
-  width: 100%;
-  justify-content: start;
   gap: var(--space-11);
   min-height: var(--nav-item);
-  padding: var(--space-7) var(--space-12);
-  text-align: left;
-  overflow-wrap: anywhere;
+  padding-block: var(--space-7);
 }
 nav button small {
   margin-left: auto;
@@ -46,7 +40,7 @@ nav section > button {
   padding-left: var(--space-7);
   border-left: var(--border);
 }
-.sub button {
+nav .sub button {
   min-height: var(--control-sm);
 }
 .sub svg {
@@ -60,11 +54,6 @@ nav h3 {
   text-transform: uppercase;
   letter-spacing: 0.8px;
   color: var(--sub);
-}
-nav [aria-pressed="true"] {
-  background: var(--pale);
-  color: var(--accent);
-  font-weight: var(--weight-semibold);
 }
 .mobile {
   display: none;
@@ -119,31 +108,16 @@ nav [aria-pressed="true"] {
     align-self: end;
   }
 }
-nav summary {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
+nav .uiDisclosure > summary {
   gap: var(--space-8);
   padding: var(--space-7) var(--space-12);
   min-height: var(--nav-item);
   font-weight: var(--weight-semibold);
   color: var(--ink);
 }
-nav summary::-webkit-details-marker {
-  display: none;
-}
 nav summary small {
-  margin-left: auto;
   white-space: nowrap;
 }
-nav details[open] summary svg:last-child {
-  transform: rotate(90deg);
-}
-nav summary:hover {
-  background: var(--pale);
-  border-radius: var(--radius-control);
-}
-
 .navbody .pickerTrigger {
   border: var(--border);
 }

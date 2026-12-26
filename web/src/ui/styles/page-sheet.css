@@ -20,12 +20,7 @@
   align-items: start;
 }
 .pageGrid section {
-  border: var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  border-radius: var(--radius-panel);
   padding: var(--panel-padding);
-  min-width: 0;
   font-size: var(--text-body);
   color: var(--sub);
 }
@@ -44,9 +39,6 @@
 .pageSheet :is(button, a, code) {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-.pageSheet .controls {
-  flex-wrap: wrap;
 }
 .pageGrid p {
   margin: var(--space-12) 0 var(--space-16);

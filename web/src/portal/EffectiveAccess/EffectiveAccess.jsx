@@ -42,16 +42,16 @@ export function EffectiveAccess({
     items.push({ id: "action:" + task.id, name: task.name });
   return (
     <form
-      className="pt-stack"
+      className="uiStack"
       onSubmit={(e) => {
         e.preventDefault();
         check(scope);
       }}
     >
       <h3>{t("portal.effectivePermissions")}</h3>
-      <fieldset disabled={busy} className="pt-stack">
+      <fieldset disabled={busy} className="uiStack">
         <AccessScope choices={choices} value={scope} onChange={choose} />
-        <div className="pt-field">
+        <div className="uiField">
           <span>{t("portal.action")}</span>
           <SearchPicker
             label={t("portal.action")}

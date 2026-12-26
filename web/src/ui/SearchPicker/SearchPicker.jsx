@@ -1,5 +1,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+
+import { SearchField } from "#ui/SearchField";
 
 import { t } from "#i18n";
 
@@ -155,28 +157,23 @@ export function SearchPicker({
       </button>
       {open && (
         <div className="pickerMenu" ref={menu}>
-          <label className="search">
-            <Search />
-            <input
-              type="search"
-              autoComplete="off"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded="true"
-              aria-label={searchLabel}
-              placeholder={searchLabel}
-              aria-controls={listId}
-              aria-activedescendant={
-                matches[cursor] ? listId + "-" + cursor : undefined
-              }
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setIndex(0);
-              }}
-              onKeyDown={navigate}
-            />
-          </label>
+          <SearchField
+            autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="true"
+            placeholder={searchLabel}
+            aria-controls={listId}
+            aria-activedescendant={
+              matches[cursor] ? listId + "-" + cursor : undefined
+            }
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setIndex(0);
+            }}
+            onKeyDown={navigate}
+          />
           <div
             id={listId}
             role="listbox"

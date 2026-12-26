@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Layers, LayoutGrid, Network, ShieldCheck } from "lucide-react";
 
-import { Select } from "#ui/Select";
+import { SectionNavigation } from "#ui/SectionNavigation";
 
 import { t } from "#i18n";
 
 import { View } from "#model/appearance";
-
-import "./PageMenu.css";
 
 const pages = [
   [View.List, "common.resources", LayoutGrid],
@@ -63,37 +61,20 @@ export function usePage(close, portal) {
 
 export function PageMenu({ view, resource, visit, portal }) {
   const sections = portal ? pages.filter(([id]) => id !== View.Admin) : pages;
-  const [, , CurrentIcon] = pages.find(([id]) => id === view);
   return (
     <div className="pageMenu" role="group" aria-label={t("common.sections")}>
-      <Select
-        fieldClassName="sectionPicker"
-        icon={CurrentIcon}
-        aria-label={t("common.sections")}
-        value={resource ? "" : view}
-        onChange={(event) => visit(event.target.value)}
-      >
-        {resource && (
-          <option value="" disabled>
-            {t("common.sections")}
-          </option>
-        )}
-        {sections.map(([id, label]) => (
-          <option key={id} value={id}>
-            {t(label)}
-          </option>
-        ))}
-      </Select>
-      {sections.map(([id, label, Icon]) => (
-        <button
-          key={id}
-          onClick={() => visit(id)}
-          aria-current={view === id ? "page" : undefined}
-        >
-          <Icon />
-          {t(label)}
-        </button>
-      ))}
+      <SectionNavigation
+        sections={sections.map(([id, key, icon]) => ({
+          id,
+          label: t(key),
+          icon,
+        }))}
+        current={view}
+        placeholder={!!resource}
+        onSelect={visit}
+        label={t("common.sections")}
+        pickerClassName="sectionPicker"
+      />
     </div>
   );
 }

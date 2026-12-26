@@ -11,7 +11,6 @@ export function useAdmin(socket, online, preview, change) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [issued, setIssued] = useState(null);
-  const [copied, setCopied] = useState(false);
   const status = state?.status;
   async function send(task, token_name, grants, ttl_seconds) {
     if (
@@ -44,7 +43,6 @@ export function useAdmin(socket, online, preview, change) {
           token: result.token,
           revision: result.token_revision,
         });
-        setCopied(false);
       }
       return true;
     } catch (e) {
@@ -108,15 +106,12 @@ export function useAdmin(socket, online, preview, change) {
     state: status,
     confirmation,
     error,
-    setError,
     issuedName: issued?.name,
     secret:
       online && issued && issued.revision === change.tokenRevision
         ? issued.token
         : "",
     hide: () => setIssued(null),
-    copied,
-    setCopied,
     send,
     locked,
     ready,

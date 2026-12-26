@@ -7,7 +7,7 @@ import { t } from "#i18n";
 
 export function Lifetime({ value, change, locked, rotate }) {
   return (
-    <label className="tokenLifetime">
+    <label className="uiField tokenLifetime">
       {rotate ? t("sharing.lifetimeOnRotation") : t("sharing.tokenLifetime")}
       <Select
         icon={Clock}

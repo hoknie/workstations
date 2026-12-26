@@ -16,10 +16,9 @@ import { Output } from "#features/logs/Output";
 import { LiveBar } from "#features/operations/LiveBar";
 import { Timeline } from "#features/operations/Timeline";
 
+import { AppearanceControls } from "#ui/AppearanceControls";
 import { Confirmation } from "#ui/Confirmation";
 import { Drawer } from "#ui/Drawer";
-import { LanguageSelector } from "#ui/LanguageSelector";
-import { ThemeSelector } from "#ui/ThemeSelector";
 
 import { useActivity } from "#hooks/useActivity";
 import { filterKey, useFilters } from "#hooks/useFilters";
@@ -90,7 +89,7 @@ export function App({ token, portal }) {
   return (
     <>
       <Confirmation request={workspace.confirmation} />
-      <header>
+      <header className="uiHeader">
         {!portal && (
           <div className="brand">
             <b>
@@ -125,8 +124,7 @@ export function App({ token, portal }) {
         {!portal && (
           <div className="headerTools">
             {!data.preview && <PortalLink socket={socket} online={online} />}
-            <LanguageSelector />
-            <ThemeSelector />
+            <AppearanceControls />
             <ActivityButton
               items={historyItems}
               open={() => setPanel(ACTIVITY)}
@@ -217,6 +215,7 @@ export function App({ token, portal }) {
       {panel === JOB && job && (
         <Drawer
           wide
+          fill
           title={formatTitle(job.title)}
           close={() => setPanel(null)}
         >
@@ -250,6 +249,7 @@ export function App({ token, portal }) {
       {panel === OUTPUT && result && (
         <Drawer
           wide={result.action === Op.Logs}
+          fill={result.action === Op.Logs}
           title={formatTitle(result.title)}
           close={() => setPanel(null)}
         >

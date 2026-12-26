@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ArrowDownToLine, ChevronRight, History } from "lucide-react";
 
 import { EmptyState } from "#ui/EmptyState";
+import { SearchField } from "#ui/SearchField";
 
 import { t } from "#i18n";
 
@@ -43,9 +44,7 @@ export function Audit({ rows, entries }) {
   return (
     <>
       <div className="controls">
-        <input
-          type="search"
-          aria-label={t("common.search")}
+        <SearchField
           placeholder={t("common.search")}
           value={query}
           onChange={(e) => {
@@ -103,9 +102,9 @@ export function Audit({ rows, entries }) {
               ? Tone.Red
               : Tone.Gray;
           return (
-            <details className="pt-disclosure" key={row.id}>
+            <details className="uiDisclosure" key={row.id}>
               <summary>
-                <ChevronRight />
+                <ChevronRight className="disclosureArrow" />
                 <span className="recordText">
                   <strong>{actionName(row.action)}</strong>
                   <small>

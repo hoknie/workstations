@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { ChevronRight, LayoutGrid, List, Plus, Search } from "lucide-react";
+import { ChevronRight, LayoutGrid, List, Plus } from "lucide-react";
 
 import { ResourceRecords } from "#portal/ResourceRecords";
 import { WorkspaceCard } from "#portal/WorkspaceCard";
 
+import { SearchField } from "#ui/SearchField";
 import { Select } from "#ui/Select";
 
 import { t } from "#i18n";
@@ -116,15 +117,11 @@ export function Directory({ ctx }) {
         </div>
       </div>
       <div className="controls pt-filters">
-        <label className="search">
-          <Search />
-          <input
-            type="search"
-            placeholder={t("portal.searchServers")}
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
+        <SearchField
+          placeholder={t("portal.searchServers")}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
         <Select
           aria-label={t("portal.groupBy")}
           value={grouping}
@@ -173,7 +170,7 @@ export function Directory({ ctx }) {
         </Select>
       </div>
       {targets.length > 0 && (
-        <div className="controls pt-panel">
+        <div className="controls uiCard">
           <strong>
             {t("common.selected")} · {targets.length}
           </strong>
@@ -200,7 +197,7 @@ export function Directory({ ctx }) {
         ? [...servers].map(([id, rows]) => {
             const e = rows[0];
             return (
-              <section key={id} className="pt-panel pt-section">
+              <section key={id} className="uiCard pt-section">
                 <h3>
                   {e.name}
                   <small>
@@ -222,9 +219,9 @@ export function Directory({ ctx }) {
                     .join(" · ")}
                 </p>
                 {rows.map((row) => (
-                  <details className="pt-disclosure" key={row.id}>
+                  <details className="uiDisclosure" key={row.id}>
                     <summary>
-                      <ChevronRight />
+                      <ChevronRight className="disclosureArrow" />
                       <strong>
                         {rows.length > 1 ? row.name : t("common.resources")}
                       </strong>
@@ -264,7 +261,7 @@ export function Directory({ ctx }) {
                 <h3>
                   {s} <small>{rows.length}</small>
                 </h3>
-                <div className={compact ? "pt-stack" : "pt-cards"}>
+                <div className={compact ? "uiStack" : "pt-cards"}>
                   {rows.map((e) => (
                     <WorkspaceCard
                       key={e.id}

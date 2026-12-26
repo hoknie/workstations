@@ -61,6 +61,7 @@ for (const count of [0, 1, 99, 100, 101, 200, 201, 257]) {
 test("parse structured fields, filter by level and copy matching raw lines", async ({
   stack,
   context,
+  browserName,
 }) => {
   const raw = JSON.stringify({
     time: "12:01:00",
@@ -98,13 +99,27 @@ test("parse structured fields, filter by level and copy matching raw lines", asy
   await search(page).fill("marker-42");
   await level(page).selectOption("WARN");
   await verify(page, ["slow response"]);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: new URL(page.url()).origin,
-  });
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: new URL(page.url()).origin,
+    });
+  } else {
+    // These engines cannot grant clipboard read access. Observe successful native writes.
+    await page.evaluate(() => {
+      const clipboard = globalThis.navigator.clipboard;
+      const write = clipboard.writeText.bind(clipboard);
+      clipboard.writeText = async (value) => {
+        await write(value);
+        globalThis.copiedLog = value;
+      };
+    });
+  }
   await button(page, "Copy").click();
   await expect(button(page, "Copied")).toBeVisible();
   expect(
-    await page.evaluate(() => globalThis.navigator.clipboard.readText()),
+    browserName === "chromium"
+      ? await page.evaluate(() => globalThis.navigator.clipboard.readText())
+      : await page.evaluate(() => globalThis.copiedLog),
   ).toBe(raw);
   await search(page).fill("missing");
   await expect(view(page)).toHaveText("No matches");

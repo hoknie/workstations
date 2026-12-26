@@ -52,12 +52,22 @@ export function WorkspaceForm({ entry, ctx }) {
   }
   if (ticket)
     return (
-      <div className="pt-stack">
+      <div className="uiStack">
         <p>{t("portal.copyThisOneTimeTokenNow")}</p>
         <CopyValue value={ticket.token} />
         <small>
           {t("common.expires")} · {date(ticket.expires)}
         </small>
+        <p>{t("portal.joinViaPersonal")}</p>
+        <details className="uiDisclosure">
+          <summary>{t("portal.copyJoinCommand")}</summary>
+          <p>{t("portal.agentJoinInstructions")}</p>
+          <CopyValue
+            label={t("portal.copyJoinCommand")}
+            fallback={t("portal.copyJoinCommand")}
+            value={`ws portal catalog join ${location.origin} --workspace ./workspace.yaml --token env:WS_JOIN_TOKEN`}
+          />
+        </details>
         <button
           type="button"
           onClick={() => {
@@ -72,10 +82,10 @@ export function WorkspaceForm({ entry, ctx }) {
       </div>
     );
   return (
-    <form onSubmit={submit} className="pt-stack workspaceForm">
-      <fieldset className="pt-stack" disabled={pending}>
+    <form onSubmit={submit} className="uiStack workspaceForm">
+      <fieldset className="uiStack" disabled={pending}>
         {!entry && (
-          <label className="pt-field">
+          <label className="uiField">
             {t("portal.connection")}
             <Select
               value={type}
@@ -108,8 +118,8 @@ export function WorkspaceForm({ entry, ctx }) {
         ) : (
           <>
             {type === ConnectionKind.Remote && (
-              <div className="pt-fields">
-                <label className="pt-field">
+              <div className="uiFields">
+                <label className="uiField">
                   {t("common.serverUrl")}
                   <input
                     type="url"
@@ -120,7 +130,7 @@ export function WorkspaceForm({ entry, ctx }) {
                   />
                   <small>{t("portal.serverHint")}</small>
                 </label>
-                <label className="pt-field">
+                <label className="uiField">
                   {t("portal.accessToken")}
                   <input
                     name="token"

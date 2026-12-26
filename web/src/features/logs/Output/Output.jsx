@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Copy, Filter, RefreshCw, Search, X } from "lucide-react";
+import { ChevronLeft, Filter, RefreshCw, X } from "lucide-react";
 
 import { LogView } from "#features/logs/LogView";
 
+import { CopyButton } from "#ui/CopyButton";
+import { SearchField } from "#ui/SearchField";
 import { Select } from "#ui/Select";
 
 import { serverMessage, t } from "#i18n";
@@ -23,7 +25,6 @@ export function Output({
 }) {
   const levelKey = storageKey && "portal.level." + storageKey;
   const [query, setQuery] = useState("");
-  const [copy, setCopy] = useState("");
   const { action, names, output: rawOutput, phase } = result;
   const output =
     phase === OutputPhase.Error ? serverMessage(rawOutput) : rawOutput;
@@ -55,7 +56,6 @@ export function Output({
   const text = logs
     ? visible.map((r) => r.raw).join("\\n")
     : cleanOutput(output);
-  useEffect(() => setCopy(""), [text, phase]);
   return (
     <>
       <div className="controls">
@@ -78,20 +78,7 @@ export function Output({
               : t("logs.load100EarlierLines")}
           </button>
         )}
-        <button
-          disabled={!text}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopy("common.copied");
-            } catch {
-              setCopy("common.copyFailed");
-            }
-          }}
-        >
-          <Copy />
-          {t(copy || "common.copy")}
-        </button>
+        <CopyButton key={phase} value={text} />
       </div>
       <div className="logStatus">
         <p
@@ -129,19 +116,13 @@ export function Output({
       )}
       {logs && phase === OutputPhase.Done && (
         <div className="logFilters">
-          <label className="search">
-            <Search />
-            <input
-              type="search"
-              placeholder={t("logs.searchLogLines")}
-              aria-label={t("logs.searchLogLines")}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCopy("");
-              }}
-            />
-          </label>
+          <SearchField
+            placeholder={t("logs.searchLogLines")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+            }}
+          />
           <Select
             icon={Filter}
             aria-label={t("logs.logLevel")}

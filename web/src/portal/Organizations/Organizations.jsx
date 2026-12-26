@@ -3,16 +3,25 @@ import { Plus, Trash2 } from "lucide-react";
 
 import { PortalError } from "#portal/PortalError";
 
+import { Confirmation } from "#ui/Confirmation";
 import { CopyValue } from "#ui/CopyValue";
+
+import { useConfirmation } from "#hooks/useConfirmation";
 
 import { t } from "#i18n";
 
-import { PortalPage, SettingsPage } from "#model/portalTypes";
+import {
+  DrawerKind,
+  PortalPage,
+  SettingsPage,
+  TicketKind,
+} from "#model/portalTypes";
 
 export function Organizations({ ctx }) {
   const { me, api, refresh, organizations } = ctx;
   const [code, issue] = useState("");
   const [busy, wait] = useState(false);
+  const confirmation = useConfirmation(ctx.route.path, busy);
   const [error, fail] = useState(null);
   const [target, select] = useState(null);
   async function submit(request, form, id = null) {
@@ -33,7 +42,8 @@ export function Organizations({ ctx }) {
     }
   }
   return (
-    <div className="pt-stack">
+    <div className="uiStack">
+      <Confirmation request={confirmation} />
       {error && !target && (
         <PortalError error={error} reauthenticate={ctx.reauthenticate} />
       )}
@@ -54,7 +64,7 @@ export function Organizations({ ctx }) {
           {organizations.map((o) => {
             const path = "/organizations/" + encodeURIComponent(o.id);
             return (
-              <section className="pt-panel pt-stack" key={o.id}>
+              <section className="uiCard uiStack" key={o.id}>
                 <a
                   href={
                     o.url +
@@ -83,6 +93,14 @@ export function Organizations({ ctx }) {
                 {o.connected && (
                   <span className="phase green">{t("portal.connected")}</span>
                 )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    ctx.show({ type: DrawerKind.Agent, organization: o })
+                  }
+                >
+                  {t("portal.connectTeam")}
+                </button>
                 {!o.connected && <p>{t("portal.pairHint")}</p>}
                 {target === o.id && error && (
                   <PortalError
@@ -95,6 +113,26 @@ export function Organizations({ ctx }) {
                   onSubmit={(e) => {
                     e.preventDefault();
                     const code = new FormData(e.target).get("code").trim();
+                    if (code.startsWith(TicketKind.Join + ".")) {
+                      fail(null);
+                      e.target.reset();
+                      ctx.show({
+                        type: DrawerKind.Agent,
+                        organization: o,
+                        token: code,
+                      });
+                      return;
+                    }
+                    if (
+                      Object.values(TicketKind).some((kind) =>
+                        code.startsWith(kind + "."),
+                      )
+                    ) {
+                      select(o.id);
+                      fail(new Error(t("portal.agentTokenInsteadOfCode")));
+                      e.target.reset();
+                      return;
+                    }
                     submit(
                       () => api(path + "/session", { code }),
                       e.target,
@@ -134,11 +172,12 @@ export function Organizations({ ctx }) {
                     className="icon"
                     aria-label={t("common.remove")}
                     disabled={busy}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          t("portal.confirmRemoval") + " · " + o.name,
-                        )
+                        await confirmation.ask({
+                          title: t("portal.confirmRemoval") + " · " + o.name,
+                          label: t("common.remove"),
+                        })
                       )
                         submit(() =>
                           api(path, undefined, { method: "DELETE" }),
@@ -152,7 +191,7 @@ export function Organizations({ ctx }) {
             );
           })}
           <form
-            className="pt-stack"
+            className="uiStack"
             onSubmit={(e) => {
               e.preventDefault();
               submit(
@@ -165,11 +204,11 @@ export function Organizations({ ctx }) {
               );
             }}
           >
-            <label className="pt-field">
+            <label className="uiField">
               {t("common.name")}
               <input required name="name" />
             </label>
-            <label className="pt-field">
+            <label className="uiField">
               {t("common.serverUrl")}
               <input required name="url" type="url" />
             </label>

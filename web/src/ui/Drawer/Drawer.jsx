@@ -1,11 +1,11 @@
-import React, { useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 import { t } from "#i18n";
 
 import "./Drawer.css";
 
-export function Drawer({ title, close, children, wide, centered }) {
+export function Drawer({ title, close, children, wide, centered, fill }) {
   const dialog = useRef(null);
   const backdrop = useRef(false);
   function outside(event) {
@@ -19,7 +19,7 @@ export function Drawer({ title, close, children, wide, centered }) {
       event.clientY >= bottom
     );
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current;
     el.showModal();
     return () => el.close();
@@ -27,7 +27,9 @@ export function Drawer({ title, close, children, wide, centered }) {
   return (
     <dialog
       ref={dialog}
-      className={centered ? "centered" : wide ? "wide" : undefined}
+      className={[centered && "centered", wide && "wide", fill && "fill"]
+        .filter(Boolean)
+        .join(" ")}
       aria-label={title}
       onCancel={(event) => {
         if (event.target === event.currentTarget) close();

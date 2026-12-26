@@ -4,7 +4,7 @@
   "imports": {
     "#portal/*": "./src/portal/*/*.jsx",
     "#api/*": "./src/api/*.mjs",
-    "#app/*.css": "./src/app/*.css",
+    "#ui/*.css": "./src/ui/*.css",
     "#app/*": "./src/app/*/*.jsx",
     "#features/activity/*.css": "./src/features/activity/*.css",
     "#features/activity/*": "./src/features/activity/*/*.jsx",
@@ -25,7 +25,7 @@
     "#ui/*": "./src/ui/*/*.jsx"
   },
   "scripts": {
-    "build": "esbuild src/main.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/app.js && esbuild src/portal.jsx --inject:src/app/styles/global.mjs --bundle --minify --outfile=dist/portal.js",
+    "build": "esbuild src/main.jsx --inject:src/ui/styles/global.mjs --bundle --minify --outfile=dist/app.js && esbuild src/portal.jsx --inject:src/ui/styles/global.mjs --bundle --minify --outfile=dist/portal.js",
     "test:browser": "node ../scripts/test-run.mjs browser-check",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "npm run lint -- --fix",

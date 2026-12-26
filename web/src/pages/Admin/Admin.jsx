@@ -1,19 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Check,
-  Copy,
-  KeyRound,
-  Radio,
-  ShieldCheck,
-  Trash2,
-  X,
-} from "lucide-react";
+import { KeyRound, Radio, ShieldCheck, Trash2, X } from "lucide-react";
 
 import { Expiry } from "#pages/Admin/Expiry";
 import { Lifetime } from "#pages/Admin/Lifetime";
 import { TokenPermissions } from "#pages/Admin/TokenPermissions";
 
 import { Confirmation } from "#ui/Confirmation";
+import { CopyButton } from "#ui/CopyButton";
 
 import { useAdmin } from "#hooks/useAdmin";
 
@@ -21,6 +14,7 @@ import { serverMessage, t } from "#i18n";
 
 import { ServerAction } from "#model/operations";
 
+import "#ui/Toggle/Toggle.css";
 import "./Admin.css";
 
 export function Admin({ resources, socket, online, preview, change }) {
@@ -28,12 +22,9 @@ export function Admin({ resources, socket, online, preview, change }) {
     state,
     confirmation,
     error,
-    setError,
     secret,
     issuedName,
     hide,
-    copied,
-    setCopied,
     send,
     locked,
     ready,
@@ -179,19 +170,10 @@ export function Admin({ resources, socket, online, preview, change }) {
               </strong>
               <code>{secret}</code>
               <div className="controls">
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(secret);
-                      setCopied(true);
-                    } catch {
-                      setError("sharing.copyTheTokenManually");
-                    }
-                  }}
-                >
-                  {copied ? <Check /> : <Copy />}
-                  {copied ? t("common.copied") : t("common.copy")}
-                </button>
+                <CopyButton
+                  value={secret}
+                  fallback={t("sharing.copyTheTokenManually")}
+                />
                 <button onClick={hide}>
                   <X />
                   {t("common.hide")}

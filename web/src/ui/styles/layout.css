@@ -1,0 +1,101 @@
+.uiHeader,
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.uiHeader {
+  background: var(--surface);
+  border-bottom: var(--border);
+  padding: var(--space-12) var(--page-gutter);
+  min-height: var(--header-height);
+}
+.brand {
+  font-size: var(--text-brand);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.5px;
+}
+.brand b {
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  border-radius: var(--radius-tile);
+  width: var(--tile);
+  height: var(--tile);
+  color: var(--on-solid);
+  flex: none;
+}
+.brand svg {
+  width: var(--icon-brand);
+  height: var(--icon-brand);
+}
+
+.uiPanel,
+.uiCard,
+.uiLoginPanel,
+.pageGrid section {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.uiCard {
+  padding: var(--space-18);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+.uiLogin {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-16);
+}
+.uiLoginPanel {
+  display: grid;
+  width: min(100%, 420px);
+  padding: clamp(var(--space-16), 5vw, var(--space-32));
+  gap: var(--space-16);
+  overflow-wrap: anywhere;
+}
+:where(.uiNav) button {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  gap: var(--space-10);
+  padding: var(--space-8) var(--space-12);
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.uiNav button:is([aria-current], [aria-pressed="true"]) {
+  background: var(--pale);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+.uiDisclosure > summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  flex-wrap: wrap;
+  padding: var(--space-12) var(--space-8);
+  font-size: var(--text-body);
+  list-style: none;
+}
+.uiDisclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.uiDisclosure > summary > small {
+  margin-left: auto;
+}
+.uiDisclosure[open] > summary > .disclosureArrow {
+  transform: rotate(90deg);
+}
+@media (max-width: 540px) {
+  .uiCard {
+    padding: var(--space-12);
+  }
+}

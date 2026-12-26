@@ -181,6 +181,10 @@ pub async fn save(p: &Portal, a: &Actor, v: &Value, cli: bool) -> Result<Value> 
                     .unwrap_or("Workspace")
             )
         }
+        ensure!(
+            item["path"] == json!(file) || p.db.get(RecordKind::AgentLink, &id).await?.is_none(),
+            PortalError::AgentLinked
+        );
         item["path"] = json!(file);
         ensure!(!item["url"].is_string(), "cannot change workspace type");
     }
@@ -229,6 +233,10 @@ pub async fn remove(p: &Portal, a: &Actor, id: &str) -> Result<Value> {
         p.db.get(RecordKind::Workspace, id)
             .await?
             .context("managed in YAML or unavailable")?;
+    ensure!(
+        p.db.get(RecordKind::AgentLink, id).await?.is_none(),
+        PortalError::AgentLinked
+    );
     ensure!(old["reverse"] != true, "revoke enrolled device instead");
     p.audit(a, AuditEvent::WorkspaceRemove, id, AuditOutcome::Requested)
         .await?;

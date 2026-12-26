@@ -21,17 +21,7 @@ use workspaces::text;
 async fn credential(url: &str, path: &Path, ticket: Option<&str>) -> Result<String> {
     let file = path.join(format!("portal-{:x}.json", Sha256::digest(url.as_bytes())));
     let record = if let Some(ticket) = ticket {
-        let reply = client::client()?
-            .post(client::endpoint(url, "/api/portal/join")?)
-            .bearer_auth(ticket)
-            .json(&json!({}))
-            .send()
-            .await?;
-        let record = client::body(reply).await?;
-        ensure!(
-            record["protocol"] == 2 && record["credential"].is_string(),
-            "unsupported portal"
-        );
+        let record = register(url, ticket).await?;
         private_write(&file, &serde_json::to_vec(&record)?)?;
         record
     } else {
@@ -47,6 +37,25 @@ async fn credential(url: &str, path: &Path, ticket: Option<&str>) -> Result<Stri
         .as_str()
         .context("missing device credential")?
         .into())
+}
+
+pub(super) async fn register(url: &str, ticket: &str) -> Result<Value> {
+    let reply = client::client()?
+        .post(client::endpoint(url, "/api/portal/join")?)
+        .bearer_auth(ticket)
+        .json(&json!({}))
+        .send()
+        .await?;
+    ensure!(
+        !matches!(reply.status().as_u16(), 401 | 403),
+        crate::portal::PortalError::InvalidJoinToken
+    );
+    let record = client::body(reply).await?;
+    ensure!(
+        record["protocol"] == 2 && record["credential"].is_string(),
+        "unsupported portal"
+    );
+    Ok(record)
 }
 
 /// A joined workspace always uses the local file supplied by the operator.
@@ -70,6 +79,15 @@ pub(crate) async fn join(url: &str, path: &Path, token: Option<&str>) -> Result<
         .transpose()?;
     let key = credential(base.as_str(), &dir, ticket.as_deref()).await?;
     drop(ticket);
+    run(base, entry, key, None).await
+}
+
+pub(super) async fn run(
+    base: url::Url,
+    entry: Value,
+    key: String,
+    online: Option<Arc<AtomicBool>>,
+) -> Result<()> {
     let mut delay = 1;
     let mut endpoint = base.join("/ws/portal/agent")?;
     endpoint
@@ -92,8 +110,15 @@ pub(crate) async fn join(url: &str, path: &Path, token: Option<&str>) -> Result<
         {
             Ok(Ok((socket, _))) => {
                 delay = 1;
-                println!("Connected to {base}");
+                if let Some(state) = &online {
+                    state.store(true, Ordering::Release);
+                } else {
+                    println!("Connected to {base}");
+                }
                 let _ = exchange(socket, &entry).await;
+                if let Some(state) = &online {
+                    state.store(false, Ordering::Release);
+                }
             }
             Ok(Err(tokio_tungstenite::tungstenite::Error::Http(response)))
                 if matches!(response.status().as_u16(), 401 | 403) =>
@@ -102,7 +127,9 @@ pub(crate) async fn join(url: &str, path: &Path, token: Option<&str>) -> Result<
             }
             _ => {}
         }
-        eprintln!("Portal disconnected, retrying in {delay}s");
+        if online.is_none() {
+            eprintln!("Portal disconnected, retrying in {delay}s");
+        }
         sleep(Duration::from_secs(delay)).await;
         delay = (delay * 2).min(60);
     }

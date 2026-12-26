@@ -97,6 +97,13 @@ async fn pairing_uses_only_granted_entries_and_clears_cache_on_revocation() -> R
         .await?;
     let org = organizations::save(&personal, &json!({"name":"Team","url":team.origin})).await?;
     let id = org["id"].as_str().unwrap();
+    let wrong = organizations::session(&personal, id, Some(" join.test.value "))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        wrong.downcast_ref(),
+        Some(&crate::portal::PortalError::AgentTokenInsteadOfCode)
+    );
     let code = format!(" {}\n", ticket["code"].as_str().unwrap());
     organizations::session(&personal, id, Some(&code)).await?;
     let replay = organizations::session(&personal, id, ticket["code"].as_str())

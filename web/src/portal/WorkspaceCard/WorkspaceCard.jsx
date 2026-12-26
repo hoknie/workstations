@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Ellipsis, Layers, Star } from "lucide-react";
+import { Box, Ellipsis, Layers, Link2, Star } from "lucide-react";
 
 import { iconFor } from "#features/resources/icons";
 
@@ -18,7 +18,7 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
   const unavailable = e.offline;
   const Icon = iconFor(e.icon, Box);
   return (
-    <article className={"pt-card pt-panel" + (compact ? " pt-list" : "")}>
+    <article className={"pt-card uiCard" + (compact ? " pt-list" : "")}>
       <div className="pt-card-title">
         {selection && (
           <input
@@ -97,6 +97,16 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
                 ? t("common.problems")
                 : t("state.online")}
         </span>
+        {e.agent && (
+          <small title={e.agent.url}>
+            <Link2 />
+            {e.agent.online
+              ? t("portal.connected")
+              : e.agent.stopped
+                ? t("state.offline")
+                : t("portal.connecting")}
+          </small>
+        )}
         {e.environment && (
           <span
             className={e.criticality === Risk.High ? "phase red" : "phase gray"}

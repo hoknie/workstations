@@ -15,7 +15,26 @@ import {
   verify,
   verifyForm,
 } from "./binding-stack.mjs";
+import { expectCentered } from "./drawer.mjs";
 import { chooseBindingScope } from "./stack.mjs";
+
+test("binding dialog keeps the draft across desktop and narrow layouts", async ({
+  stack,
+}) => {
+  const { page } = await stack.open();
+  await page.setViewportSize({ width: 1512, height: 854 });
+  await target(page).click();
+  await expectCentered(page);
+  await chooseBindingScope(page, "west");
+  await page.setViewportSize({ width: 900, height: 854 });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("height", "854px");
+  await expect(environment(page)).toContainText("West");
+  await page.setViewportSize({ width: 901, height: 854 });
+  await expectCentered(page);
+  await expect(environment(page)).toContainText("West");
+  await close(page);
+});
 
 const transitions = [
   ["apply", null, manual],

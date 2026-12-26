@@ -77,7 +77,7 @@ export function ResourceDetail({
             ? t("resources.backToEnvironments")
             : t("resources.backToResources")}
       </button>
-      <section className="identity">
+      <section className="uiPanel identity">
         <div className="identityTop">
           <b>
             <DetailIcon />

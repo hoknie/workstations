@@ -5,13 +5,24 @@ import { test } from "node:test";
 const root = new URL("../src/", import.meta.url);
 const read = (file) =>
   readFileSync(new URL(file, root), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const tokens = "app/styles/tokens.css";
+const tokens = "ui/styles/tokens.css";
 const declarations = (source) =>
   new Set([...source.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]));
 
+test("both dashboards load UI kit styles without Portal-specific selectors", () => {
+  const { scripts } = JSON.parse(
+    readFileSync(new URL("../package.json", root), "utf8"),
+  );
+  const entry = "ui/styles/global.mjs";
+  assert.equal(scripts.build.split("--inject:src/" + entry).length - 1, 2);
+  for (const [, file] of read(entry).matchAll(/import "\.\/(.+\.css)"/g)) {
+    assert.doesNotMatch(read("ui/styles/" + file), /\.pt-/, file);
+  }
+});
+
 test("shared CSS properties load first and dashboard references resolve", () => {
   assert.match(
-    read("app/styles/global.mjs"),
+    read("ui/styles/global.mjs"),
     /^\s*import ["']\.\/tokens\.css["']/,
   );
   const shared = declarations(read(tokens));

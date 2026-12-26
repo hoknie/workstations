@@ -48,8 +48,8 @@ export function WorkspaceFields({
   const custom = t("portal.useThisValue");
   return (
     <>
-      <div className="pt-fields">
-        <label className="pt-field">
+      <div className="uiFields">
+        <label className="uiField">
           {t("common.name")}
           <input
             name="name"
@@ -58,12 +58,12 @@ export function WorkspaceFields({
             defaultValue={entry?.name}
           />
         </label>
-        <label className="pt-field">
+        <label className="uiField">
           {t("portal.description")}
           <input name="description" defaultValue={entry?.description} />
         </label>
         {fields.map(([key, label, defaults]) => (
-          <div key={key} className="pt-field">
+          <div key={key} className="uiField">
             <span>{label}</span>
             <input type="hidden" name={key} value={metadata[key]} />
             <SearchPicker
@@ -81,7 +81,7 @@ export function WorkspaceFields({
             />
           </div>
         ))}
-        <label className="pt-field">
+        <label className="uiField">
           {t("portal.risk")}
           <Select
             name="criticality"
@@ -94,7 +94,7 @@ export function WorkspaceFields({
         </label>
         {!reverse && (
           <>
-            <label className="pt-field">
+            <label className="uiField">
               {t("portal.icon")}
               <Select
                 name="icon"
@@ -113,7 +113,7 @@ export function WorkspaceFields({
                 ))}
               </Select>
             </label>
-            <div className="pt-field">
+            <div className="uiField">
               <span>{t("portal.color")}</span>
               <div className="workspaceColor">
                 <input

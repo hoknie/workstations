@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { KeyRound, Waypoints } from "lucide-react";
 
-import { LanguageSelector } from "#ui/LanguageSelector";
-import { ThemeSelector } from "#ui/ThemeSelector";
+import { AppearanceControls } from "#ui/AppearanceControls";
 
 import { locale, subscribeLanguage, t } from "#i18n";
 
@@ -44,13 +43,14 @@ export function BrowserLogin({ app, initialCode, onLogin }) {
   }, []);
   if (busy)
     return (
-      <main className="browserLogin" role="status">
+      <main className="uiLogin browserLogin" role="status">
         {t("portal.connecting")}
       </main>
     );
   return (
-    <main className="browserLogin" lang={lang}>
+    <main className="uiLogin browserLogin" lang={lang}>
       <form
+        className="uiLoginPanel"
         onSubmit={(event) => {
           event.preventDefault();
           login(code.replace(/[\s-]/g, "").toUpperCase());
@@ -91,8 +91,7 @@ export function BrowserLogin({ app, initialCode, onLogin }) {
           {t("common.trustBrowser")}
         </button>
         <div className="controls">
-          <LanguageSelector />
-          <ThemeSelector />
+          <AppearanceControls />
         </div>
       </form>
     </main>

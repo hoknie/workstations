@@ -1,5 +1,5 @@
 use super::{connections, enrollment};
-use crate::portal::{Portal, PortalError, access, api};
+use crate::portal::{Portal, PortalError, access, error_response};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -26,7 +26,7 @@ fn respond(result: Result<Value>) -> Response {
             Json(json!({"error":"portal.enrollmentDenied"})),
         )
             .into_response(),
-        Err(e) if e.is::<PortalError>() => api::error_response(e),
+        Err(e) if e.is::<PortalError>() => error_response::error_response(e),
         Err(_) => (
             StatusCode::FORBIDDEN,
             Json(json!({"error":"portal.registrationFailed"})),

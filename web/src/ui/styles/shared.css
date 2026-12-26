@@ -1,14 +1,12 @@
 .phase {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
   width: fit-content;
   border-radius: var(--radius-tag);
   padding: var(--space-4) var(--space-8);
 }
+.phase,
 .controls,
-.search,
 .tip,
+[role="alert"],
 .loading > [role="status"],
 .loading,
 .empty {
@@ -42,25 +40,9 @@
   gap: var(--space-10);
 }
 [role="alert"] {
-  display: flex;
-  align-items: center;
   color: var(--alert);
   background: var(--alert-bg);
   overflow-wrap: anywhere;
-}
-.search {
-  border: var(--border-width) solid var(--line-control);
-  background: var(--surface);
-  border-radius: var(--radius-control);
-  padding: 0 var(--space-12);
-  min-height: var(--control);
-  justify-content: center;
-  font-weight: var(--weight-medium);
-  font-size: var(--text-body);
-}
-.search:focus-within {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-width);
 }
 .link {
   background: transparent;
@@ -107,15 +89,4 @@ i {
   .tip svg {
     margin-top: var(--space-2);
   }
-}
-
-.textField,
-.pt-stack input:not([type="checkbox"], [type="radio"], .pickerMenu input),
-.pt-field > input {
-  width: 100%;
-  border: var(--border-width) solid var(--line-control);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: var(--radius-control);
-  padding: var(--space-10) var(--space-12);
 }

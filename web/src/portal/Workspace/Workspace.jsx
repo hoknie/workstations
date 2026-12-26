@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { ChevronRight, FileCode2 } from "lucide-react";
 
 import { Activity } from "#portal/Activity";
@@ -6,7 +6,9 @@ import { ResourceRecords } from "#portal/ResourceRecords";
 
 import { App } from "#app/App";
 
-import { Drawer } from "#ui/Drawer";
+import { Confirmation } from "#ui/Confirmation";
+
+import { useConfirmation } from "#hooks/useConfirmation";
 
 import { t } from "#i18n";
 
@@ -18,12 +20,19 @@ import { workspaceTransport } from "#api/portalWorkspace";
 export function Workspace({ ctx }) {
   const { me, current: entry, route, api, show, refresh } = ctx;
   const watcher = useRef();
-  const [question, set] = useState(null);
-  const [value, change] = useState("");
-  function answer(choice) {
-    question?.resolve(choice);
-    set(null);
-  }
+  const context = useMemo(
+    () => ({}),
+    [
+      route.path,
+      entry.id,
+      entry.name,
+      entry.criticality,
+      entry.offline,
+      entry.data?.profile,
+    ],
+  );
+  const confirmation = useConfirmation(context, false, 60000);
+  const { question } = confirmation;
   const transport = useMemo(
     () =>
       workspaceTransport({
@@ -38,10 +47,13 @@ export function Workspace({ ctx }) {
             watcher.current = null;
           };
         },
-        ask: (options) =>
-          new Promise((resolve) => {
-            change("");
-            set({ ...options, resolve });
+        ask: ({ title, name, targets, high, queue }) =>
+          confirmation.ask({
+            title,
+            name,
+            requiredName: high ? name : undefined,
+            targets: targets?.map((id) => ({ id, name: id })),
+            label: queue ? t("portal.addToQueue") : t("common.confirm"),
           }),
       }),
     [entry.id, entry.name, entry.criticality],
@@ -49,17 +61,6 @@ export function Workspace({ ctx }) {
   useEffect(() => {
     if (!entry.offline) watcher.current?.(entry.data);
   }, [entry.data]);
-  useEffect(() => {
-    if (!question) return;
-    const timer = setTimeout(() => answer(false), 60000);
-    return () => {
-      clearTimeout(timer);
-      question.resolve(false);
-    };
-  }, [question]);
-  useEffect(() => {
-    answer(false);
-  }, [route.path, entry.offline, entry.data?.profile]);
   useEffect(() => {
     if (!entry.data) return;
     const saved = readSaved(
@@ -88,7 +89,7 @@ export function Workspace({ ctx }) {
           )}
         </div>
         {entry.data && (
-          <div className="pt-panel">
+          <div className="uiCard">
             {entry.data.profile}
             <ResourceRecords entry={entry} go={ctx.route.go} />
           </div>
@@ -118,35 +119,12 @@ export function Workspace({ ctx }) {
         </button>
       )}
       <App key={transport.scope} portal={transport} />
-      {question && (
-        <Drawer centered title={question.title} close={() => answer(false)}>
-          <strong>
-            {question.name} ·{" "}
-            {entry.environment || entry.data?.profile || t("common.default")}
-          </strong>
-          {question.targets?.length > 0 && <p>{question.targets.join(", ")}</p>}
-          {question.high && (
-            <label className="pt-field">
-              {t("portal.typeNameToConfirm", { name: question.name })}
-              <input
-                autoComplete="off"
-                value={value}
-                onChange={(e) => change(e.target.value)}
-              />
-            </label>
-          )}
-          <div className="controls">
-            <button onClick={() => answer(false)}>{t("common.cancel")}</button>
-            <button
-              className="primary"
-              disabled={question.high && value !== question.name}
-              onClick={() => answer(true)}
-            >
-              {question.queue ? t("portal.addToQueue") : t("common.confirm")}
-            </button>
-          </div>
-        </Drawer>
-      )}
+      <Confirmation request={confirmation}>
+        <strong>
+          {question?.name} ·{" "}
+          {entry.environment || entry.data?.profile || t("common.default")}
+        </strong>
+      </Confirmation>
     </div>
   );
 }

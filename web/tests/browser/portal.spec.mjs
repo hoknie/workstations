@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "playwright/test";
 
+import { expectCentered } from "./drawer.mjs";
+
 async function portalFixture(page, run, { docs = false } = {}) {
   const home = mkdtempSync("/tmp/ws-p-");
   const env = {
@@ -175,6 +177,7 @@ test("Portal starts and stops an isolated process, validates configuration and r
 }) =>
   portalFixture(page, async (choose) => {
     await page.locator(".pt-open").filter({ hasText: "Alpha" }).click();
+    await page.setViewportSize({ width: 1512, height: 854 });
     const start = page.getByRole("button", { name: "Start Alpha service" });
     const stop = page.getByRole("button", { name: "Stop Alpha service" });
     const close = () =>
@@ -183,8 +186,11 @@ test("Portal starts and stops an isolated process, validates configuration and r
         .getByRole("button", { name: "Close", exact: true })
         .click();
     await expect(start).toBeEnabled();
+    await page.locator("button.target").first().click();
+    await expectCentered(page);
+    await close();
     await start.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expectCentered(page);
     await expect(page.locator(".liveBar")).toHaveCount(0, { timeout: 10000 });
     await close();
     await expect(stop).toBeEnabled();
@@ -201,6 +207,7 @@ test("Portal starts and stops an isolated process, validates configuration and r
     const mark = page.getByRole("button", { name: "Mark all as read" });
     const notices = page.locator(".pt-notice").filter({ hasText: "Succeeded" });
     await expect(notices).toHaveCount(2);
+    await expectCentered(page);
     await expect(notices.first()).toContainText("Alpha");
     await mark.click();
     await expect(page.locator(".pt-notice i")).toHaveCount(0);
@@ -212,6 +219,12 @@ test("Portal starts and stops an isolated process, validates configuration and r
     await expect(mark).toBeDisabled();
     await close();
     await choose("Activity");
+    await page
+      .locator(".pt-row")
+      .filter({ hasText: "Start Alpha service" })
+      .click();
+    await expectCentered(page);
+    await close();
     await expect(
       page.locator(".pt-row").filter({ hasText: "Start Alpha service" }),
     ).toHaveCount(1);
@@ -339,7 +352,7 @@ test("Portal inventory groups aliases inside one organization and filters publis
       page.locator(".pt-top").getByRole("button", { name: "Refresh" }).click();
     await refresh();
     const nodes = page
-      .locator(".pt-panel.pt-section")
+      .locator(".uiCard.pt-section")
       .filter({ hasText: "node-1" });
     await expect(nodes).toHaveCount(1);
     await expect(nodes.locator("details")).toHaveCount(2);
@@ -468,12 +481,12 @@ test("Portal keeps icons, anchors workspace actions and adapts settings to table
     await expect(options).toBeFocused();
     await choose("Administration");
     await page.setViewportSize({ width: 794, height: 854 });
-    const nav = page.locator(".pt-settings-select select");
+    const nav = page.locator(".sectionRailPicker select");
     await expect(nav).toBeVisible();
     await expect(
       nav.locator("option[value=servers],option[value=workspaces]"),
     ).toHaveCount(0);
-    await expect(page.locator(".pt-settings-nav")).toBeHidden();
+    await expect(page.locator(".sectionRail")).toBeHidden();
     const editor = page.getByRole("textbox", { name: "Configuration" });
     await expect(page.getByPlaceholder("Add field")).toHaveCount(0);
     const validate = page.getByRole("button", {
@@ -642,17 +655,21 @@ test("Portal API links and search work from disk and from the server", async ({
   );
 });
 
+async function mockTeam(page) {
+  await page.route("**/api/portal/me", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), team: true },
+    });
+  });
+}
+
 test("Portal access pickers keep IDs, multiple memberships and explicit grant states", async ({
   page,
 }) =>
   portalFixture(page, async () => {
-    await page.route("**/api/portal/me", async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: { ...(await response.json()), team: true },
-      });
-    });
+    await mockTeam(page);
     const writes = [];
     const directory = {
       users: [{ id: "sam", name: "Sam", roles: ["viewer"] }],
@@ -819,17 +836,104 @@ test("Portal workspace modal offers suggestions and preserves custom metadata", 
     );
   }));
 
+test("Personal offers the agent on local workspace cards and rejects invalid tokens", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    await page.goto(new URL("/workspaces", page.url()).href);
+    await page
+      .getByRole("button", { name: "Workspace options" })
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: "Connect workspace to Team" })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Server URL").fill("http://127.0.0.1:1");
+    await dialog.getByLabel("Workspace join token").fill("env:KEY");
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText("join token");
+  }));
+
+test("Portal keeps agent tokens out of organization pairing requests", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    await page.route("**/api/portal/organizations", (route) =>
+      route.fulfill({
+        json: [{ id: "demo", name: "Demo", url: "https://demo.example.org" }],
+      }),
+    );
+    const requests = [];
+    await page.route("**/api/portal/organizations/demo/session", (route) => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({ json: { connected: true } });
+    });
+    await page.goto(new URL("/settings/organizations", page.url()).href);
+    const input = page.getByPlaceholder("Pairing code");
+    const connect = page.getByRole("button", { name: "Connect", exact: true });
+    await input.fill(" join.test.value ");
+    await connect.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("https://demo.example.org");
+    await expect(dialog.getByLabel("Workspace join token")).toHaveValue(
+      "join.test.value",
+    );
+    const submit = dialog.getByRole("button", { name: "Connect", exact: true });
+    await expect(submit).toBeDisabled();
+    const joins = [];
+    await page.route("**/api/portal/workspaces/*/agent", (route) => {
+      joins.push(route.request().postDataJSON());
+      return route.fulfill({ json: { online: false } });
+    });
+    await dialog.locator("select").selectOption({ index: 1 });
+    await expect(submit).toBeDisabled();
+    await dialog.getByRole("checkbox").check();
+    await submit.click();
+    await expect(dialog).toHaveCount(0);
+    expect(joins).toEqual([
+      { url: "https://demo.example.org", token: "join.test.value" },
+    ]);
+    await expect(input).toHaveValue("");
+    expect(requests).toEqual([]);
+    await input.fill("a".repeat(64));
+    await connect.click();
+    await expect.poll(() => requests).toEqual([{ code: "a".repeat(64) }]);
+  }));
+
+test("API token details adapt to the viewport without losing the open record", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    await mockTeam(page);
+    await page.route("**/api/portal/admin", (route) =>
+      route.fulfill({
+        json: {
+          tokens: [{ id: "sample", name: "Automation", expires: 1900000000 }],
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1512, height: 854 });
+    await page.goto(new URL("/administration/tokens", page.url()).href);
+    const record = page.getByRole("button", { name: /Automation/ });
+    await record.focus();
+    await record.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "API tokens" });
+    await expect(dialog).toContainText("Automation");
+    await expectCentered(page);
+    await page.setViewportSize({ width: 652, height: 854 });
+    await expect(dialog).toHaveCSS("height", "854px");
+    await expect(dialog).toContainText("Automation");
+    await page.keyboard.press("Escape");
+    await expect(record).toBeFocused();
+  }));
+
 test("Portal keeps pickers in view and revokes only pending join tokens", async ({
   page,
 }) =>
   portalFixture(page, async () => {
-    await page.route("**/api/portal/me", async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: { ...(await response.json()), team: true },
-      });
-    });
+    await mockTeam(page);
     await page.setViewportSize({ width: 652, height: 854 });
     await page.goto(new URL("/servers", page.url()).href);
     const pending = [
@@ -866,11 +970,21 @@ test("Portal keeps pickers in view and revokes only pending join tokens", async 
     await expect(
       dialog.getByRole("button", { name: "Copy", exact: true }),
     ).toBeVisible();
+    await expect(dialog).toContainText("Connect workspace to Team");
+    await dialog.locator("summary").click();
+    await expect(dialog.locator("code").last()).toHaveText(
+      `ws portal catalog join ${new URL(page.url()).origin} --workspace ./workspace.yaml --token env:WS_JOIN_TOKEN`,
+    );
     await dialog.getByRole("button", { name: "Agent join tokens" }).click();
     await expect(page.locator("body")).not.toContainText("join.test.value");
     const ticket = page.locator(".record").filter({ hasText: "Demo" });
-    page.once("dialog", (d) => d.accept());
-    await ticket.getByRole("button", { name: "Revoke" }).click();
+    const revoke = ticket.getByRole("button", { name: "Revoke" });
+    await revoke.click();
+    const prompt = page.getByRole("dialog", { name: /Revoke token/ });
+    await prompt.getByRole("button", { name: "Cancel" }).click();
+    await expect(ticket).toBeVisible();
+    await revoke.click();
+    await prompt.getByRole("button", { name: "Revoke token" }).click();
     await expect(ticket).toHaveCount(0);
     expect(pending).toHaveLength(0);
   }));

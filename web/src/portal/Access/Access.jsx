@@ -12,12 +12,15 @@ import { EffectiveAccess } from "#portal/EffectiveAccess";
 import { GrantEditor } from "#portal/GrantEditor";
 import { PortalError } from "#portal/PortalError";
 
+import { Confirmation } from "#ui/Confirmation";
 import { CopyValue } from "#ui/CopyValue";
 import { Drawer } from "#ui/Drawer";
 import { EmptyState } from "#ui/EmptyState";
 import { MultiPicker } from "#ui/MultiPicker";
 import { Record } from "#ui/Record";
 import { Toggle } from "#ui/Toggle";
+
+import { useConfirmation } from "#hooks/useConfirmation";
 
 import { t } from "#i18n";
 
@@ -32,6 +35,7 @@ export function Access({ ctx, kind }) {
   const [item, edit] = useState(null);
   const [creating, create] = useState(false);
   const [busy, wait] = useState(false);
+  const confirmation = useConfirmation(ctx.route.path, busy);
   const [secret, reveal] = useState(null);
   const [decision, result] = useState(null);
   const [deleting, remove] = useState(false);
@@ -49,7 +53,12 @@ export function Access({ ctx, kind }) {
     role = kind === SettingsPage.Roles,
     group = kind === SettingsPage.Groups;
   async function revokeJoin(row) {
-    if (!window.confirm(t("portal.revokeToken") + " · " + row.name + "?"))
+    if (
+      !(await confirmation.ask({
+        title: t("portal.revokeToken") + " · " + row.name,
+        label: t("portal.revokeToken"),
+      }))
+    )
       return;
     wait(true);
     try {
@@ -132,7 +141,8 @@ export function Access({ ctx, kind }) {
   const roleName = (id) => roles?.find((role) => role.id === id)?.name || id;
   const rows = data?.[kind] || [];
   return (
-    <div className="pt-stack">
+    <div className="uiStack">
+      <Confirmation request={confirmation} />
       <div className="pt-heading">
         <h2>{sectionTitle(kind)}</h2>
         {!session && data?.[kind] && (
@@ -201,7 +211,7 @@ export function Access({ ctx, kind }) {
         })}
       </div>
       {token && data?.enrollments && (
-        <section className="pt-stack">
+        <section className="uiStack">
           <h3>{t("portal.joinTokens")}</h3>
           <small>{t("portal.joinTokenHint")}</small>
           {!data.enrollments.length && (
@@ -238,7 +248,11 @@ export function Access({ ctx, kind }) {
         </Drawer>
       )}
       {item && (
-        <Drawer wide title={sectionTitle(kind)} close={() => edit(null)}>
+        <Drawer
+          wide={role || kind === SettingsPage.Users}
+          title={sectionTitle(kind)}
+          close={() => edit(null)}
+        >
           {error && (
             <PortalError error={error} reauthenticate={ctx.reauthenticate} />
           )}
@@ -264,7 +278,7 @@ export function Access({ ctx, kind }) {
           )}
           {!(session || ((token || invitation) && !creating)) && (
             <form
-              className="pt-stack"
+              className="uiStack"
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
@@ -290,9 +304,9 @@ export function Access({ ctx, kind }) {
                 });
               }}
             >
-              <fieldset className="pt-stack" disabled={readOnly}>
+              <fieldset className="uiStack" disabled={readOnly}>
                 {!token && !invitation && (
-                  <label className="pt-field">
+                  <label className="uiField">
                     {t("portal.identifier")}
                     <input
                       name="identifier"
@@ -303,12 +317,12 @@ export function Access({ ctx, kind }) {
                   </label>
                 )}
                 {invitation ? (
-                  <label className="pt-field">
+                  <label className="uiField">
                     {t("portal.email")}
                     <input type="email" name="email" required />
                   </label>
                 ) : (
-                  <label className="pt-field">
+                  <label className="uiField">
                     {t("common.name")}
                     <input name="name" defaultValue={item.name} />
                   </label>
@@ -350,7 +364,7 @@ export function Access({ ctx, kind }) {
                   </Toggle>
                 )}
                 {token && (
-                  <label className="pt-field">
+                  <label className="uiField">
                     {t("portal.serviceAccount")}
                     <datalist id="service-accounts">
                       {[
@@ -371,7 +385,7 @@ export function Access({ ctx, kind }) {
                   </label>
                 )}
                 {token && (
-                  <label className="pt-field">
+                  <label className="uiField">
                     {t("portal.lifetimeInDays")}
                     <input
                       type="number"

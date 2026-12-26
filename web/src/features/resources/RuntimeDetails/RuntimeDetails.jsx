@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React from "react";
 import { Check, Copy, Cpu, Layers, RefreshCw } from "lucide-react";
 
 import { Badge } from "#ui/Badge";
 
+import { useClipboard } from "#hooks/useClipboard";
 import { useRuntime } from "#hooks/useRuntime";
 
 import { serverMessage, t } from "#i18n";
@@ -16,8 +17,8 @@ import "./RuntimeDetails.css";
 
 export function RuntimeDetails({ workspace, row }) {
   const { result, reload } = useRuntime(workspace, row.name);
-  const [copied, setCopied] = useState(null);
   const info = result?.info;
+  const { copy, result: feedback, reset } = useClipboard(info);
   const compose = row.control === Control.Compose;
   const Icon = compose ? Layers : Cpu;
   function copyButton(label, value) {
@@ -27,16 +28,9 @@ export function RuntimeDetails({ workspace, row }) {
         className="icon"
         title={t("common.copy")}
         aria-label={t("common.copy") + " - " + label}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text);
-            setCopied(text);
-          } catch {
-            setCopied(false);
-          }
-        }}
+        onClick={() => copy(text, label)}
       >
-        {copied === text ? <Check /> : <Copy />}
+        {feedback?.ok && feedback.name === label ? <Check /> : <Copy />}
       </button>
     );
   }
@@ -143,7 +137,7 @@ export function RuntimeDetails({ workspace, row }) {
           title={t("resources.refreshRuntimeDetails")}
           aria-label={t("resources.refreshRuntimeDetails")}
           onClick={() => {
-            setCopied(null);
+            reset();
             reload();
           }}
           disabled={!workspace.online || workspace.activeJob || !result}
@@ -232,7 +226,7 @@ export function RuntimeDetails({ workspace, row }) {
           )}
           {info.file && facts([[t("resources.logFile"), info.file, true]])}
           {command(t("common.logs"), info.logs)}
-          {copied === false && (
+          {feedback?.ok === false && (
             <small role="alert">{t("common.copyFailed")}</small>
           )}
         </>

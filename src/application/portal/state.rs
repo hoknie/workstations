@@ -18,6 +18,7 @@ pub(crate) struct Portal {
     pub db: Store,
     pub started: i64,
     pub events: broadcast::Sender<()>,
+    pub agents: Arc<Mutex<std::collections::HashMap<String, super::engine::agent_link::AgentLink>>>,
     pub edit: Arc<Mutex<()>>,
     pub admission: Arc<Mutex<()>>,
     pub shutdown: Arc<tokio::sync::Notify>,
@@ -56,6 +57,7 @@ impl Portal {
                 format!("{}{}", Uuid::new_v4(), Uuid::new_v4())
             },
             events: broadcast::channel(64).0,
+            agents: Default::default(),
             edit: Default::default(),
             admission: Default::default(),
             shutdown: Default::default(),

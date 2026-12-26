@@ -19,7 +19,7 @@ export function TokenPermissions({ titles, state, locked, send, error }) {
     if (id && !item) close();
   }, [id, item]);
   return (
-    <section className="tokenPermissions">
+    <section className="uiPanel uiStack tokenPermissions">
       <h2>
         <ShieldCheck />
         {t("sharing.resourcePermissions")}

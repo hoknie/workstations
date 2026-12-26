@@ -422,6 +422,31 @@ export default {
   "portal.pairDevice": "Pair device",
   "portal.pairHint":
     "Open the organization above, sign in and choose Settings → Profile → Create pairing code. Paste the code here within two minutes.",
+  "portal.connectTeam": "Connect workspace to Team",
+  "portal.teamConnection": "Team connection",
+  "portal.disconnectTeam": "Disconnect workspace",
+  "portal.agentLinked": "Disconnect the workspace from Team first.",
+  "portal.invalidJoinToken":
+    "Use an unused join token from Add workspace on this team portal. It expires after ten minutes.",
+  "portal.chooseLocal": "Choose a local workspace",
+  "portal.noLocal":
+    "No unlinked local workspaces. Check existing connections in Workspaces.",
+  "portal.agentStopped":
+    "Connection stopped. Check the registration with your team, then disconnect and use a new token.",
+  "portal.agentDisconnectHint":
+    "Disconnecting stops the local agent and removes its key. The workspace stays offline in Team until an administrator removes it.",
+  "portal.joinToken": "Workspace join token",
+  "portal.joinFromPersonal":
+    "Create a token in Team under Add workspace → Outbound connection. The agent runs while Personal is running and reconnects after a restart.",
+  "portal.trustTeam":
+    "I trust this server to read logs and control services in this workspace.",
+  "portal.joinViaPersonal":
+    "In Personal, open Workspaces → ⋯ → Connect workspace to Team and paste this token. Alternatively, use the terminal command below.",
+  "portal.agentTokenInsteadOfCode":
+    "This token connects a workspace agent. Use ws portal catalog join on the workspace host. To connect your account, create a code in the team profile.",
+  "portal.agentJoinInstructions":
+    "On the workspace host, set WS_JOIN_TOKEN to the token above and run this command from the workspace directory. Keep the agent running.",
+  "portal.copyJoinCommand": "Copy agent command",
   "portal.pairRejected":
     "The team portal rejected this code. Create a new code in your team profile. Each code works once for two minutes.",
   "portal.orgSessionRejected":

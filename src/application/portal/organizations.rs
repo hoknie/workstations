@@ -46,6 +46,12 @@ pub async fn session(p: &Portal, id: &str, code: Option<&str>) -> Result<Value> 
             .context("unknown organization")?;
     if let Some(code) = code {
         let code = code.trim();
+        ensure!(
+            !code
+                .split_once('.')
+                .is_some_and(|(prefix, _)| prefix.parse::<super::engine::TicketKind>().is_ok()),
+            PortalError::AgentTokenInsteadOfCode
+        );
         ensure!(!code.is_empty(), PortalError::PairRejected);
         let data = fetch(p, &entry, "redeem", "", Some(&json!({"code":code}))).await?;
         let token = data["token"].as_str().context("invalid response")?;

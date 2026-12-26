@@ -1,5 +1,5 @@
-.workspaceForm .pt-fields {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+.workspaceForm .uiFields {
+  --field-width: 245px;
   align-items: start;
   gap: var(--space-14);
 }
@@ -8,7 +8,7 @@
   padding-top: var(--space-14);
   justify-content: flex-end;
 }
-.workspaceForm .pt-field > input:not([type="hidden"]),
+.workspaceForm .uiField > input:not([type="hidden"]),
 .workspaceColor input {
   height: var(--select-height);
   min-width: 0;

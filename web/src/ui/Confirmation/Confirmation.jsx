@@ -1,19 +1,20 @@
 import React from "react";
-import { createPortal } from "react-dom";
 
-import { Drawer } from "#ui/Drawer";
+import { ConfirmationDialog } from "#ui/ConfirmationDialog";
 
-import { t } from "#i18n";
-
-import "./Confirmation.css";
-
-export function Confirmation({ request }) {
+export function Confirmation({ request, children }) {
   const { question, answer } = request;
   if (!question) return null;
-  const { title, targets, label } = question;
-  const cancel = () => answer(false);
-  return createPortal(
-    <Drawer centered title={title} close={cancel}>
+  const { title, targets, label, requiredName } = question;
+  return (
+    <ConfirmationDialog
+      title={title}
+      label={label}
+      requiredName={requiredName}
+      close={() => answer(false)}
+      confirm={() => answer(true)}
+    >
+      {children}
       {targets?.length > 0 && (
         <ul className="confirmationTargets">
           {targets.map(({ id, name }) => (
@@ -24,13 +25,6 @@ export function Confirmation({ request }) {
           ))}
         </ul>
       )}
-      <div className="controls confirmation">
-        <button onClick={cancel}>{t("common.cancel")}</button>
-        <button className="primary" onClick={() => answer(true)}>
-          {label}
-        </button>
-      </div>
-    </Drawer>,
-    document.body,
+    </ConfirmationDialog>
   );
 }

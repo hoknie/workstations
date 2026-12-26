@@ -22,3 +22,6 @@
 .confirmationTargets code {
   color: var(--sub);
 }
+.confirmationField {
+  color: var(--sub);
+}

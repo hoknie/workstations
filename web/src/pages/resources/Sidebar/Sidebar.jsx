@@ -56,7 +56,7 @@ export function Sidebar({ workspace, selection, choices }) {
   const shared = choices.filter((item) => !item.kind);
   return (
     <>
-      <nav>
+      <nav className="uiNav">
         <div className="profile">
           {t("common.profile")}
           <ProfileSelector workspace={workspace} />
@@ -89,7 +89,7 @@ export function Sidebar({ workspace, selection, choices }) {
             const Icon = kind === ResourceKind.App ? Boxes : Server;
             const count = options.filter((o) => picks.includes(o.key)).length;
             return (
-              <details key={kind}>
+              <details className="uiDisclosure" key={kind}>
                 <summary>
                   <Icon />
                   <span>{t(title)}</span>
@@ -97,7 +97,7 @@ export function Sidebar({ workspace, selection, choices }) {
                     {count ? count + " / " : ""}
                     {options[0]?.count || 0}
                   </small>
-                  <ChevronRight />
+                  <ChevronRight className="disclosureArrow" />
                 </summary>
                 <div className="sub">{options.map(choice)}</div>
               </details>

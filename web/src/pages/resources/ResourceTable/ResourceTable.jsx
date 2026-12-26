@@ -29,7 +29,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
         const rows = visible.filter((s) => s.kind === kind);
         if (!rows.length) return null;
         return (
-          <section key={kind} className={"table " + kind}>
+          <section key={kind} className={"uiPanel table " + kind}>
             <div className="row head">
               <div>
                 {!data.preview && (

@@ -16,9 +16,9 @@ export function AccessScope({ choices, value, onChange, rule = false }) {
     [GrantKey.Resource]: t("portal.resource"),
   };
   return (
-    <div className="pt-fields">
+    <div className="uiFields">
       {Object.entries(labels).map(([field, label]) => (
-        <div className="pt-field" key={field}>
+        <div className="uiField" key={field}>
           <span>{label}</span>
           <SearchPicker
             label={label}

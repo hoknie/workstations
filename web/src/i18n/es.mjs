@@ -437,6 +437,31 @@ export default {
   "portal.pairDevice": "Vincular dispositivo",
   "portal.pairHint":
     "Abre la organización, inicia sesión y elige Configuración → Perfil → Crear código de vinculación. Pega el código aquí antes de dos minutos.",
+  "portal.connectTeam": "Conectar espacio de trabajo al equipo",
+  "portal.teamConnection": "Conexión con el equipo",
+  "portal.disconnectTeam": "Desconectar espacio de trabajo",
+  "portal.agentLinked": "Desconecte primero el espacio del equipo.",
+  "portal.invalidJoinToken":
+    "Use un token nuevo de Añadir espacio de trabajo en este portal de equipo. Caduca en diez minutos.",
+  "portal.chooseLocal": "Elija un espacio de trabajo local",
+  "portal.noLocal":
+    "No hay espacios locales disponibles. Revise las conexiones en Espacios de trabajo.",
+  "portal.agentStopped":
+    "Conexión detenida. Verifique el registro en el equipo, desconecte el espacio y use un token nuevo.",
+  "portal.agentDisconnectHint":
+    "Al desconectar se detiene el agente y se elimina su clave. El espacio seguirá sin conexión en el equipo hasta que un administrador lo elimine.",
+  "portal.joinToken": "Token de registro del espacio",
+  "portal.joinFromPersonal":
+    "Cree un token en el equipo en Añadir espacio de trabajo → Conexión saliente. El agente funciona con Personal y se reconecta al reiniciar.",
+  "portal.trustTeam":
+    "Permito que este servidor lea los registros y controle los servicios de este espacio.",
+  "portal.joinViaPersonal":
+    "En Personal, abra Espacios de trabajo → ⋯ → Conectar espacio de trabajo al equipo y pegue el token. También puede usar el comando siguiente.",
+  "portal.agentTokenInsteadOfCode":
+    "Este token conecta un agente. Ejecute ws portal catalog join en el equipo del espacio de trabajo. Para conectar su cuenta, cree un código en el perfil del portal de equipo.",
+  "portal.agentJoinInstructions":
+    "En el equipo del espacio de trabajo, asigne el token a la variable de entorno WS_JOIN_TOKEN. Ejecute este comando desde el directorio del proyecto y deje el agente en ejecución.",
+  "portal.copyJoinCommand": "Copiar comando del agente",
   "portal.pairRejected":
     "El portal del equipo rechazó el código. Crea otro en tu perfil de equipo. Cada código se usa una vez y dura dos minutos.",
   "portal.orgSessionRejected":

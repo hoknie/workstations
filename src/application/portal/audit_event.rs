@@ -16,6 +16,10 @@ pub(super) enum AuditEvent {
     EnrollmentIssue,
     #[strum(serialize = "enrollment.revoke")]
     EnrollmentRevoke,
+    #[strum(serialize = "agent.connect")]
+    AgentConnect,
+    #[strum(serialize = "agent.disconnect")]
+    AgentDisconnect,
     #[strum(serialize = "workspace.save")]
     WorkspaceSave,
     #[strum(serialize = "workspace.remove")]

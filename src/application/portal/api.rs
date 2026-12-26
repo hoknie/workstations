@@ -1,4 +1,5 @@
 use super::RemoteCollection;
+use super::error_response::error_response;
 use super::{
     Actor, Portal, access, backup, config, engine, history, operations, organizations, registry,
 };
@@ -87,34 +88,6 @@ pub async fn handle(
     }
 }
 
-pub(super) fn error_response(e: anyhow::Error) -> Response {
-    use PortalError::*;
-    let (code, msg) = match e.downcast_ref::<PortalError>() {
-        Some(SignInAgain) => return reauthenticate(),
-        Some(Busy) => (409, "Workspace busy"),
-        Some(RevisionConflict | RequestConflict) => (409, "Revision conflict"),
-        Some(NotFound) => (404, "Not found"),
-        Some(WorkspaceUnavailable) => (503, "Workspace unavailable"),
-        Some(OrganizationUnavailable) => (503, "portal.organizationUnavailable"),
-        Some(PairRejected) => (403, "portal.pairRejected"),
-        Some(OrgSessionRejected) => (403, "portal.orgSessionRejected"),
-        Some(InvalidEnrollmentName) => (400, "portal.invalidEnrollmentName"),
-        Some(EnrollmentGone) => (409, "portal.enrollmentGone"),
-        Some(
-            ConfigurationAccessDenied
-            | PermissionDeniedOrInvalidSelection
-            | AdminRequired
-            | AuditDenied
-            | Denied,
-        ) => (403, "Access denied"),
-        None => (400, "Request refused"),
-    };
-    (
-        StatusCode::from_u16(code).unwrap(),
-        Json(json!({"error":msg})),
-    )
-        .into_response()
-}
 async fn request(
     p: &Portal,
     a: &Actor,
@@ -142,6 +115,7 @@ async fn request(
                 .filter(|w| a.visible(text(&w["id"])))
                 .map(registry::public)
                 .collect::<Vec<_>>();
+            engine::managed::annotate(p, &mut rows).await;
             organizations::merge(p, &mut rows, RemoteCollection::Workspaces).await;
             let mut counts = std::collections::HashMap::new();
             for row in &rows {
@@ -158,6 +132,10 @@ async fn request(
         }
         (Method::POST, ["workspaces"]) => registry::save(p, a, q, false).await,
         (Method::DELETE, ["workspaces", id]) => registry::remove(p, a, id).await,
+        (Method::POST, ["workspaces", id, "agent"]) => engine::managed::connect(p, a, id, q).await,
+        (Method::DELETE, ["workspaces", id, "agent"]) => {
+            engine::managed::disconnect(p, a, id).await
+        }
         (Method::GET, ["workspaces", id]) if id.contains('~') => {
             organizations::proxy(p, a, id, RemoteCollection::Workspaces, "", None).await
         }

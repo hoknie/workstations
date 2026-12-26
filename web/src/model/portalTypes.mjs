@@ -1,3 +1,8 @@
+export const TicketKind = Object.freeze({
+  Join: "join",
+  Device: "device",
+});
+
 export const PortalPage = Object.freeze({
   Overview: "overview",
   Workspaces: "workspaces",
@@ -46,6 +51,7 @@ export const DrawerKind = Object.freeze({
   Bulk: "bulk",
   Config: "config",
   Options: "options",
+  Agent: "agent",
 });
 
 export const ConnectionKind = Object.freeze({
@@ -112,6 +118,8 @@ export const AuditEvent = Object.freeze({
   Admin: "admin",
   Operation: "operation",
   Reconcile: "reconcile",
+  AgentConnect: "agent.connect",
+  AgentDisconnect: "agent.disconnect",
   SaveWorkspace: "workspace.save",
   RemoveWorkspace: "workspace.remove",
 });

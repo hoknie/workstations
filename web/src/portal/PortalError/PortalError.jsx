@@ -6,7 +6,7 @@ import { t } from "#i18n";
 export function PortalError({ error, reauthenticate }) {
   if (!error.reauth) return <p role="alert">{error.message}</p>;
   return (
-    <div className="pt-stack">
+    <div className="uiStack">
       <p role="status">{t("portal.reauthenticate")}</p>
       <button className="primary" onClick={reauthenticate} type="button">
         <LogIn />

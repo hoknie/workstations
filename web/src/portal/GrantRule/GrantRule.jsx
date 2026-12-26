@@ -37,7 +37,7 @@ export function GrantRule({ rule, entries, actions, edit, remove, readOnly }) {
     { id: Permission.Deny, title: t("common.deny"), tone: "negative", icon: X },
   ];
   return (
-    <div className="pt-panel pt-stack">
+    <div className="uiCard uiStack">
       <AccessScope
         choices={choices}
         rule
@@ -45,7 +45,7 @@ export function GrantRule({ rule, entries, actions, edit, remove, readOnly }) {
         onChange={(field, id) => edit({ ...rule, [field]: id })}
       />
       {!readOnly && (
-        <div className="pt-field">
+        <div className="uiField">
           <span>{t("portal.namedActionId")}</span>
           <SearchPicker
             label={t("portal.namedActionId")}

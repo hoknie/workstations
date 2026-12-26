@@ -113,7 +113,10 @@ export async function openTab(context, address, profileId = "test", onFrame) {
   let current;
   let synced = false;
   let loads = 0;
-  page.on("load", () => loads++);
+  // Firefox can finish the initial about:blank after newPage resolves.
+  page.on("load", () => {
+    if (page.url() !== "about:blank") loads++;
+  });
   await page.routeWebSocket(/\/ws(?:\?.*)?$/, async (client) => {
     if (blocked) {
       await client.close();

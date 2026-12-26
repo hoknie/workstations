@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Check, Copy, Eye, EyeOff, Search } from "lucide-react";
+import { Check, Copy, Eye, EyeOff } from "lucide-react";
+
+import { SearchField } from "#ui/SearchField";
+
+import { useClipboard } from "#hooks/useClipboard";
 
 import { t } from "#i18n";
 
@@ -12,7 +16,7 @@ import "./LaunchVariables.css";
 
 export function LaunchVariables({ row, workspace }) {
   const [query, setQuery] = useState("");
-  const [copy, setCopy] = useState(null);
+  const { copy: copyValue, result: copy, reset } = useClipboard(row.name, 2000);
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(null);
   const [revealed, setRevealed] = useState(null);
@@ -51,24 +55,9 @@ export function LaunchVariables({ row, workspace }) {
     };
   }, [active, name, profile, socket, key, values, canReveal]);
 
-  useEffect(() => {
-    if (!copy) return;
-    const timer = setTimeout(() => setCopy(null), 2000);
-    return () => clearTimeout(timer);
-  }, [copy]);
-
-  async function copyValue(name, value) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopy({ name, ok: true });
-    } catch {
-      setCopy({ name, ok: false });
-    }
-  }
-
   function toggle(event) {
     setQuery("");
-    setCopy(null);
+    reset();
     setOpen(event.currentTarget.open);
     setRevealed(null);
     setValues(null);
@@ -114,20 +103,16 @@ export function LaunchVariables({ row, workspace }) {
           )}
           {active && !values && !failed && <p>{t("common.loading")}</p>}
           <div className="variableTools">
-            <label className="search">
-              <Search />
-              <input
-                type="search"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label={t("resources.searchByNameOrVisibleValue")}
-                placeholder={t("resources.searchByNameOrVisibleValue")}
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setCopy(null);
-                }}
-              />
+            <SearchField
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={t("resources.searchByNameOrVisibleValue")}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                reset();
+              }}
+            >
               {query.trim() && (
                 <span role="status">
                   {t("common.countOfTotal", {
@@ -136,11 +121,11 @@ export function LaunchVariables({ row, workspace }) {
                   })}
                 </span>
               )}
-            </label>
+            </SearchField>
             <button
               disabled={!dotenv}
               title={t("resources.copyHint")}
-              onClick={() => copyValue(".env", dotenv)}
+              onClick={() => copyValue(dotenv, ".env")}
             >
               {copiedEnv ? <Check /> : <Copy />}
               {copiedEnv ? t("common.copied") : t("resources.copyEnv")}
@@ -183,7 +168,7 @@ export function LaunchVariables({ row, workspace }) {
                           className="icon copyValue"
                           title={copyLabel}
                           aria-label={copyLabel}
-                          onClick={() => copyValue(variable, display)}
+                          onClick={() => copyValue(display, variable)}
                         >
                           {copied ? <Check /> : <Copy />}
                         </button>

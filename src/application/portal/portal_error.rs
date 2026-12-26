@@ -2,6 +2,10 @@
 pub(crate) enum PortalError {
     #[strum(serialize = "sign in again")]
     SignInAgain,
+    #[strum(serialize = "disconnect the workspace agent first")]
+    AgentLinked,
+    #[strum(serialize = "invalid or expired workspace join token")]
+    InvalidJoinToken,
     #[strum(serialize = "busy")]
     Busy,
     #[strum(serialize = "revision conflict")]
@@ -24,6 +28,10 @@ pub(crate) enum PortalError {
     AuditDenied,
     #[strum(serialize = "denied")]
     Denied,
+    #[strum(
+        serialize = "agent token supplied instead of a team profile code; use ws portal catalog join"
+    )]
+    AgentTokenInsteadOfCode,
     #[strum(serialize = "pairing code rejected")]
     PairRejected,
     #[strum(serialize = "organization session rejected")]

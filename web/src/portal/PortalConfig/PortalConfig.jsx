@@ -116,12 +116,12 @@ export function PortalConfig({ ctx, workspace }) {
       .filter(Boolean)
       .join("\n");
   return (
-    <section className="pt-stack">
+    <section className="uiStack">
       {error && (
         <PortalError error={error} reauthenticate={ctx.reauthenticate} />
       )}
       {current && (
-        <fieldset disabled={busy} className="pt-stack">
+        <fieldset disabled={busy} className="uiStack">
           <div className="controls">
             <small title={String(current.revision)}>
               {t("portal.revision")} · {String(current.revision).slice(0, 9)}
@@ -162,12 +162,12 @@ export function PortalConfig({ ctx, workspace }) {
             )}
           </div>
           {!restore && !doc.errors.length && isMap(doc.contents) && (
-            <div className="pt-fields">
+            <div className="uiFields">
               {keys.map((name) => {
                 const segments = name.split(".");
                 const old = doc.getIn(segments);
                 return (
-                  <label key={name} className="pt-field">
+                  <label key={name} className="uiField">
                     {labels[name]}
                     <input
                       type={

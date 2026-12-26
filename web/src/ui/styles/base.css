@@ -134,13 +134,6 @@ input::placeholder {
   color: var(--sub);
   opacity: 1;
 }
-input[type="search"] {
-  border: 0;
-  background: transparent;
-  width: 100%;
-  outline: 0;
-  font-weight: var(--weight-normal);
-}
 
 :focus-visible {
   outline: var(--focus-ring);

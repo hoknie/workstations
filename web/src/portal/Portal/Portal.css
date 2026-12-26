@@ -29,18 +29,9 @@
   background: var(--surface);
   overflow: auto;
 }
-.pt-nav button,
-.pt-settings-nav button {
-  border: 0;
-  background: none;
-  width: 100%;
-  justify-content: start;
-  text-align: left;
-  gap: var(--space-10);
-  padding: var(--space-8) var(--space-12);
-  font-size: var(--text-body);
+.pt-nav,
+.sectionRail {
   color: var(--secondary);
-  cursor: pointer;
 }
 .pt-nav button span,
 .pt-top strong,
@@ -57,8 +48,6 @@
   color: var(--ink);
   padding: var(--space-4) var(--space-8);
 }
-.pt-nav button[aria-current],
-.pt-options button[aria-current],
 .pt-heading button[aria-pressed="true"],
 .pt-card button[aria-pressed="true"] {
   background: var(--pale);
@@ -79,7 +68,6 @@
   color: var(--infra);
   border-radius: var(--radius-round);
 }
-.pt-top,
 .pt-tools,
 .pt-heading,
 .pt-row,
@@ -96,11 +84,8 @@
   min-width: 0;
 }
 .pt-top {
-  background: var(--surface);
-  border-bottom: var(--border);
-  min-height: var(--header-height);
-  padding: var(--space-12) var(--page-gutter);
   font-size: var(--text-body);
+  gap: var(--space-10);
 }
 .pt-crumb {
   color: var(--sub);
@@ -153,17 +138,6 @@
   max-width: 90%;
   overflow-wrap: anywhere;
 }
-.pt-login {
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-}
-.pt-login > .pt-panel {
-  width: min(100%, 430px);
-  padding: var(--space-32);
-  display: grid;
-  gap: var(--space-18);
-}
 .pt-main {
   max-width: 1550px;
   margin: auto;
@@ -176,20 +150,7 @@
 .pt-main > .pt-heading {
   margin-bottom: var(--space-24);
 }
-.pt-heading h1 {
-  font-size: var(--text-title);
-}
-.pt-panel {
-  background: var(--surface);
-  border: var(--border);
-  box-shadow: var(--shadow);
-  border-radius: var(--radius-card);
-  padding: var(--space-18);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .pt-stats,
-.pt-fields,
 .pt-cards,
 .pt-options {
   display: grid;
@@ -199,7 +160,7 @@
 .pt-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.pt-stats .pt-panel {
+.pt-stats .uiCard {
   display: flex;
   align-items: center;
   gap: var(--space-16);
@@ -247,7 +208,7 @@
   font-size: var(--text-body);
   color: var(--sub);
 }
-.pt-customize .pt-panel {
+.pt-customize .uiCard {
   position: absolute;
   top: 100%;
   right: 0;
@@ -365,33 +326,11 @@ div.pt-row > :last-child {
 .pt-filters {
   margin-bottom: var(--space-16);
 }
-.pt-filters .search {
-  flex: 1 1 200px;
-}
-.pt-stack,
-.pt-field {
-  display: grid;
-  gap: var(--space-14);
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-}
-.pt-stack label,
-.pt-field {
-  font-size: var(--text-body);
-  font-weight: var(--weight-medium);
-}
-.pt-field {
-  gap: var(--space-6);
-}
-.pt-fields {
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-}
 .pt-options {
   grid-template-columns: 190px minmax(0, 1fr);
   align-items: start;
 }
-.pt-settings-nav {
+.sectionRail {
   gap: var(--space-4);
 }
 .pt-options h2 {
@@ -470,7 +409,7 @@ div.pt-row > :last-child {
   .pt-search kbd {
     display: none;
   }
-  .pt-customize .pt-panel {
+  .pt-customize .uiCard {
     left: 0;
     right: auto;
   }
@@ -511,7 +450,7 @@ div.pt-row > :last-child {
   .pt-top .selectField {
     display: none;
   }
-  .pt-stats .pt-panel {
+  .pt-stats .uiCard {
     padding: var(--space-12);
     gap: var(--space-10);
   }
@@ -534,9 +473,6 @@ div.pt-row > :last-child {
   .pt-stats h2 {
     font-size: var(--text-heading);
   }
-  .pt-panel {
-    padding: var(--space-12);
-  }
   .pt-status small {
     overflow-wrap: anywhere;
   }
@@ -551,18 +487,10 @@ div.pt-row > :last-child {
     max-width: 32vw;
   }
 }
-.pt-options .pt-settings-select {
-  display: none;
-}
-.pt-options .pt-stack:not(.pt-settings-nav) > button:not(.record) {
+.pt-options .uiStack:not(.sectionRail) > button:not(.record) {
   justify-self: start;
 }
 
-fieldset.pt-stack {
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
 .pt-options .pt-heading {
   flex-direction: row;
   align-items: center;
@@ -571,10 +499,10 @@ fieldset.pt-stack {
 .pt-options .controls > .selectField:not(.languageField, .themeField) {
   width: min(100%, 240px);
 }
-.pt-options .pt-field > input {
+.pt-options .uiField > input {
   min-height: var(--select-height);
 }
-.pt-options .pt-field {
+.pt-options .uiField {
   color: var(--secondary);
 }
 .pt-preference {
@@ -610,40 +538,17 @@ fieldset.pt-stack {
   font-size: var(--text-heading);
   font-weight: var(--weight-semibold);
 }
-.pt-disclosure {
+.pt-main .uiDisclosure {
   border-top: var(--border);
   padding-block: var(--space-4);
 }
-.pt-disclosure summary {
-  width: 100%;
-  display: flex;
-  gap: var(--space-10);
-  align-items: center;
-  flex-wrap: wrap;
-  padding: var(--space-12) var(--space-8);
-  border-radius: var(--radius-control);
-  list-style: none;
-  font-size: var(--text-body);
-}
-.pt-disclosure summary::-webkit-details-marker {
-  display: none;
-}
-.pt-disclosure summary:hover {
-  background: var(--surface-muted);
-}
-.pt-disclosure summary > small {
-  margin-left: auto;
-}
-.pt-disclosure[open] summary > svg {
-  transform: rotate(90deg);
-}
-.pt-disclosure > code {
+.pt-main .uiDisclosure > code {
   display: block;
   padding: var(--space-12);
   font-size: var(--text-small);
   color: var(--sub);
 }
-.pt-section > p:has(+ .pt-disclosure) {
+.pt-section > p:has(+ .uiDisclosure) {
   margin-bottom: var(--space-14);
 }
 .controls.pt-filters {
@@ -670,12 +575,6 @@ fieldset.pt-stack {
   .pt-options {
     grid-template-columns: minmax(0, 1fr);
   }
-  .pt-options .pt-settings-nav {
-    display: none;
-  }
-  .pt-options .pt-settings-select {
-    display: block;
-  }
 }
 @media (max-width: 680px) {
   .controls.pt-filters,
@@ -688,11 +587,8 @@ fieldset.pt-stack {
   .pt-metrics div {
     padding: var(--space-10);
   }
-  .pt-disclosure summary > small {
+  .pt-main .uiDisclosure summary > small {
     flex-basis: 100%;
     padding-left: var(--space-26);
-  }
-  .pt-tools {
-    flex-shrink: 0;
   }
 }

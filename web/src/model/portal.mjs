@@ -99,6 +99,8 @@ export function actionName(status) {
     [AdminAction.Remove]: "common.remove",
     [AdminAction.Rotate]: "portal.rotate",
     [AuditEvent.Pair]: "portal.pairDevice",
+    [AuditEvent.AgentConnect]: "portal.connectTeam",
+    [AuditEvent.AgentDisconnect]: "portal.disconnectTeam",
     [AuditEvent.SaveWorkspace]: "portal.saveWorkspace",
     [AuditEvent.RemoveWorkspace]: "portal.removeWorkspace",
     [JobStatus.AwaitingApproval]: "portal.awaitingApproval",

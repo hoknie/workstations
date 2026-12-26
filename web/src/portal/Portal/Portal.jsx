@@ -16,8 +16,7 @@ import { PortalNav } from "#portal/PortalNav";
 import { PortalSettings } from "#portal/PortalSettings";
 import { Workspace } from "#portal/Workspace";
 
-import { LanguageSelector } from "#ui/LanguageSelector";
-import { ThemeSelector } from "#ui/ThemeSelector";
+import { AppearanceControls } from "#ui/AppearanceControls";
 
 import { usePortal } from "#hooks/usePortal";
 import { usePortalRoute } from "#hooks/usePortalRoute";
@@ -117,15 +116,6 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
         ? prefs.favorites.filter((k) => k !== id)
         : [...(prefs.favorites || []), id],
     });
-  const ctx = {
-    ...portal,
-    show,
-    logout,
-    reauthenticate,
-    open,
-    favorite,
-    status,
-  };
   const side =
     prefs.sidebar === SidebarMode.Expanded || !prefs.sidebar
       ? SidebarMode.Expanded
@@ -142,6 +132,15 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
+  const ctx = {
+    ...portal,
+    show,
+    logout,
+    reauthenticate,
+    open,
+    favorite,
+    status,
+  };
   const expanded = narrow ? mobile : side === SidebarMode.Expanded;
   const sidebar = () =>
     narrow
@@ -168,7 +167,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
       )}
       <PortalNav ctx={ctx} close={() => setMobile(false)} />
       <div className="pt-body" inert={mobile || undefined}>
-        <div className="pt-top">
+        <div className="uiHeader pt-top">
           <button
             className="icon"
             title={t("portal.toggleSidebar")}
@@ -230,8 +229,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
               <Bell />
               {unread > 0 && <i />}
             </button>
-            <LanguageSelector />
-            <ThemeSelector />
+            <AppearanceControls />
           </div>
         </div>
         {error && (

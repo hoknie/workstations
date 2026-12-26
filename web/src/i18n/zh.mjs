@@ -415,6 +415,29 @@ export default {
   "portal.pairDevice": "配对设备",
   "portal.pairHint":
     "点击上方组织名称，登录后选择「设置 → 个人资料 → 创建配对码」。请在两分钟内将配对码粘贴到此处。",
+  "portal.connectTeam": "将工作区连接到团队",
+  "portal.teamConnection": "团队连接",
+  "portal.disconnectTeam": "断开工作区连接",
+  "portal.agentLinked": "请先断开工作区与团队的连接。",
+  "portal.invalidJoinToken":
+    "请使用此团队门户中“添加工作区”生成的未使用令牌。令牌十分钟后失效。",
+  "portal.chooseLocal": "选择本地工作区",
+  "portal.noLocal": "没有可连接的本地工作区。请在工作区中检查现有连接。",
+  "portal.agentStopped":
+    "连接已停止。请检查团队中的注册信息，断开后使用新令牌连接。",
+  "portal.agentDisconnectHint":
+    "断开连接将停止本地代理并删除密钥。工作区在团队中保持离线，直到管理员移除它。",
+  "portal.joinToken": "工作区注册令牌",
+  "portal.joinFromPersonal":
+    "在团队门户中选择“添加工作区 → 出站连接”创建令牌。代理随个人门户运行，重启后自动重新连接。",
+  "portal.trustTeam": "我允许此服务器读取此工作区的日志并控制服务。",
+  "portal.joinViaPersonal":
+    "在个人门户中打开“工作区 → ⋯ → 将工作区连接到团队”并粘贴令牌。也可以使用以下命令。",
+  "portal.agentTokenInsteadOfCode":
+    "这是代理令牌。请在工作区主机上运行 ws portal catalog join。如需连接账号，请在团队门户的个人资料中创建配对码。",
+  "portal.agentJoinInstructions":
+    "在工作区主机上，将环境变量 WS_JOIN_TOKEN 设为上方的令牌。在项目目录中运行以下命令并保持代理运行。",
+  "portal.copyJoinCommand": "复制代理命令",
   "portal.pairRejected":
     "团队门户拒绝了配对码。请在团队个人资料中重新生成。配对码仅可使用一次，有效期两分钟。",
   "portal.orgSessionRejected": "团队会话已失效。请重新登录组织并生成新配对码。",

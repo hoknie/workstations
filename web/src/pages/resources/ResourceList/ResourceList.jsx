@@ -1,10 +1,12 @@
 import React from "react";
-import { CircleAlert, Search, SlidersHorizontal, X } from "lucide-react";
+import { CircleAlert, SlidersHorizontal, X } from "lucide-react";
 
 import { ActiveFilters } from "#pages/resources/ActiveFilters";
 import { GroupActions } from "#pages/resources/GroupActions";
 import { ResourceTable } from "#pages/resources/ResourceTable";
 import { Sidebar } from "#pages/resources/Sidebar";
+
+import { SearchField } from "#ui/SearchField";
 
 import { serverMessage, t } from "#i18n";
 
@@ -33,7 +35,6 @@ export function ResourceList({ workspace, selection, inspect }) {
     tags,
     checked,
     setChecked,
-    reset,
   } = selection;
   const all = data.services;
   const choices = filterChoices(data);
@@ -110,7 +111,6 @@ export function ResourceList({ workspace, selection, inspect }) {
           selection={selection}
           selected={selected}
           tagLabel={tagLabel}
-          showReset={visible.length > 0}
         />
         <div className="toolbar">
           <div className="filters">
@@ -125,16 +125,12 @@ export function ResourceList({ workspace, selection, inspect }) {
               </button>
             ))}
           </div>
-          <label className="search">
-            <Search />
-            <input
-              type="search"
-              placeholder={t("resources.nameTagAddress")}
-              aria-label={t("resources.findResource")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
+          <SearchField
+            placeholder={t("resources.nameTagAddress")}
+            aria-label={t("resources.findResource")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
         {chosen.length > 0 && (
           <div className="batch controls">
@@ -158,12 +154,7 @@ export function ResourceList({ workspace, selection, inspect }) {
           inspect={inspect}
         />
         {!visible.length && (
-          <div className="empty">
-            {t("resources.noResourcesFound")}
-            <button onClick={() => reset()}>
-              {t("resources.resetFilters")}
-            </button>
-          </div>
+          <div className="empty">{t("resources.noResourcesFound")}</div>
         )}
       </main>
     </div>

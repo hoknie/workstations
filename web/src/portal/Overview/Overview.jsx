@@ -88,7 +88,7 @@ export function Overview({ ctx, entries }) {
               <Settings2 />
               {t("portal.customize")}
             </summary>
-            <div className="pt-panel">
+            <div className="uiCard">
               {blocks.map((key, index) => (
                 <div className="pt-row" key={key}>
                   <label>
@@ -134,7 +134,7 @@ export function Overview({ ctx, entries }) {
       </div>
       <div className="pt-stats">
         {stats.map(([Icon, name, num, tone]) => (
-          <div className="pt-panel" key={name}>
+          <div className="uiCard" key={name}>
             <b className={"pt-symbol " + tone}>
               <Icon />
             </b>
@@ -146,7 +146,7 @@ export function Overview({ ctx, entries }) {
         ))}
       </div>
       {!entries.length && (
-        <section className="pt-panel pt-start">
+        <section className="uiCard pt-start">
           <div className="pt-symbol">
             <FolderPlus />
           </div>
@@ -215,7 +215,7 @@ export function Overview({ ctx, entries }) {
                   ) : key === Block.Activity ? (
                     <Activity ctx={ctx} preview entries={entries} />
                   ) : (
-                    <div className="pt-panel">
+                    <div className="uiCard">
                       {issues.length ? (
                         issues.map(({ entry, service }) => (
                           <button

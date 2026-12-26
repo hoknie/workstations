@@ -192,3 +192,31 @@ test("a shared URL opens in a clean tab and browser navigation restores its filt
   await next.getByRole("button", { name: "Reset filters" }).click();
   await expect(next).toHaveURL(new URL("/", url).href);
 });
+
+test("status filters stay in place with and without matches", async ({
+  context,
+  dashboard,
+}) => {
+  const { page } = await openTab(context, dashboard);
+  await page.setViewportSize({ width: 652, height: 854 });
+  const running = button(page, status, "Running");
+  await expect(running).toBeVisible();
+  await running.evaluate((el) => el.ownerDocument.fonts.ready);
+  const top = () => running.evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  const reset = page.getByRole("button", {
+    name: "Reset filters",
+    exact: true,
+  });
+  await expect(reset).toBeVisible();
+  await expect(reset).toBeDisabled();
+  const position = await reset.boundingBox();
+  for (const label of ["Running", "Stopped", "Problems", "All"]) {
+    const item = button(page, status, label);
+    await item.click();
+    await expect(item).toHaveAttribute("aria-pressed", "true");
+    expect(await top()).toBe(before);
+    await expect(reset).toBeEnabled({ enabled: label !== "All" });
+    expect(await reset.boundingBox()).toEqual(position);
+  }
+});

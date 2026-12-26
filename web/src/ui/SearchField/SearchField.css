@@ -1,0 +1,24 @@
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  border: var(--border-width) solid var(--line-control);
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-12);
+  min-height: var(--control);
+  justify-content: center;
+  font-weight: var(--weight-medium);
+  font-size: var(--text-body);
+}
+.search:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-width);
+}
+.search input[type="search"] {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  outline: 0;
+  font-weight: var(--weight-normal);
+}

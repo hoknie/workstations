@@ -1,37 +1,13 @@
-header,
-.brand,
+header.uiHeader {
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
 .project,
-.live {
+.live,
+.headerTools {
   display: flex;
   align-items: center;
   gap: var(--space-8);
-}
-header {
-  flex-wrap: wrap;
-  background: var(--surface);
-  border-bottom: var(--border);
-  padding: var(--space-12) var(--page-gutter);
-  min-height: var(--header-height);
-  gap: var(--space-16);
-}
-.brand {
-  font-size: var(--text-brand);
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.5px;
-}
-.brand b {
-  display: grid;
-  place-items: center;
-  background: var(--primary);
-  border-radius: var(--radius-tile);
-  width: var(--tile);
-  height: var(--tile);
-  color: var(--on-solid);
-  flex: none;
-}
-.brand svg {
-  width: var(--icon-brand);
-  height: var(--icon-brand);
 }
 .project {
   gap: var(--space-16);
@@ -71,10 +47,9 @@ header {
   .mode {
     display: none;
   }
-  header {
+  header.uiHeader {
     gap: var(--space-10);
     min-height: 54px;
-    flex-wrap: wrap;
   }
   header .headerTools {
     margin-left: auto;
@@ -85,21 +60,16 @@ header {
     display: none;
   }
 }
-.headerTools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-}
 .headerTools .icon {
   height: var(--control);
   width: var(--control);
   min-height: var(--control);
 }
 @media (max-width: 520px) {
-  .brand {
+  header .brand {
     font-size: var(--text-medium);
   }
-  header {
+  header.uiHeader {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-6) var(--space-8);
@@ -121,7 +91,7 @@ header {
   }
 }
 @media (max-width: 380px) {
-  .brand {
+  header .brand {
     font-size: var(--text-body);
     gap: var(--space-4);
   }
@@ -133,7 +103,7 @@ header {
   header .languageField svg:last-child {
     right: var(--space-5);
   }
-  .brand b {
+  header .brand b {
     height: var(--tile-small);
     width: var(--tile-small);
   }
@@ -143,7 +113,7 @@ header {
 }
 
 @media (max-width: 440px) {
-  .brand {
+  header .brand {
     font-size: 0;
     gap: 0;
   }

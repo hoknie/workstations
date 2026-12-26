@@ -115,6 +115,7 @@ pub(super) async fn foreground(
         "TLS required"
     );
     operations::recover(&p).await?;
+    crate::portal::engine::managed::resume(&p).await?;
     let mut routes = server::router(p.clone());
     let browser = if team {
         None

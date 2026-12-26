@@ -47,11 +47,11 @@ export function GrantEditor({ titles, id, item, state, locked, send, close }) {
   }
   return (
     <>
-      <div className="tokenFields">
+      <div className="uiFields tokenFields">
         {id ? (
           <strong>{id}</strong>
         ) : (
-          <label>
+          <label className="uiField">
             {t("sharing.tokenName")}
             <input
               type="text"

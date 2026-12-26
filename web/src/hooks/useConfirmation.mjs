@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useConfirmation(context, blocked) {
+export function useConfirmation(context, blocked, timeout) {
   const [question, setQuestion] = useState(null);
   const resolver = useRef(null);
 
@@ -18,6 +18,12 @@ export function useConfirmation(context, blocked) {
     setQuestion(null);
     resolve?.(accepted);
   }
+
+  useLayoutEffect(() => {
+    if (!question || !timeout) return;
+    const timer = setTimeout(() => answer(false), timeout);
+    return () => clearTimeout(timer);
+  }, [question, timeout]);
 
   // Navigation, disconnects and changes in another tab invalidate consent.
   useLayoutEffect(() => {

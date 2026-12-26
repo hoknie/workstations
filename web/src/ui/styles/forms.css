@@ -1,0 +1,45 @@
+.uiStack,
+.uiField {
+  display: grid;
+  gap: var(--space-14);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.uiStack label,
+.uiField {
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}
+.uiField {
+  gap: var(--space-6);
+}
+.uiFields {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--field-width, 180px)), 1fr)
+  );
+  gap: var(--space-16);
+}
+fieldset.uiStack {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.textField,
+.uiStack
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="search"],
+    [type="hidden"]
+  ),
+.uiField > input {
+  width: 100%;
+  border: var(--border-width) solid var(--line-control);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-control);
+  padding: var(--space-10) var(--space-12);
+}

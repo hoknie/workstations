@@ -13,13 +13,13 @@ test("autofix groups imports, shortens paths and preserves the CSS cascade", asy
     `import "./App.css";
 import { can } from "#model/workspace.mjs";
 import { Select } from "#ui/Select";
-import "#app/styles/shared.css";
+import "#ui/styles/shared.css";
 import { useActivity } from "../../hooks/useActivity.mjs";
 import { Drawer } from "#ui/Drawer/Drawer.jsx";
 import { Filter } from "lucide-react";
 import React from "react";
 import "@xyflow/react/dist/style.css";
-import "#app/styles/base.css";
+import "#ui/styles/base.css";
 export { Drawer, Filter, Select, can, useActivity }
 `,
     { filePath },
@@ -43,8 +43,8 @@ import { useActivity } from "#hooks/useActivity";
 import { can } from "#model/workspace";
 
 import "@xyflow/react/dist/style.css";
-import "#app/styles/shared.css";
-import "#app/styles/base.css";
+import "#ui/styles/shared.css";
+import "#ui/styles/base.css";
 import "./App.css";
 
 export { Drawer, Filter, Select, can, useActivity };

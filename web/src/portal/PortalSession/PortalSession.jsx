@@ -10,8 +10,7 @@ import { Portal } from "#portal/Portal";
 
 import { BrowserLogin } from "#app/BrowserLogin";
 
-import { LanguageSelector } from "#ui/LanguageSelector";
-import { ThemeSelector } from "#ui/ThemeSelector";
+import { AppearanceControls } from "#ui/AppearanceControls";
 
 import { locale, subscribeLanguage, t } from "#i18n";
 
@@ -130,8 +129,8 @@ export function PortalSession({ credentials }) {
       />
     );
   return (
-    <main className="pt-login">
-      <section className="pt-panel">
+    <main className="uiLogin">
+      <section className="uiLoginPanel">
         <div className="brand">
           <b>
             <Waypoints />
@@ -153,7 +152,7 @@ export function PortalSession({ credentials }) {
         {!loading && (
           <>
             {team && (
-              <form onSubmit={login} className="pt-stack">
+              <form onSubmit={login} className="uiStack">
                 {setup && (
                   <>
                     <p>{t("portal.redirectUri")}</p>
@@ -165,7 +164,7 @@ export function PortalSession({ credentials }) {
                       IdentityField.GroupsClaim,
                       IdentityField.Scope,
                     ].map((name) => (
-                      <label className="pt-field" key={name}>
+                      <label className="uiField" key={name}>
                         {name}
                         <input
                           type={
@@ -195,8 +194,7 @@ export function PortalSession({ credentials }) {
           </>
         )}
         <div className="controls">
-          <LanguageSelector />
-          <ThemeSelector />
+          <AppearanceControls />
         </div>
       </section>
     </main>

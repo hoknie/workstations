@@ -1,4 +1,5 @@
 mod agent;
+pub(super) mod agent_link;
 mod cancellation;
 mod channel;
 mod client;
@@ -10,6 +11,9 @@ pub(super) mod enrollment;
 #[cfg(test)]
 mod enrollment_tests;
 mod local;
+pub(super) mod managed;
+#[cfg(test)]
+mod managed_tests;
 mod projection;
 mod remote;
 mod routes;

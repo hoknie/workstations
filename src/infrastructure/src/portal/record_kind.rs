@@ -22,6 +22,7 @@ pub enum RecordKind {
     Organization,
     Meta,
     Device,
+    AgentLink,
     Enrollment,
     Notifications,
     Bootstrap,
@@ -44,6 +45,7 @@ impl RecordKind {
             self,
             Self::Session
                 | Self::Sessions
+                | Self::AgentLink
                 | Self::Pair
                 | Self::Bootstrap
                 | Self::OrgSession
