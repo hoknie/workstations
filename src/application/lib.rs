@@ -12,3 +12,6 @@ mod lifecycle;
 
 #[cfg(test)]
 mod architecture;
+
+#[cfg(test)]
+mod performance;

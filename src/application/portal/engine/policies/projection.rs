@@ -1,4 +1,4 @@
-use super::super::target::allowed;
+use super::target::{after_view, allowed};
 use crate::portal::Actor;
 
 use anyhow::{Result, ensure};
@@ -17,36 +17,35 @@ impl Actor {
         legacy: bool,
     ) -> Result<()> {
         let profile = text(&data["profile"]).to_owned();
-        let can = |resource: &str, op: &str| {
-            if legacy && profile.is_empty() {
-                self.allowed_unprofiled(workspace, resource, Action::View.as_ref())
-                    && self.allowed_unprofiled(workspace, resource, op)
+        let unprofiled = legacy && profile.is_empty();
+        let check = |resource: &str, op: &str| {
+            if unprofiled {
+                self.allowed_unprofiled(workspace, resource, op)
             } else {
-                allowed(
-                    self,
-                    AuthorizationTarget {
-                        workspace,
-                        profile: &profile,
-                        resource,
-                    },
-                    op,
-                )
+                self.allowed(workspace, &profile, resource, op)
             }
         };
-        let visible = |row: &Value| can(text(&row["name"]), Action::View.as_ref());
+        let view = Action::View.as_ref();
+        let visible = |row: &Value| check(text(&row["name"]), view);
         ensure!(data["resources"].is_null(), "invalid status");
         let rows = data["services"]
             .as_array_mut()
             .ok_or_else(|| anyhow::anyhow!("missing status"))?;
         rows.retain(visible);
-        ensure!(
-            !rows.is_empty() || can("", Action::View.as_ref()),
-            "access denied"
-        );
+        let workspace_visible = (!legacy || rows.is_empty()) && check("", view);
+        ensure!(!rows.is_empty() || workspace_visible, "access denied");
         let ids: BTreeSet<_> = rows.iter().map(|s| text(&s["name"]).to_owned()).collect();
         for row in rows {
             let id = text(&row["name"]).to_owned();
             ensure!(!id.is_empty(), "invalid service");
+            // retain() already checked this row under the same immutable grants.
+            let can = |op: &str| {
+                if unprofiled {
+                    op == view || check(&id, op)
+                } else {
+                    after_view(op, |permission| check(&id, permission))
+                }
+            };
             row["id"] = json!(id);
             for field in ["dependencies", "links", "pending_dependencies"] {
                 if let Some(edges) = row[field].as_array_mut() {
@@ -60,7 +59,7 @@ impl Actor {
                     } else {
                         op
                     };
-                    (op.parse::<Op>().is_ok_and(Op::is_peer) && can(&id, op)).then(|| op.to_owned())
+                    (op.parse::<Op>().is_ok_and(Op::is_peer) && can(op)).then(|| op.to_owned())
                 })
                 .collect();
             if actions.iter().any(|op| op == Action::Start.as_ref()) {
@@ -74,9 +73,9 @@ impl Actor {
                     Action::Reveal,
                     Action::ForceStop,
                 ] {
-                    if can(&id, op.as_ref())
+                    if can(op.as_ref())
                         && (op != Action::Reveal
-                            || (self.recent() && can(&id, Action::Variables.as_ref())))
+                            || (self.recent() && can(Action::Variables.as_ref())))
                         && (op != Action::ForceStop
                             || (row["control"] != workspaces::ControlMethod::API
                                 && actions.iter().any(|o| o == Action::Stop.as_ref())))
@@ -89,14 +88,14 @@ impl Actor {
             row["allowed"] = json!(actions);
             if let Some(tasks) = row["actions"].as_array_mut() {
                 tasks.retain(|item| {
-                    can(&id, &format!("action:{}", text(&item["id"])))
-                        && item["operation"].as_str().is_none_or(|op| can(&id, op))
+                    can(&format!("action:{}", text(&item["id"])))
+                        && item["operation"].as_str().is_none_or(can)
                 });
             }
-            if !can(&id, Action::Variables.as_ref()) {
+            if !can(Action::Variables.as_ref()) {
                 row[Action::Variables.as_ref()] = json!({});
             }
-            if !can(&id, Action::Runtime.as_ref()) {
+            if !can(Action::Runtime.as_ref()) {
                 row["connection"] = Value::Null;
                 row["launch"] = Value::Null;
             }
@@ -117,7 +116,7 @@ impl Actor {
             Action::Restart,
         ]
         .into_iter()
-        .filter(|op| !legacy && can("", op.as_ref()))
+        .filter(|op| !legacy && workspace_visible && check("", op.as_ref()))
         .collect::<Vec<_>>();
         if let Some(profiles) = data["profiles"].as_array_mut() {
             profiles.retain(|p| self.allowed(workspace, text(&p["id"]), "", Action::View));
@@ -135,31 +134,18 @@ impl Actor {
     ) -> Value {
         let profile = text(&command["profile"]);
         if let Some(summary) = response["summary"].as_array_mut() {
-            summary.retain(|row| {
-                allowed(
-                    self,
-                    AuthorizationTarget {
-                        workspace: id,
-                        profile,
-                        resource: text(&row["resource"]),
-                    },
-                    Action::View.as_ref(),
-                )
-            });
-            for row in summary {
-                if !allowed(
-                    self,
-                    AuthorizationTarget {
-                        workspace: id,
-                        profile,
-                        resource: text(&row["resource"]),
-                    },
-                    Action::Output.as_ref(),
-                ) && let Some(map) = row.as_object_mut()
+            summary.retain_mut(|row| {
+                let resource = text(&row["resource"]);
+                if !self.allowed(id, profile, resource, Action::View) {
+                    return false;
+                }
+                if !self.allowed(id, profile, resource, Action::Output)
+                    && let Some(map) = row.as_object_mut()
                 {
                     map.remove(Action::Output.as_ref());
                 }
-            }
+                true
+            });
             response
                 .as_object_mut()
                 .unwrap()

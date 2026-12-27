@@ -83,3 +83,17 @@ impl Actor {
         )
     }
 }
+
+#[cfg(test)]
+impl Actor {
+    pub(crate) fn with_rules(rules: Vec<AuthorizationRule>) -> Self {
+        Self {
+            id: "fixture".into(),
+            name: "Fixture".into(),
+            admin: false,
+            owner: false,
+            rules,
+            authentication: Default::default(),
+        }
+    }
+}

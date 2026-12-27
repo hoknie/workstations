@@ -1,5 +1,5 @@
 use anyhow::{Result, ensure};
-use authorization::AuthorizationTarget;
+use authorization::{Action, AuthorizationTarget};
 use serde_json::Value;
 use workspaces::Operation as Op;
 use workspaces::text;
@@ -44,8 +44,12 @@ pub(in crate::portal::engine) fn allowed(
     }: AuthorizationTarget<'_>,
     action: &str,
 ) -> bool {
-    actor.allowed(workspace, profile, id, authorization::Action::View)
-        && actor.allowed(workspace, profile, id, action)
-        && (action != Op::ForceStop.as_ref()
-            || actor.allowed(workspace, profile, id, authorization::Action::Stop))
+    let check = |permission: &str| actor.allowed(workspace, profile, id, permission);
+    check(Action::View.as_ref()) && after_view(action, check)
+}
+
+// Only reuse a successful View decision for this same actor, target and snapshot.
+pub(super) fn after_view(action: &str, check: impl Fn(&str) -> bool) -> bool {
+    action == Action::View.as_ref()
+        || (check(action) && (action != Op::ForceStop.as_ref() || check(Action::Stop.as_ref())))
 }

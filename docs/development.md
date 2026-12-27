@@ -48,6 +48,20 @@ Install Chromium once with `npm --prefix web exec -- playwright install --only-s
 Limit parallelism with `PLAYWRIGHT_WORKERS=4 just browser-check`.
 Live Docker, SSH and project services require separate environments.
 
+## Compare release builds
+
+Run `just bench-release` on an idle machine to compare Cargo release
+opt-levels `3`, `2` and `s`. Use `just bench-release 3 s` for a subset.
+Builds use `target/bench-release` (override with `WS_BENCH_TARGET_DIR`).
+
+The report shows the size of the release executable in bytes and time per
+operation in nanoseconds. The workloads cover a policy decision and a View
+check with 64 rules, current and legacy status projection for 100 services,
+and resolution of a 100-service dependency chain. Fixture setup is untimed.
+Each BENCH line reports the median and quartiles of 11 batches. The final
+table summarizes six runs with rotating build order. Compare results on the
+same machine and toolchain. Timing is excluded from `just check`.
+
 ## Check Rust architecture
 
 Run `cargo test --locked --lib architecture::` for the syntax and dependency tests. The standard CI job includes them in `just check`. The checks cover Rust file sizes, signatures, field counts, directory sizes, module roots, domain imports and application dependency cycles. Use up to three inputs for free and associated functions and four for methods, excluding the receiver. Do not pack arguments into tuples or artificial containers. Split the work or use a domain type with named fields. The syntax check rejects tuple parameters, including references, optional tuples and local type aliases. Collections of records and tuple results remain valid. The flat dashboard request keeps its existing wire shape.

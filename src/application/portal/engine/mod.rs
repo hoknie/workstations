@@ -35,3 +35,6 @@ mod channels;
 mod execution;
 
 mod connection;
+
+#[cfg(test)]
+pub(crate) mod benchmarks;

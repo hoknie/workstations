@@ -51,3 +51,6 @@ mod scheduling;
 mod records;
 
 mod transport;
+
+#[cfg(test)]
+pub(crate) use engine::benchmarks;

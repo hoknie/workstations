@@ -20,6 +20,11 @@ release:
     @ln -sfn release/ws "${CARGO_TARGET_DIR:-target}/ws-selected"
     @if [ ! -e ./ws ] && [ ! -L ./ws ]; then ln -s "${CARGO_TARGET_DIR:-target}/ws-selected" ./ws; fi
 
+# Compare CPU workloads and ws size across release opt-levels
+[group('tests')]
+bench-release *levels:
+    @node scripts/bench-release.mjs "$@"
+
 # Run the Rust CLI
 [group('run')]
 ws *args:
