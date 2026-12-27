@@ -26,6 +26,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/rust
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -91,6 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/rust
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -195,9 +197,11 @@ jobs:
     needs: [check, portal-image]
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       packages: write
     steps:
       - name: Publish the versioned multi-architecture image
+        id: manifest
         env:
           VERSION: ${{ needs.check.outputs.version }}
           GH_TOKEN: ${{ github.token }}
@@ -205,3 +209,14 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
           docker buildx imagetools create -t "$image" "$image-amd64" "$image-arm64"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      - name: Tag the current stable release as latest
+        if: ${{ !github.event.release.prerelease }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.manifest.outputs.image }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$current" == "$TAG" ]]; then
+            docker buildx imagetools create -t "${IMAGE%:*}:latest" "$IMAGE"
+          fi

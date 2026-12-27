@@ -34,7 +34,7 @@ Check `command -v ws` and `ws --version` for older copies on your PATH.
 
 ## Build a checkout
 
-Install Git, a native linker, stable Rust with Cargo, Node.js 24+ and npm.
+Install Git, a native linker, Rust and Cargo 1.101 or later, Node.js 24+ and npm.
 
 ```sh
 git clone https://github.com/hoknie/workstations.git
