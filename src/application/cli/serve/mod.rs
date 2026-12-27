@@ -1,7 +1,7 @@
 mod control;
 mod daemon;
-pub(super) use control::notify_admin;
 pub use control::{cancel, pair, status, stop};
+pub(super) use control::{notify_admin, socket};
 pub use daemon::start;
 mod daemon_command;
 pub use daemon_command::DaemonCommand;

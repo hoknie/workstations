@@ -8,8 +8,12 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use url::Url;
 
-fn client() -> Result<Client> {
-    Ok(Client::builder()
+fn client(issuer: &Url) -> Result<Client> {
+    let mut builder = Client::builder();
+    if issuer.scheme() == "http" {
+        builder = builder.no_proxy();
+    }
+    Ok(builder
         .timeout(Duration::from_secs(12))
         .redirect(Policy::none())
         .build()?)
@@ -17,15 +21,23 @@ fn client() -> Result<Client> {
 
 fn endpoint(raw: &str) -> Result<Url> {
     let url = Url::parse(raw)?;
-    // A plaintext issuer is only available in the isolated mock-provider tests.
-    let test_server = cfg!(test) && url.scheme() == "http" && url.host_str() == Some("127.0.0.1");
+    let local = url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "[::1]"));
     ensure!(
-        (url.scheme() == "https" || test_server)
+        (url.scheme() == "https" || local)
             && url.username().is_empty()
             && url.password().is_none()
             && url.fragment().is_none()
             && url.host().is_some(),
         "invalid OIDC endpoint"
+    );
+    Ok(url)
+}
+
+fn provider_endpoint(issuer: &Url, raw: &str) -> Result<Url> {
+    let url = endpoint(raw)?;
+    ensure!(
+        url.scheme() == "https" || url.origin() == issuer.origin(),
+        "HTTP OIDC endpoints must share the local issuer origin"
     );
     Ok(url)
 }
@@ -48,7 +60,6 @@ pub(super) async fn begin(p: &Portal, input: &Value) -> Result<(String, String)>
     ensure!(p.team, "organization login required");
     let cfg = &p.settings()?["oidc"];
     let issuer = cfg["issuer"].as_str().context("missing issuer")?;
-    ensure!(endpoint(issuer)?.query().is_none(), "invalid issuer");
     let client_id = cfg["client_id"]
         .as_str()
         .filter(|s| !s.is_empty())
@@ -149,9 +160,11 @@ pub(super) async fn exchange(p: &Portal, flow: &Value, code: &str) -> Result<Val
         cfg["issuer"] == flow["issuer"] && cfg["client_id"] == flow["client_id"],
         "login settings changed"
     );
-    let client = client()?;
+    let issuer = endpoint(flow["issuer"].as_str().context("missing issuer")?)?;
+    let client = client(&issuer)?;
     let id = flow["client_id"].as_str().context("no client id")?;
-    let mut req = client.post(endpoint(
+    let mut req = client.post(provider_endpoint(
+        &issuer,
         flow["token"].as_str().context("missing endpoint")?,
     )?);
     let mut form = vec![
@@ -173,7 +186,8 @@ pub(super) async fn exchange(p: &Portal, flow: &Value, code: &str) -> Result<Val
     }
     let token = request(req.form(&form)).await?;
     let raw = token["id_token"].as_str().context("missing ID token")?;
-    let keys = request(client.get(endpoint(
+    let keys = request(client.get(provider_endpoint(
+        &issuer,
         flow["jwks"].as_str().context("missing JWKS endpoint")?,
     )?))
     .await?;
@@ -181,27 +195,55 @@ pub(super) async fn exchange(p: &Portal, flow: &Value, code: &str) -> Result<Val
 }
 
 pub(super) async fn discover(issuer: &str) -> Result<(Url, Url, Url)> {
-    ensure!(endpoint(issuer)?.query().is_none(), "invalid issuer");
+    let origin = endpoint(issuer)?;
+    ensure!(origin.query().is_none(), "invalid issuer");
     let well_known = format!(
         "{}/.well-known/openid-configuration",
         issuer.trim_end_matches('/')
     );
-    let metadata = request(client()?.get(well_known)).await?;
+    let metadata = request(client(&origin)?.get(well_known)).await?;
     ensure!(metadata["issuer"] == issuer, "issuer mismatch");
-    let login = endpoint(
+    let login = provider_endpoint(
+        &origin,
         metadata["authorization_endpoint"]
             .as_str()
             .context("missing login")?,
     )?;
-    let token = endpoint(
+    let token = provider_endpoint(
+        &origin,
         metadata["token_endpoint"]
             .as_str()
             .context("missing token endpoint")?,
     )?;
-    let jwks = endpoint(
+    let jwks = provider_endpoint(
+        &origin,
         metadata["jwks_uri"]
             .as_str()
             .context("missing key endpoint")?,
     )?;
     Ok((login, token, jwks))
+}
+
+#[test]
+fn http_is_limited_to_the_local_issuer() -> Result<()> {
+    for raw in ["http://127.0.0.1:7323", "http://[::1]:7323"] {
+        let issuer = endpoint(raw)?;
+        provider_endpoint(&issuer, &format!("{raw}/token"))?;
+        assert!(provider_endpoint(&issuer, "http://127.0.0.1:9000/token").is_err());
+    }
+    for invalid in [
+        "http://localhost",
+        "http://127.0.0.1.example.org",
+        "http://192.168.0.1",
+        "http://[::]",
+        "http://user@127.0.0.1",
+        "http://127.0.0.1/#fragment",
+        "ftp://127.0.0.1",
+    ] {
+        assert!(endpoint(invalid).is_err(), "{invalid}");
+    }
+    let issuer = endpoint("https://identity.example.org")?;
+    provider_endpoint(&issuer, "https://keys.example.org/jwks")?;
+    assert!(provider_endpoint(&issuer, "http://127.0.0.1/token").is_err());
+    Ok(())
 }

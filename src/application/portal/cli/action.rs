@@ -2,13 +2,18 @@ use super::{
     ConfigAction, access::Access, catalog::Catalog, maintenance::Maintenance,
     process::PortalProcess, shortcuts::Shortcuts,
 };
-use crate::cli::browser::Browser;
+use crate::cli::{browser::Browser, daemon::Daemon, process::Process};
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Action {
     // Register the hidden flat syntax before adding the public command groups.
     #[command(flatten)]
     Shortcuts(Shortcuts),
+    #[command(flatten)]
+    Direct(Process),
+    /// Manage automatic recovery with launchd or systemd --user
+    #[command(subcommand, arg_required_else_help = true)]
+    Daemon(Daemon),
     /// Start, inspect, restart or stop Portal
     #[command(subcommand, arg_required_else_help = true)]
     Process(PortalProcess),
@@ -32,8 +37,11 @@ pub(crate) enum Action {
 impl Action {
     pub(super) fn into_action(self) -> Self {
         match self {
+            Self::Direct(action) | Self::Daemon(Daemon::Process(action)) => {
+                Self::Process(PortalProcess::Common(action))
+            }
             Self::Shortcuts(old) => match old {
-                Shortcuts::Process(action) => Self::Process(action),
+                Shortcuts::Serve => Self::Process(PortalProcess::Serve),
                 Shortcuts::Browser(action) => Self::Browser(action),
                 Shortcuts::Init => Self::Config(ConfigAction::Init),
                 Shortcuts::Catalog(action) => Self::Catalog(action),

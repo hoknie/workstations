@@ -35,8 +35,13 @@ async function post(path, body) {
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  }).catch((error) => {
+    throw Object.assign(error, { unavailable: true });
   });
-  if (!response.ok) throw Error("browser login failed");
+  if (!response.ok)
+    throw Object.assign(Error("browser login failed"), {
+      unavailable: response.status >= 500,
+    });
   return response.text();
 }
 

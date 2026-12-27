@@ -12,9 +12,16 @@ import { browserSession } from "#api/browser";
 import "./BrowserLogin.css";
 
 const language = () => locale;
-export function BrowserLogin({ app, initialCode, onLogin }) {
+export function BrowserLogin({
+  app,
+  initialCode,
+  onLogin,
+  renderOffline,
+  onDenied,
+}) {
   const lang = useSyncExternalStore(subscribeLanguage, language, language);
   const [busy, setBusy] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
   const [code, setCode] = useState("");
   async function login(value) {
@@ -22,8 +29,11 @@ export function BrowserLogin({ app, initialCode, onLogin }) {
     setFailed(false);
     try {
       const token = await browserSession(app, value || undefined);
+      setUnavailable(false);
       if (token) onLogin(token);
-    } catch {
+    } catch (error) {
+      setUnavailable(!value && !!error.unavailable);
+      if (!value && error.unavailable === false) onDenied?.();
       setFailed(!!value);
     } finally {
       setBusy(false);
@@ -41,6 +51,15 @@ export function BrowserLogin({ app, initialCode, onLogin }) {
     window.addEventListener("hashchange", receiveCode);
     return () => window.removeEventListener("hashchange", receiveCode);
   }, []);
+  useEffect(() => {
+    if (!unavailable || !renderOffline || busy) return;
+    const timer = setTimeout(() => login(), 15000);
+    return () => clearTimeout(timer);
+  }, [unavailable, busy, renderOffline]);
+  if (unavailable && renderOffline)
+    return renderOffline(() => {
+      if (!busy) login();
+    });
   if (busy)
     return (
       <main className="uiLogin browserLogin" role="status">

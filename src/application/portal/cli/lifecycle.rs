@@ -5,9 +5,8 @@ use infrastructure::portal::RecordKind;
 use serde_json::Value;
 use std::{
     fs,
-    os::unix::process::CommandExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
     time::Duration,
 };
 use tokio::{
@@ -16,7 +15,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 use workspaces::text;
-fn socket(home: &Path) -> PathBuf {
+pub(super) fn socket(home: &Path) -> PathBuf {
     home.join("control.sock")
 }
 pub(super) async fn control(home: &Path, command: &str) -> Result<String> {
@@ -31,49 +30,46 @@ pub(super) async fn control(home: &Path, command: &str) -> Result<String> {
     })
     .await?
 }
-pub(super) async fn stop(home: &Path) -> Result<()> {
-    if let Ok(reply) = control(home, super::PortalCommand::Stop.as_ref()).await {
+pub(super) async fn query(home: &Path, command: super::PortalCommand) -> Result<Option<String>> {
+    match control(home, command.as_ref()).await {
+        Ok(value) => Ok(Some(value)),
+        Err(e)
+            if e.downcast_ref::<std::io::Error>().is_some_and(|err| {
+                matches!(
+                    err.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+                )
+            }) =>
+        {
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+pub(super) async fn stop(home: &Path) -> Result<bool> {
+    if let Some(reply) = query(home, super::PortalCommand::Stop).await? {
         ensure!(
             reply == super::PortalReply::Stopping.as_ref(),
             "portal busy"
         );
         for _ in 0..100 {
             if !socket(home).exists() {
-                return Ok(());
+                return Ok(true);
             }
             sleep(Duration::from_millis(50)).await;
         }
         anyhow::bail!("portal still stopping")
     }
-    Ok(())
+    Ok(false)
 }
-pub(super) async fn background(home: &Path, path: &Path, team: bool, port: u16) -> Result<String> {
-    if let Ok(url) = control(home, super::PortalCommand::Link.as_ref()).await {
-        return Ok(url);
-    }
+pub(super) fn command(path: &Path, team: bool, port: u16) -> Result<Command> {
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.args(["portal", "--foreground", "--port", &port.to_string()]);
     if path.exists() {
         cmd.arg("-c").arg(path);
     }
     cmd.arg("process").arg(if team { "serve" } else { "start" });
-    let mut child = cmd
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()?;
-    for _ in 0..150 {
-        if let Ok(link) = control(home, super::PortalCommand::Link.as_ref()).await {
-            return Ok(link);
-        }
-        ensure!(
-            child.try_wait()?.is_none(),
-            "portal exited, retry with --foreground"
-        );
-        sleep(Duration::from_millis(50)).await;
-    }
-    anyhow::bail!("portal did not become ready")
+    Ok(cmd)
 }
 pub(super) fn origin(cfg: &Value, addr: std::net::SocketAddr) -> Result<String> {
     let secure = cfg["tls"].is_object() || cfg["trusted_proxy"].is_string();

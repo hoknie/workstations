@@ -26,6 +26,8 @@ fn csv(v: &Value) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Result<()> {
+    let daemon = matches!(opt.action, Action::Daemon(_));
+    let mode = crate::cli::mode::Mode::resolve(daemon, opt.foreground)?;
     let action = opt.action.into_action();
     let team = opt.team
         || matches!(
@@ -34,7 +36,10 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         );
     let explicit = custom.is_some();
     let (home, path) = config::paths(custom, team)?;
+    let background = crate::cli::background::Background::new(&lifecycle::socket(&home), daemon);
+    let shutdown = async || lifecycle::stop(&home).await;
     match &action {
+        Action::Daemon(setting) => return background.configure(*setting),
         Action::Config(action) => return config::setup(&path, *action),
         Action::Catalog(Catalog::Join {
             url,
@@ -49,12 +54,16 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
             return crate::browser::print_code(&code);
         }
         Action::Process(Common(Process::Status)) => {
-            let url = lifecycle::control(&home, super::PortalCommand::Url.as_ref())
-                .await
-                .ok();
+            let url = lifecycle::query(&home, super::PortalCommand::Url).await?;
+            background.status(url.is_some(), json)?;
+            if daemon {
+                return Ok(());
+            }
             return config::output(json!({"running":url.is_some(),"url":url}), json);
         }
-        Action::Process(Common(Process::Stop)) => return lifecycle::stop(&home).await,
+        Action::Process(Common(Process::Stop)) => {
+            return background.stop(shutdown).await.map(|_| ());
+        }
         _ => {}
     }
     ensure!(
@@ -68,13 +77,21 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         .or_else(|| cfg["port"].as_u64().map(|n| n as u16))
         .unwrap_or(if team { 7321 } else { 7320 });
     if let Action::Process(process) = action {
-        if matches!(process, Common(Process::Restart)) {
-            lifecycle::stop(&home).await?;
-        }
-        if opt.foreground || matches!(process, Serve) {
+        let restart = matches!(process, Common(Process::Restart));
+        if mode == crate::cli::mode::Mode::Foreground || matches!(process, Serve) {
+            if restart {
+                lifecycle::stop(&home).await?;
+            }
             return lifecycle::foreground(home, path, cfg, team, port).await;
         }
-        let url = lifecycle::background(&home, &path, team, port).await?;
+        let url = background
+            .start(
+                lifecycle::command(&path, team, port)?,
+                restart,
+                async || lifecycle::query(&home, super::PortalCommand::Link).await,
+                shutdown,
+            )
+            .await?;
         if json {
             return config::output(json!({"url":url}), true);
         }

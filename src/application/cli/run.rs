@@ -3,7 +3,7 @@ use workspaces::Operation as Op;
 
 use crate::cases::workspaces::execute;
 use anyhow::{Result, ensure};
-use clap::{CommandFactory, Parser};
+use clap::CommandFactory;
 use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
 use std::path::PathBuf;
 use workspaces::{Workspace, dto::selection::Binding, fields};
@@ -15,25 +15,15 @@ use super::{
     config_command::ConfigCommand,
     dashboard::Dashboard,
     output::{display, paint},
+    process::Process,
     profile_command::ProfileCommand,
     status_format::StatusFormat,
 };
 
 pub async fn run() -> Result<()> {
     let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
-    let cli = match Cli::try_parse() {
-        Ok(cli) => cli,
-        Err(error)
-            if error.kind() == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand =>
-        {
-            if super::output::color_enabled() {
-                print!("{}", error.render().ansi());
-            } else {
-                print!("{error}");
-            }
-            return Ok(());
-        }
-        Err(error) => error.exit(),
+    let Some(cli) = Cli::parse_or_help() else {
+        return Ok(());
     };
     let Some(mut command) = cli.command else {
         Cli::command().print_help()?;
@@ -48,9 +38,17 @@ pub async fn run() -> Result<()> {
         );
         return crate::portal::run(options, cli.workspace.config, cli.json).await;
     }
-    if let Command::Ui { action, .. } = &mut command {
+    let mode = if let Command::Ui {
+        action, foreground, ..
+    } = &mut command
+    {
+        let mode = super::mode::Mode::resolve(matches!(action, Dashboard::Daemon(_)), *foreground)?;
         *action = (*action).into_action();
-    }
+        mode
+    } else {
+        super::mode::Mode::Automatic
+    };
+    let daemon = mode == super::mode::Mode::Daemon;
     let format = match &command {
         Command::Status {
             format: Some(value),
@@ -67,7 +65,7 @@ pub async fn run() -> Result<()> {
                     | Command::Profile(_)
                     | Command::Binding(_)
                     | Command::Ui {
-                        action: Dashboard::Status,
+                        action: Dashboard::Process(Process::Status),
                         ..
                     }
             ),
@@ -120,12 +118,18 @@ pub async fn run() -> Result<()> {
     }
     if let Command::Ui { action, .. } = &command {
         match action {
+            Dashboard::Daemon(setting) => {
+                return super::background::Background::new(&serve::socket(&path)?, true)
+                    .configure(*setting);
+            }
             Dashboard::Pair => return serve::pair(&path).await,
             Dashboard::Cancel => return serve::cancel(&path).await,
-            Dashboard::Stop => return serve::stop(&path).await,
-            Dashboard::Status => return serve::status(&path, cli.json).await,
-            Dashboard::Start | Dashboard::Restart => {}
-            Dashboard::Process(_) | Dashboard::Browser(_) => unreachable!(),
+            Dashboard::Process(Process::Stop) => return serve::stop(&path, daemon).await,
+            Dashboard::Process(Process::Status) => {
+                return serve::status(&path, cli.json, daemon).await;
+            }
+            Dashboard::Process(_) => {}
+            _ => unreachable!(),
         }
     }
     if matches!(command, Command::Config(ConfigCommand::Check))
@@ -196,18 +200,18 @@ pub async fn run() -> Result<()> {
             return Ok(());
         }
         Command::Ui {
-            foreground,
             port,
             action,
             no_key,
+            ..
         } => {
             return serve::start(
                 &path,
                 station,
                 port,
-                foreground,
+                mode,
                 no_key,
-                matches!(action, Dashboard::Restart),
+                matches!(action, Dashboard::Process(Process::Restart)),
                 cli.workspace.profile.as_deref(),
             )
             .await;

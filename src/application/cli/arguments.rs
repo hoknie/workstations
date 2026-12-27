@@ -22,3 +22,22 @@ pub(super) struct Cli {
     #[command(subcommand)]
     pub(super) command: Option<Command>,
 }
+impl Cli {
+    pub(super) fn parse_or_help() -> Option<Self> {
+        match Cli::try_parse() {
+            Ok(cli) => Some(cli),
+            Err(error)
+                if error.kind()
+                    == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand =>
+            {
+                if super::output::color_enabled() {
+                    print!("{}", error.render().ansi());
+                } else {
+                    print!("{error}");
+                }
+                None
+            }
+            Err(error) => error.exit(),
+        }
+    }
+}

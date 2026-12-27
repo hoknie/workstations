@@ -100,11 +100,13 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
         {e.agent && (
           <small title={e.agent.url}>
             <Link2 />
-            {e.agent.online
-              ? t("portal.connected")
-              : e.agent.stopped
-                ? t("state.offline")
-                : t("portal.connecting")}
+            {t("portal.teamStatus", {
+              status: e.agent.online
+                ? t("portal.connected")
+                : e.agent.stopped
+                  ? t("state.offline")
+                  : t("portal.connecting"),
+            })}
           </small>
         )}
         {e.environment && (

@@ -10,6 +10,7 @@ import {
 
 import { Activity } from "#portal/Activity";
 import { Directory } from "#portal/Directory";
+import { OfflinePortal } from "#portal/OfflinePortal";
 import { Overview } from "#portal/Overview";
 import { PortalDrawers } from "#portal/PortalDrawers";
 import { PortalNav } from "#portal/PortalNav";
@@ -150,6 +151,8 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
         });
   const group = page === PortalPage.Organization ? route.view : page;
   const title = current?.name || sectionTitle(group);
+  if (portal.offline)
+    return <OfflinePortal retry={refresh} unsaved={portal.unsaved} />;
   return (
     <div
       className={
@@ -232,6 +235,9 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
             <AppearanceControls />
           </div>
         </div>
+        {portal.unsaved && (
+          <p role="status">{t("portal.preferencesUnsaved")}</p>
+        )}
         {error && (
           <p role="alert">
             {error}

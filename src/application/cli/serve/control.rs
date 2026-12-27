@@ -1,28 +1,25 @@
 use super::{DaemonCommand, DaemonReply};
+use crate::cli::background::Background;
 use anyhow::{Context, Result, bail, ensure};
 use infrastructure::providers::application_state::EXAMPLE;
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     io::{ErrorKind, Write},
-    os::unix::{
-        fs::{MetadataExt, OpenOptionsExt},
-        process::CommandExt,
-    },
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::UnixStream,
-    time::{sleep, timeout},
+    time::timeout,
 };
 use uuid::Uuid;
 
 pub(super) const DEADLINE: Duration = Duration::from_secs(5);
 
-pub(super) fn socket(path: &Path) -> Result<PathBuf> {
+pub(in crate::cli) fn socket(path: &Path) -> Result<PathBuf> {
     // Keep control traffic and capability URLs out of shared project directories.
     let dir = infrastructure::storage::server::control_directory()?;
     let mut hash = DefaultHasher::new();
@@ -130,8 +127,12 @@ pub async fn cancel(path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub async fn stop(path: &Path) -> Result<()> {
-    if shutdown(&socket(path)?).await? {
+pub async fn stop(path: &Path, daemon: bool) -> Result<()> {
+    let socket = socket(path)?;
+    if Background::new(&socket, daemon)
+        .stop(async || shutdown(&socket).await)
+        .await?
+    {
         println!("Dashboard stopped");
     } else {
         println!("Dashboard is not running");
@@ -167,46 +168,7 @@ pub(super) async fn show(response: &str, socket: &Path, code: Option<String>) ->
     Ok(())
 }
 
-pub(super) async fn launch(path: &Path, message: &str, mut cmd: Command) -> Result<()> {
-    if let Some(link) = request(path, message).await? {
-        return show(&link, path, None).await;
-    }
-    cmd.stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    // SAFETY: setsid is async-signal-safe and doesn't touch the parent runtime.
-    unsafe {
-        cmd.pre_exec(|| nix::unistd::setsid().map(|_| ()).map_err(Into::into));
-    }
-    let mut child = cmd.spawn()?;
-    let started = Instant::now();
-    let failure = loop {
-        if started.elapsed() >= DEADLINE {
-            break anyhow::anyhow!("dashboard did not start within 5 seconds");
-        }
-        match request(path, message).await {
-            Ok(Some(link)) => match show(&link, path, None).await {
-                Ok(()) => return Ok(()),
-                Err(e) => break e,
-            },
-            Err(e) => break e,
-            Ok(None) => {}
-        }
-        if child.try_wait()?.is_some() {
-            let output = child.wait_with_output()?;
-            bail!(
-                "dashboard startup failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            );
-        }
-        sleep(Duration::from_millis(25)).await;
-    };
-    let _ = child.kill();
-    let _ = child.wait();
-    Err(failure)
-}
-
-pub async fn status(path: &Path, json: bool) -> Result<()> {
+pub async fn status(path: &Path, json: bool, daemon: bool) -> Result<()> {
     let running = match request(&socket(path)?, DaemonCommand::Status.as_ref())
         .await?
         .map(|s| s.parse::<DaemonReply>())
@@ -216,6 +178,10 @@ pub async fn status(path: &Path, json: bool) -> Result<()> {
         None => false,
         _ => bail!("unexpected dashboard response"),
     };
+    Background::new(&socket(path)?, daemon).status(running, json)?;
+    if daemon {
+        return Ok(());
+    }
     if json {
         println!("{}", serde_json::json!({"running":running}));
     } else {

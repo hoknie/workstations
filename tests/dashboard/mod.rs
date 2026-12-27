@@ -4,3 +4,4 @@ mod fixture;
 mod operations;
 mod sessions;
 mod sharing;
+mod supervision;

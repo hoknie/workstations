@@ -8,13 +8,17 @@ import {
   describeWorkspace,
   notificationText,
   offlineCopy,
+  offlineIndex,
   portalKey,
   readSaved,
+  rememberOffline,
   save,
+  syncOffline,
 } from "#model/portal";
 import { PortalPage } from "#model/portalTypes";
 
 import { refreshSocket } from "#api/portal";
+import { discardShell, prepareShell } from "#api/portalShell";
 
 const empty = {
   entries: [],
@@ -28,8 +32,11 @@ export function usePortal(api, me, token, route) {
   const [snapshots, update] = useState({});
   const [prefs, setPrefs] = useState({});
   const [error, fail] = useState("");
+  const [unsaved, setUnsaved] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const queue = useRef(Promise.resolve());
+  const cacheCurrent = useRef(() => {});
   const bump = useRef(() => {});
   const reload = useRef(() => {});
   const cfg = me.intervals || {};
@@ -43,13 +50,28 @@ export function usePortal(api, me, token, route) {
   const prefsRef = useRef(prefs);
   function preferences(patch) {
     const next = { ...prefsRef.current, ...patch };
-    if (patch.offline === false) clearOffline();
+    if (patch.offline === false) {
+      clearOffline();
+      discardShell();
+    }
     prefsRef.current = next;
     setPrefs(next);
+    if (patch.offline) {
+      cacheCurrent.current();
+      bump.current();
+    }
     queue.current = queue.current
       .then(() => api("/preferences", next, { method: "PUT" }))
-      .catch((e) => fail(e.message));
+      .then(() => setUnsaved(false))
+      .catch((e) => {
+        setUnsaved(true);
+        if (e.unavailable) bump.current();
+      });
   }
+  useEffect(() => {
+    if (!prefs.offline) return;
+    prepareShell().catch(() => fail(t("portal.offlineUnavailable")));
+  }, [prefs.offline]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -91,6 +113,31 @@ export function usePortal(api, me, token, route) {
       known.set(e.id, record);
       return record;
     };
+    function syncIndex() {
+      syncOffline(
+        entries,
+        prefsRef.current.offline,
+        cacheKey,
+        (e) => cacheLifetime(me, e),
+        !me.team,
+      );
+    }
+    function saveSnapshot(entry, { data, updated }) {
+      if (cacheAllowed(entry))
+        save(cacheKey(entry), {
+          name: entry.name,
+          updated,
+          data: offlineCopy(data),
+        });
+    }
+    cacheCurrent.current = () => {
+      syncIndex();
+      for (const entry of entries) {
+        const snapshot = known.get(entry.id)?.value;
+        if (snapshot?.data && stillFresh(entry, snapshot))
+          saveSnapshot(entry, snapshot);
+      }
+    };
     async function load(entry) {
       const record = store(entry);
       if (record.running) return;
@@ -101,8 +148,7 @@ export function usePortal(api, me, token, route) {
         const updated = Math.floor(Date.now() / 1000);
         if (signal.aborted || known.get(entry.id) !== record) return;
         record.value = { data, updated };
-        if (cacheAllowed(entry))
-          save(cacheKey(entry), { updated, data: offlineCopy(data) });
+        saveSnapshot(entry, record.value);
       } catch (e) {
         if (signal.aborted || known.get(entry.id) !== record) return;
         if ([401, 403, 404].includes(e.status)) {
@@ -144,7 +190,8 @@ export function usePortal(api, me, token, route) {
           if (!visible.has(id)) {
             known.delete(id);
           }
-        clearOffline(new Set(items.filter(cacheAllowed).map(cacheKey)));
+        setOffline(false);
+        syncIndex();
         const alerts = notifications.filter((n) => !n.read);
         if (
           unread &&
@@ -180,6 +227,7 @@ export function usePortal(api, me, token, route) {
         await Promise.all(Array.from({ length: 6 }, worker));
       } catch (e) {
         if (signal.aborted) return;
+        setOffline(!!e.unavailable);
         fail(e.message);
         update((old) =>
           Object.fromEntries(
@@ -202,6 +250,12 @@ export function usePortal(api, me, token, route) {
       }
     }
     bump.current = poll;
+    function disconnected() {
+      setOffline(true);
+      poll();
+    }
+    window.addEventListener("offline", disconnected);
+    window.addEventListener("online", poll);
     const disconnect = refreshSocket(token, poll, cfg.reconnect);
     let touched = Date.now();
     function interact(event) {
@@ -220,6 +274,10 @@ export function usePortal(api, me, token, route) {
           typeof p === "object" &&
           !Object.keys(prefsRef.current).length
         ) {
+          if (!p.offline && offlineIndex()) {
+            rememberOffline(null);
+            discardShell();
+          }
           prefsRef.current = p;
           setPrefs(p);
         }
@@ -230,6 +288,8 @@ export function usePortal(api, me, token, route) {
       controller.abort();
       clearTimeout(timer);
       disconnect();
+      window.removeEventListener("offline", disconnected);
+      window.removeEventListener("online", poll);
       document.removeEventListener("pointerdown", interact);
       document.removeEventListener("keydown", interact);
     };
@@ -254,6 +314,7 @@ export function usePortal(api, me, token, route) {
     me,
     route,
     ready: !!state,
+    offline: offline && prefs.offline,
     entries: list,
     current,
     operations,
@@ -263,6 +324,7 @@ export function usePortal(api, me, token, route) {
     prefs,
     preferences,
     busy,
+    unsaved,
     error,
   };
 }

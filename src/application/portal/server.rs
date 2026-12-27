@@ -164,6 +164,18 @@ pub fn router(p: Portal) -> Router {
         .route("/health/ready", get(ready))
         .route("/metrics", get(metrics))
         .route(
+            "/portal-worker.js",
+            get(|| async {
+                use strum::VariantArray;
+                let pages = json!(portal_domain::PortalPage::VARIANTS);
+                (
+                    [(header::CONTENT_TYPE, "application/javascript")],
+                    include_str!("../../../web/portal-worker.js")
+                        .replace("/* PORTAL_PAGES */ []", &pages.to_string()),
+                )
+            }),
+        )
+        .route(
             "/portal.js",
             get(|| async {
                 (

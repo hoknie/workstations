@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import { LogIn, Waypoints } from "lucide-react";
 
+import { OfflinePortal } from "#portal/OfflinePortal";
 import { Portal } from "#portal/Portal";
 
 import { BrowserLogin } from "#app/BrowserLogin";
@@ -15,11 +16,12 @@ import { AppearanceControls } from "#ui/AppearanceControls";
 import { locale, subscribeLanguage, t } from "#i18n";
 
 import { LocalApp } from "#model/localApp";
-import { clearOffline } from "#model/portal";
+import { clearOffline, offlineIndex } from "#model/portal";
 import { IdentityField } from "#model/portalTypes";
 
 import { forgetBrowser } from "#api/browser";
 import { forgetToken, portalApi, repeatLogin } from "#api/portal";
+import { discardShell } from "#api/portalShell";
 
 const language = () => locale;
 export function PortalSession({ credentials }) {
@@ -30,6 +32,8 @@ export function PortalSession({ credentials }) {
   const invite = team && credentials.invite;
   const lang = useSyncExternalStore(subscribeLanguage, language, language);
   const [setup, configure] = useState(null);
+  const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [me, setMe] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,6 +42,8 @@ export function PortalSession({ credentials }) {
       portalApi(token, () => {
         forgetToken();
         clearOffline();
+        discardShell();
+        setOffline(false);
         setMe(null);
         if (!team) setToken("");
         setMessage(team ? t("portal.signInAgainToContinue") : "");
@@ -61,13 +67,29 @@ export function PortalSession({ credentials }) {
       setLoading(false);
       return;
     }
-    api("/me")
-      .then(setMe)
+    const controller = new AbortController();
+    let timer;
+    api("/me", undefined, { signal: controller.signal })
+      .then((user) => {
+        setOffline(false);
+        setMe(user);
+      })
       .catch((e) => {
+        if (controller.signal.aborted) return;
+        if (e.unavailable && offlineIndex()) {
+          setOffline(true);
+          timer = setTimeout(() => setAttempt((n) => n + 1), 15000);
+          return;
+        }
+        setOffline(false);
         if (e.status !== 401) setMessage(e.message);
       })
       .finally(() => setLoading(false));
-  }, [api]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [api, attempt]);
   async function login(event) {
     event.preventDefault();
     if (!bootstrap && !invite) {
@@ -102,6 +124,7 @@ export function PortalSession({ credentials }) {
     } finally {
       forgetToken();
       clearOffline();
+      discardShell();
       if (reauth) repeatLogin();
       else location.replace("/");
     }
@@ -111,6 +134,12 @@ export function PortalSession({ credentials }) {
       <BrowserLogin
         app={LocalApp.Portal}
         initialCode={pair}
+        onDenied={() => {
+          clearOffline();
+          discardShell();
+        }}
+        renderOffline={(retry) => <OfflinePortal retry={retry} personal />}
+
         onLogin={(key) => {
           setPair(null);
           setLoading(true);
@@ -118,6 +147,7 @@ export function PortalSession({ credentials }) {
         }}
       />
     );
+  if (offline) return <OfflinePortal retry={() => setAttempt((n) => n + 1)} />;
   if (me)
     return (
       <Portal

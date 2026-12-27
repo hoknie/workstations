@@ -14,6 +14,7 @@ mod history;
 mod operations;
 mod organizations;
 mod registry;
+mod releases;
 mod server;
 mod state;
 mod system_metric;

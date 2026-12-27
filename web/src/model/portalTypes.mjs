@@ -23,6 +23,7 @@ export const PortalPage = Object.freeze({
 });
 
 export const SettingsPage = Object.freeze({
+  About: "about",
   Organizations: "organizations",
   Profile: "profile",
   Sessions: "sessions",

@@ -13,178 +13,168 @@ Workstation resolves a versioned YAML description into a set of resources for ea
 | How do profiles affect dependencies? | [Domain model](src/libs/workspaces/src/entity/workspace.rs) |
 | Which variables reach a child process? | [Environment](src/infrastructure/src/environment/context.rs) |
 | How does a service stop? | [Runtime](src/infrastructure/src/runtime/lifecycle.rs) |
+| Where does a dashboard subscription start? | [WebSocket adapter](src/application/handlers/socket.rs) and [operation hub](src/application/handlers/live/hub.rs) |
+| How does Portal reach a workspace? | [Portal registry](src/application/portal/registry.rs) and [execution engine](src/application/portal/engine/) |
+| Who starts and supervises a server? | [Background lifecycle](src/application/cli/background.rs) and [supervision](src/infrastructure/src/supervision/) |
+| Why did a queued Portal operation fail? | [Admission](src/application/portal/operations/admission.rs) and [runner](src/application/portal/operations/runner.rs) |
+| What survives a Portal disconnect? | [Offline view](web/src/portal/OfflinePortal/) and [snapshot projection](web/src/model/portal.mjs) |
 | What can I test without Docker? | [CLI tests](tests/workstation/) |
 
 ## 1. Principles
 
 1. Transports parse arguments or requests and render outcomes. One application case decides which operation to perform.
 2. The domain owns resource identities, dependency traversal, profile resolution and access decisions. It operates on validated data without I/O.
-3. Infrastructure owns filesystem, process, network and SSH interactions. The application controls their order.
-4. Check access on each resource, including dependencies and named actions. Disabled buttons communicate the decision to the user.
-5. Keep configuration, process state and browser state separate. Reading the example must work without credentials, Docker or a running project.
+3. Infrastructure provides workspace I/O and Portal storage. The application coordinates those adapters and owns the HTTP servers, browser sessions and Portal connections.
+4. The server checks each target, including dependencies and named actions. UI controls reflect those decisions.
+5. Configuration, runtime state and browser preferences have separate owners. The embedded example runs in read-only preview without project credentials or a running stack.
 
 ## 2. Package topology
 
-The root [Cargo manifest](Cargo.toml) declares the Rust 2024 workspace, shared dependency versions, the `workstation` library and the `ws` binary. Domain crates live in `src/libs`. Cargo enforces their dependency direction.
+The root [Cargo manifest](Cargo.toml) defines the Rust 2024 workspace, shared dependencies, the `workstation` library and the `ws` binary. The application links the domain crates with configuration and infrastructure adapters.
 
 ```text
 src/
-  application/
-    main.rs, lib.rs       Tokio bootstrap and public facade
-    cli/                  Clap arguments, output, dashboard startup
-    kernel/               Axum routes, request guards
-    handlers/             HTTP and WebSocket transport adapters
-    cases/                Workspace operations and snapshots
-  config/src/             YAML loading, merge and schema validation
-  libs/workspaces/src/
-    entity/               Resource policy and workspace graph
-    dto/                  Selection and binding values
-    storage/              SelectionStore contract
+  application/             Root package
+    main.rs, lib.rs        Tokio entry point and library facade
+    cli/                   Clap commands, output and server lifecycle
+    browser/               Local browser pairing and session routes
+    kernel/                Axum router, request guards and publication
+    handlers/              HTTP and WebSocket adapters, live operations
+    cases/                 Workspace execution and server administration
+    portal/
+      cli/, server.rs      Portal commands and listener setup
+      api.rs, access/      Request routing, authentication and grants
+      registry.rs          Workspace entries visible to each caller
+      operations/          Admission, approval, queue and results
+      engine/              Local, direct peer and outbound agent execution
+  config/src/              YAML loader, schema validation and source locations
+  libs/
+    workspaces/src/        Resource graph, profiles and control policy
+    authorization/src/     Roles, grants and access decisions
+    portal/src/            Portal operation rules and shared protocol values
   infrastructure/src/
-    providers/            Application state assembly
-    storage/              Preview and file-backed selections
-    environment/          Environment and endpoint substitution
-    runtime/              Compose and process lifecycle
-    peer/, ssh.rs         Remote snapshots and SSH execution
-config/                   Starter workspace and read-only example
-web/                      React dashboard and node tests
-tests/                    Isolated CLI scenarios
+    providers/             Workspace state and path resolution
+    storage/               Selections, server settings and activity
+    environment/           Launch variables and endpoint substitution
+    runtime/               Process groups, Compose, health checks and logs
+    progress/              Operation events and cancellation
+    log_capture.rs         Child process output capture
+    peer/, ssh.rs          Peer API client and SSH execution
+    portal/                Encrypted Portal records and SQL migrations
+    supervision/           Per-user launchd and systemd jobs
+assets/                    Build script, embedded schema and starter YAML
+config/                    Example workspace
+web/                       React clients, frontend tooling and browser tests
+tests/                     CLI, dashboard API and integration fixtures
 ```
+
+Each arrow below points from a Cargo package to a direct workspace dependency. The root package links all five member crates.
+
+```text
+workstation    -> infrastructure, config, workspaces, authorization, portal-domain
+infrastructure -> config, workspaces
+config         -> workspaces
+portal-domain  -> workspaces
+```
+
+`workspaces` and `authorization` have no dependencies on other workspace crates. The application combines authorization decisions with Portal rules. The [Portal domain](src/libs/portal/Cargo.toml) shares workspace operation types. The [infrastructure crate](src/infrastructure/Cargo.toml) uses configuration loading to assemble workspace state.
+
+The next diagram follows a local request at runtime. The dashboard crosses a socket boundary. The CLI and local Portal engine call Rust functions directly.
 
 ```mermaid
 flowchart LR
-  CLI[Clap] --> Cases
-  React --> Axum --> Cases
-  CLI --> Config --> Workspaces
-  Cases --> Workspaces
-  Cases --> Infrastructure --> Workspaces
-  Infrastructure --> Config
+  CLI[Clap] --> Cases[Workspace cases]
+  Dashboard[React dashboard] --> Axum[Axum handlers] --> Cases
+  Portal[Portal engine] -->|Local workspace| Cases
+  Cases --> Domain[Resource graph and policy]
+  Cases --> Runtime[Runtime adapters]
+  Runtime --> Process[Process groups]
+  Runtime --> Compose[Compose]
+  Runtime --> SSH[SSH]
 ```
 
 ## 3. Modules and files
 
 ### Rust
 
-- Keep `lib.rs` and `mod.rs` limited to declarations and re-exports. Bootstrap in `main.rs`. Group related files by responsibility. Keep public facades small and implementation details private to their parent.
-- Give each type or trait its own file. Keep its constants and trait implementations together. Split large inherent implementations by concern, as in [runtime](src/infrastructure/src/runtime/). Keep free functions in separate, focused modules.
-- Keep Rust files and functions within 300 lines, including fixtures. [The layout check](web/tooling/architecture.test.mjs) runs in `just check`. Review types with more than seven fields for natural groups. Keep flat wire DTOs when grouping would change decoding or unknown-field rejection.
-- Keep I/O in adapters and pure rules in domain crates. [Placement](src/libs/workspaces/src/entity/placement.rs) holds resolved controls. [Resource](src/libs/workspaces/src/entity/resource.rs) decides which operations they allow. Cases coordinate preparation, execution and cleanup.
-- Use descriptive names. Preserve CLI help, public contracts and safety comments. Cover subtle behavior with named tests. Keep expensive probes out of the socket event loop.
+[main.rs](src/application/main.rs) routes the internal [log capture](src/infrastructure/src/log_capture.rs) invocation directly to the capture loop. Other invocations start the CLI under Tokio. [lib.rs](src/application/lib.rs) defines the application modules and exposes the library facade. Within a module, `mod.rs` declares the implementation files and re-exports the public entry points. For example, [workspace cases](src/application/cases/workspaces/mod.rs) expose `execute` and `switch_profile` while keeping preparation, permissions and report construction internal.
 
-Keep the transport input separate from the resolved resource. The domain uses structured Rust types for the graph and retains validated JSON values for method-specific settings. Project only display fields into snapshots. Adding a YAML property must never automatically expose it over HTTP.
+The [workspaces crate](src/libs/workspaces/src/) separates three concerns.
+
+| Module | Responsibility | Example |
+| --- | --- | --- |
+| `entity/` | Resolved resources, relationships and behavior | [Workspace](src/libs/workspaces/src/entity/workspace.rs) orders dependencies. |
+| `dto/` | Values exchanged across boundaries | [Selection](src/libs/workspaces/src/dto/selection.rs) carries profile and binding choices. |
+| `storage/` | Contracts for reading and saving domain state | [SelectionStore](src/libs/workspaces/src/storage/selection.rs) has a [local implementation](src/infrastructure/src/storage/selection.rs). |
+
+[ApplicationState](src/infrastructure/src/providers/application_state.rs) assembles the validated document, paths, variables, mode, profile and selection store. The domain builds a typed graph from these inputs. Method-specific settings remain validated JSON until the relevant adapter consumes them.
 
 ### Dashboard
 
-[main.jsx](web/src/main.jsx) handles the session token and React mounting. Keep the HTML shell and npm manifests at the web root. Cargo watches the entire source tree and embeds the bundled assets.
+[main.jsx](web/src/main.jsx) mounts the standalone dashboard and [portal.jsx](web/src/portal.jsx) mounts Portal. Both bundles use the same UI kit. Portal also embeds workspace views through its [workspace adapter](web/src/api/portalWorkspace.mjs).
 
 | Directory under `web/src` | Responsibility |
-|---|---|
-| `app/` | Navigation, page composition, shared dialogs and global styles |
-| `pages/` | Resource list and detail, map and administration screens |
-| `features/` | Resource controls, log views, operation progress and activity history |
-| `ui/` | Generic components independent of workspace data |
-| `hooks/` | React state, subscriptions, browser storage and request orchestration |
-| `i18n/` | Dashboard language selection and UTF-8 translation catalogs |
-| `model/` | Pure data transformations and display rules |
-| `api/` | WebSocket transport, request correlation and reconnection |
-
-Compose pages from features and generic UI. Keep features independent of pages and the app shell. Hooks can use the model and transport without importing views. Keep the model independent of React and browser state.
+| --- | --- |
+| `app/` | Dashboard shell, navigation and browser login |
+| `pages/` | Resource list, details, map, environments and administration |
+| `portal/` | Multi-workspace navigation, inventory, activity and access management |
+| `features/` | Resource controls, logs, operation progress and activity history |
+| `ui/` | Shared controls, dialogs, navigation and layout primitives |
+| `hooks/` | React state, subscriptions, storage and request orchestration |
+| `model/` | Domain values, data transformations and display rules |
+| `api/` | Session exchange, HTTP and WebSocket clients, request correlation and reconnection |
+| `i18n/` | Language selection, message formatting and translation catalogs |
 
 #### Components and styles
 
-Give each component and page a directory named after its exported component. Keep one component per JSX file. For example, [ResourceList](web/src/pages/resources/ResourceList/) owns `ResourceList.jsx` and `ResourceList.css`. Use `.mjs` for modules without JSX.
-
-Import local styles from the component. Keep media queries with the rules they adapt and put styles shared by siblings in their nearest common directory. Omit the stylesheet if the component has no styles of its own.
-
-The CSS cascade is global. The [esbuild command](web/package.json) injects [global.mjs](web/src/ui/styles/global.mjs) before the component tree. It loads [tokens.css](web/src/ui/styles/tokens.css), `base.css`, `shared.css`, `layout.css`, `forms.css`, `filters.css` and `page-sheet.css` in that order. Cargo embeds the resulting `app.css`. Node rendering tests skip CSS, so check layout changes in the browser.
+Pages compose features and shared controls. Features can use hooks and UI components without importing pages or the app shell. Hooks connect views to transport and model code. The UI kit receives labels and callbacks from its callers, so the same controls work with dashboard and Portal permissions. A component directory contains its JSX and optional local stylesheet, as in [ResourceList](web/src/pages/resources/ResourceList/). Modules without JSX use `.mjs`. Both bundles inject [global.mjs](web/src/ui/styles/global.mjs) before component styles.
 
 #### CSS custom properties
 
-Define shared values once on `:root` in [tokens.css](web/src/ui/styles/tokens.css). All pages, features and UI components inherit them, including dialogs and tooltips mounted outside the app root.
-
-- Choose colors by purpose. Use `--surface`, `--ink`, `--sub`, `--accent` and the status pairs such as `--success` and `--success-bg`. Keep literal colors, shadows, borders and focus rings in the shared file. Use `var(...)` for SVG colors passed through JSX too.
-- Use `--space-*` for gaps, margins and padding. The suffix gives the nominal pixel step. Prefer shared combinations such as `--control-padding`, `--compact-padding` and `--panel-padding`. Reserve space for hover and keyboard focus in the resting layout so interaction never moves content.
-- Reuse `--control-*`, `--icon-*`, `--tile-*` and `--radius-*` by role. Use `--text-*`, `--font-*`, `--weight-*` and `--leading-*` for typography. Derive related sizes with `calc()` so changing one value keeps dependent elements aligned.
-- Keep component-specific geometry such as grid tracks and map bounds in the owning stylesheet. Use scoped custom properties for repeated local measurements. Keep zero, relative layout units and media query thresholds inline. CSS custom properties cannot supply media query conditions.
-
-[Style tests](web/tests/styles.test.mjs) check the shared import order, variable references and literal values. Verify compact controls and responsive layouts in a browser after changing the scale.
+[Tokens](web/src/ui/styles/tokens.css) on the document root provide semantic colors, typography, spacing and control dimensions. Dialogs mounted outside the React root inherit the same values. Component styles own local geometry and responsive breakpoints.
 
 #### Dashboard theme
 
-The theme selector next to the language selector offers System, Light and Dark. [ThemeProvider](web/src/ui/ThemeProvider/ThemeProvider.jsx) applies the header preference to the entire page and dialogs, writes `ws.theme` to local storage and reflects it on the document root. Missing, invalid or inaccessible preferences use System. The browser follows the OS through `color-scheme: light dark` and updates colors without restarting React or the socket.
-
-Pair light and dark colors with `light-dark()` in [tokens.css](web/src/ui/styles/tokens.css). Keep solid button backgrounds separate from text accents and use `--on-solid` for their content. Native controls, dialogs and the map inherit the root scheme. The log viewer keeps its terminal palette in both modes.
+[ThemeProvider](web/src/ui/ThemeProvider/ThemeProvider.jsx) applies the `ws.theme` preference to the document root. System mode follows the browser's color scheme. The log viewer keeps its terminal palette across themes.
 
 #### Language selection
 
-The app subscribes to the current language with React useSyncExternalStore. Keep message keys and raw values in state and translate them during rendering. Language changes must preserve component identity, the socket and active subscriptions.
+The [locale store](web/src/i18n/locale.mjs) notifies React subscribers when the language changes. Views translate message keys and diagnostic parameters at render time, preserving the current connection and subscriptions.
 
 #### Import paths
 
-Use the [package imports](web/package.json) in both `web/src` and `web/tests/*.test.mjs`. The [editor configuration](web/jsconfig.json) uses the same aliases.
-
-- Use `#` followed by the layer name for cross-directory imports. Reserve `./` for files in the same directory.
-- Import components by directory, such as `#ui/Drawer`. Each component group maps the final name to `Name/Name.jsx`. Add a group pattern when introducing another level of nesting.
-- Omit `.mjs` from aliases such as `#hooks/useWorkspace` and `#model/workspace`. Register exact module aliases in groups that also contain components.
-- Keep the `.css` extension, including for styles imported through aliases.
+[Package imports](web/package.json) map layer aliases to files. For example, `#ui/Drawer` resolves to `web/src/ui/Drawer/Drawer.jsx` and `#model/workspace` to `web/src/model/workspace.mjs`. The [editor configuration](web/jsconfig.json) selects bundler resolution for source and tests.
 
 #### Import order
 
-Separate nonempty groups with one blank line. Keep imports within each group together and leave one blank line before the module body.
-
-1. Put external dependencies in one group, with Node built-ins first, then React and React DOM, then other packages.
-2. Group internal imports by layer, following the directory table from `#app` through `#api`. Use a separate group for each layer. Sort imports within a layer by module path, ignoring case. This order governs formatting only.
-3. Group same-directory JavaScript imports after the internal layers.
-4. Put all styles in the final group, with vendor CSS first, shared styles next and component CSS last. Preserve cascade order within each category.
-
-```jsx
-import React from "react";
-import { Filter } from "lucide-react";
-
-import { Select } from "#ui/Select";
-
-import { tagMenu } from "#model/workspace";
-
-import "./Sidebar.css";
-```
+[ESLint](web/eslint.config.mjs) groups imports by dependency and application layer. Styles load last within a component. Their relative order matters because both bundles use a global CSS cascade.
 
 #### Automatic formatting
 
-Run `just web-fix` to apply [ESLint](web/eslint.config.mjs) fixes first, then [Prettier](web/.prettierrc.json). ESLint sorts imports and named bindings. The [import path rule](web/tooling/import-paths.mjs) converts cross-directory paths and long aliases to short package imports when the target exists. Register new aliases in `web/package.json` before using them. Keep the ESLint layer list in sync with the table above.
-
-Prettier uses two spaces, double quotes, semicolons, trailing commas, LF and a target width of 80. Generated assets, installed dependencies and the npm lockfile are excluded. Run `just web-check` for read-only checks. The [UI text rule](web/tooling/ui-text.mjs) checks visible JSX text, accessibility labels, hints, dialogs and static translation keys. Use stable keys such as `t("portal.rotate")` and named placeholders for variable text. Add matching entries to the English, Spanish, Simplified Chinese and Russian catalogs. Write translated text directly in UTF-8. Keep identifiers, paths and raw logs as data. Register new runtime key sets in the [catalog tests](web/tests/i18n.test.mjs). `just check` also verifies catalog completeness, placeholder names and server diagnostics. The [import tests](web/tests/imports.test.mjs) verify the fixes, CSS order and repeatability.
+The [import rule](web/tooling/import-paths.mjs) normalizes module paths. [Prettier](web/.prettierrc.json) handles formatting. The [development guide](docs/development.md) describes the build and checks.
 
 ## 4. Request path
 
-For `ws -p alternate up api`, Clap selects the file, profile and command. The loader expands nested `!include` values relative to each containing file, rejects cycles on the active path, resolves YAML merge keys in each file and merges an optional sibling override. Schema validation catches malformed properties before the domain resolves control references. The application selects roots, verifies permissions, prepares runtimes and starts dependencies before consumers.
+For `ws -p alternate up api`, the manager starts the selected service and its required dependencies. A dashboard start follows the same path after the transport boundary.
 
-The dashboard sends a session token in the first `/ws` frame. Interactive launches of the dashboard and personal Portal open the browser with a single-use pairing code in the fragment. The local control socket can also issue one code for manual entry. Each code expires after two minutes or five failed attempts. The browser stores a non-exportable P-256 private key in IndexedDB. Owner-only state records up to 32 public keys per configuration and port. A fresh signed challenge on the exact loopback origin exchanges proof of possession for the current session token. The challenge expires after 30 seconds and is consumed on use. Neither Team nor peer listeners mount the browser routes. Noninteractive clients can still use a private session URL fragment. With `ui.require_key: false` or `--no-key`, the loopback dashboard issues an in-memory token through same-origin `POST /session` on each connection. The snapshot listener never serves this route. Host and Origin must match the loopback listener. Only authenticated clients receive snapshots or operation events. Requests carry a client ID and the same action fields as the compatibility endpoint `POST /api`. A status or logs request also subscribes to changed snapshots. An explicit unwatch stops the log subscription. Background readers use cloned settings and never acquire the operation file lock.
+1. [CLI dispatch](src/application/cli/run.rs) selects the document, profile and command. For browser requests, the [router](src/application/kernel/router.rs) checks the listener and the [socket handler](src/application/handlers/socket.rs) authenticates the session before dispatch.
+2. [Workspace requests](src/application/cases/workspaces/requests.rs) acquire the workspace lock for mutations. Reads can proceed independently.
+3. [Execution](src/application/cases/workspaces/execution.rs) validates the operation and targets, resolves the graph and applies the caller's access rules. Local, peer and Portal calls carry distinct access contexts.
+4. [Preparation](src/application/cases/workspaces/preparation.rs) and [operation execution](src/application/cases/workspaces/operations.rs) coordinate the runtime adapters. The CLI renders the result. The dashboard receives progress events and a response correlated with its request.
 
-One operation per server owns a server-generated ID and a cancellation flag. Connected clients receive started, progress and finished events. The initiating request also receives a correlated result. Reconnecting clients receive the active operation, including its full event history in order. The client sends the server-generated operation ID in the resume query parameter on reconnect. An authenticated activity request with a matching operation UUID retrieves just the events for one of the last 15 completed operations from a workspace-specific archive. The dashboard atomically replaces its owner-only activity file in `~/.ws-ui` before broadcasting completion. The archive pairs progress events with operation summaries, excluding command results. Authenticated dashboards receive the shared summary index on connection and completion. Full logs load when a row opens. The server keeps the last completed operation in memory and returns its full event history and result only after authentication and an ID match. Disconnects never replay or cancel mutations. Blocking work runs outside the socket loop. The file lock serializes mutations with the CLI. Cancellation stops the current command group and unwinds newly started stoppable resources in reverse dependency order. A previously running Compose group is preserved. Hook side effects cannot be rolled back.
+For example, if `api` requires a healthy remote database, the manager checks the peer snapshot before starting `api`. An unhealthy database produces `dependency_unhealthy` and prevents the start. An optional dependency does not impose that health requirement.
 
-The CLI resolves the loopback port from `--port`, then `ui.port`, then 7310. Zero requests an ephemeral port. In private-link mode an explicitly configured fixed port keeps a stable URL across restarts. Its bearer token lives in a mode-0600 file under the private control directory keyed by canonical workspace path and port. Other launches use a fresh token.
+The dashboard authenticates in the first `/ws` frame. Status and log requests establish subscriptions. The [hub](src/application/handlers/live/hub.rs) tracks the active operation, cancellation flag and event history. Reconnecting by operation ID resumes progress without repeating or cancelling a mutation.
 
-The root manifest selects [assets/build.rs](assets/build.rs) as the Cargo build script. It bundles the dashboard and copies the JavaScript and CSS into `OUT_DIR`. The server embeds them alongside the HTML and preview YAML. The launcher waits for a private Unix control socket before returning the capability URL. The same socket handles link recovery, cancellation and shutdown. Foreground mode uses the identical server. Closing a dashboard leaves managed services running.
+### Background servers
 
-Release builds use a same-origin content security policy. Builds with debug assertions additionally allow inline styles for browser annotations. Both profiles keep scripts restricted to the same origin. The dev and release recipes select the launcher binary via a symlink in the Cargo target directory.
+The dashboard and both Portal modes share a [background lifecycle](src/application/cli/background.rs). A private Unix socket identifies the instance, reports readiness and handles shutdown. Optional [supervision](src/infrastructure/src/supervision/) runs the same foreground command under launchd or systemd. The [lifecycle tests](tests/dashboard/supervision.rs) distinguish configuration from process state. `daemon enable` configures recovery for future starts. It leaves a stopped server stopped. Start, stop and restart preserve that setting. `daemon disable` stops the daemon and removes the setting. Stopping the UI leaves workspace services running.
 
 ### Peer access
 
-Named bearer keys store independent digests and explicit resource grants or a reference to a YAML policy. The legacy key is status-only. `POST /api/v1/resource` rechecks authorization under the workspace lock for mutations and accepts only one exact local ID. Dependencies are read-only, Compose starts without dependencies, and peers cannot relay requests. The client dashboard streams HTTPS results through its existing WebSocket watches.
+A [peer](docs/configuration/sharing.md) publishes local resources through `GET /api/v1/snapshot`. The separate network listener requires TLS and serves only snapshot and resource routes. The dashboard stays on loopback. Peers check the expected host, reject browser origins and never relay requests.
 
-The read-only `GET /api/v1/snapshot` endpoint requires an enabled server, a dedicated bearer token and a matching Host. It rejects browser Origin headers and returns only local resources. Preview publication is forbidden. A peer does not forward snapshot requests to other peers.
-
-When network settings are present, a second listener serves only the snapshot and resource routes. The dashboard stays on loopback. The listener starts and stops with the effective mode, with a one-second refresh for CLI changes. An explicit public host determines the accepted HTTP authority when binding a wildcard or an internal interface. Network listeners require a PEM certificate chain and private key. Clients keep HTTPS verification. Each endpoint can specify a public_url for publication while local probes and processes continue to use url. Legacy configurations retain the panel-port route.
-
-The `admin` action and `ws server` CLI share the server case. Mode precedence is the persisted local override, then `server.enabled`, then presence of a nonempty legacy `WS_PEER_KEY`. Reset clears only the override. The environment key supersedes the legacy managed token and blocks rotation and revocation while set. Generation replaces the previous token and returns it only to the requester. The private user control directory stores SHA-256 digests, grants and a mode override per canonical workspace, written atomically under the operation lock. Each peer request reloads these settings and checks expiration so rotation and revocation work without a daemon restart. The dashboard credential is independent.
-
-After a successful admin write, the hub broadcasts `admin_changed`. The CLI notifies a running dashboard over its private control socket without sending token values. Open Admin pages request fresh status and ignore superseded replies. Generation and revocation attach a random, non-secret revision to the notification. A generation reply carries the same revision and only its requester receives the token. The page hides the token on disconnect or revision mismatch and never retries a mutation on reconnect.
-
-```json
-{"instance":"test","services":[{"name":"api","kind":"app","state":"running","health":"healthy","endpoints":{"http":"https://api.example.org"}}]}
-```
-
-The client checks the configured instance when present and matches the resource by kind and ID. Remote endpoints replace local addresses. Missing required resources, failed probes or incomplete endpoints block the dependent operation. An SSH connection in a Compose control uses the configured remote workspace independently of this protocol.
+The legacy bearer key grants status access only. Named keys grant specific operations on specific resources. `POST /api/v1/resource` checks the grant again under the workspace lock. The target must be one local ID. Dependencies remain read-only. The [peer client](src/infrastructure/src/peer/) matches the configured instance, resource kind and ID before using remote endpoints.
 
 ## 5. Domain and resources
 
@@ -192,108 +182,100 @@ A resource belongs to services or infrastructure. A service uses its ID and infr
 
 Manual bindings take priority over profile overrides, followed by profile scope and workspace defaults. A remote scope never falls back to a local command. A local resource can select a foreground process, a Compose service set or a one-shot command. The resolver checks references, method restrictions, cycles and container targets. A depth-first traversal produces a deduplicated order. Required edges propagate from the requested roots. An unavailable optional branch may be skipped.
 
+[Placement](src/libs/workspaces/src/entity/placement.rs) describes where and how a resource runs. [Resource](src/libs/workspaces/src/entity/resource.rs) decides which operations that placement permits. The [workspace](src/libs/workspaces/src/entity/workspace.rs) resolves the selected graph and computes required dependencies and execution order.
+
 ## 6. Operational patterns
 
 ### 6.1. Composition and validation
 
-The CLI builds a Station from the selected document, path, overrides, mode and profile. An explicit path takes precedence over discovery. The loader reads a sibling such as `workspace.local.yaml` after `workspace.yaml`. Maps merge recursively and other values replace the previous value. The schema is embedded at compile time. Reload the manager after changing a workspace.
+The [loader](src/config/src/loader.rs) resolves each `!include` relative to its containing file, rejects cycles and applies YAML merge keys. A sibling local override merges maps recursively and replaces other values. Source locations follow fields through composition so [schema errors](src/config/src/schema_errors.rs) can identify the file, line and field in the original input.
 
 ### 6.2. Access and execution
 
-Read-only is the default. Scope and control restrictions take priority over action settings. Restart requires stop and start rights. A command action requires exec permission. Built-in actions use the same checks as terminal operations. Read-only dependencies are probed. An unavailable required dependency blocks its consumer.
+Read-only is the default. Scope and control restrictions also apply to named actions. Restart requires both start and stop rights. Read-only dependencies are probed. Stop reverses dependency order and checks for running consumers outside the selection.
 
-Local children use their own process group. The runtime records the group leader and start time, checks identity before signaling and observes the configured grace period. Keep the foreground process alive. Compose uses an argument vector with explicit project, file and services. SSH execution quotes arguments and sends the script through standard input. Only trusted YAML may supply shell programs.
-
-The manager evaluates dependency `when_env` and resource `autostart` filters against the selected environment. Explicit start and dependency traversal can include resources excluded from bulk start. Host preparation runs before launch. Controls may request a readiness wait before their post-start hooks.
+The [runtime](src/infrastructure/src/runtime/) tracks Unix process groups by leader PID and start time and verifies identity before signaling. Compose targets explicit projects, files and services. [SSH](src/infrastructure/src/ssh.rs) runs configured scripts remotely. Only trusted workspace configuration supplies shell commands. Browser requests select configured IDs and actions.
 
 ### 6.3. Environment and secrets
 
-Editor sync follows the include graph independently of runtime validation. JetBrains starts `ws config sync --watch` as a project task. It checks metadata for included files and wildcard directories every half second. VS Code batches file events and serializes sync requests. Both use the same locked schema writer. An empty wildcard is valid during editing so obsolete schemas can be pruned.
-
-The `init` command creates the embedded [starter workspace](assets/workspace.yaml) exclusively in the current directory or, with `--global`, in `~/.config/workstation/`. On an existing workspace, `--schema` only inserts or updates the YAML Language Server directive for the installed release. It preserves the source text without serializing the YAML data. Without `--schema`, initialization preserves the YAML and, when `env.template` is set, creates the dotenv file and fills empty `env.generate` keys. Only list non-sensitive endpoint substitution keys in `env.endpoint_vars`. This list defaults to `env.public`. Private names are excluded from both the endpoint substitution map and workspace name expansion. CLI values override root, profile and control variables in that order. Root dotenv values take precedence over control dotenv values and the manager environment. Child processes receive a small system environment, explicit variables and inherited keys. A direct dependency can expose named variables through `provide`. HTTP snapshots omit raw environment data, command bodies and API keys. Log filtering is best effort. Applications must avoid printing credentials.
+The [environment adapter](src/infrastructure/src/environment/context.rs) combines system and inherited keys with workspace, profile, control and CLI values. Dependencies can expose named variables through `provide`. Endpoint substitution uses `env.endpoint_vars`, which defaults to `env.public`. Private names take precedence. The [dashboard snapshot](src/application/cases/workspaces/snapshot.rs) and [peer publication](src/application/cases/workspaces/publication.rs) select their output fields explicitly. A new YAML field stays internal until a projection exposes it. Peer publication filters out remote resources to prevent relaying.
 
 ### 6.4. Errors and concurrency
 
-The dashboard HTTP and WebSocket protocols use structured diagnostics. The former string fields including `error`, service `detail` and `listen_error` now carry objects such as `{"code":"missing_variable","params":{"variable":"PORT","context":"api"}}`. An optional `cause` contains another diagnostic. Codes and parameter names are stable across locales. Update dashboard clients and the manager together. Unknown failures use `execution_failed` without forwarding arbitrary exception text. The CLI formats English independently.
-
-Progress messages and lifecycle results use the same contract. Raw log lines stay strings. Each `summary` entry pairs a resource with either a diagnostic in `message` or raw command text in `output`. The browser translates at render time, including after reconnects and reloads. History belongs to the workspace. The dashboard does not persist summaries or logs in browser storage. Older archives with only operation IDs and events retain their logs without inventing missing timestamps.
-
-Parser errors identify invalid arguments. Schema errors identify the source file, line and field in the merged document. Source locations follow YAML keys and sequence items through includes, merge keys and local overrides. The position parser provides diagnostics only. The YAML loader remains authoritative for values and syntax. Schema diagnostics omit input values. Runtime failures identify the resource or operation. A file lock serializes YAML mutations across processes in the same workstation. Operations on external processes cannot be rolled back atomically. After a partial failure inspect status and logs before retrying. Stop runs in reverse order and checks for running consumers outside the selection.
+Dashboard diagnostics carry a stable code, parameters and an optional cause. The CLI formats errors in English. Logs retain raw text. Blocking work runs outside the socket loop. Cancellation stops the current command group and unwinds newly started resources in reverse order. Existing Compose groups survive cancellation. Hook side effects cannot be rolled back.
 
 ## 7. Identity and state
 
-The canonical configuration path selects a state directory under `var/ws/`. Resource IDs identify PID records and logs within it. Keep this directory private. The [selection contract](src/libs/workspaces/src/storage/selection.rs) has a [local implementation](src/infrastructure/src/storage/selection.rs). It writes profile and binding changes to a private sibling file and renames it atomically. Preview keeps selections in memory. An explicit CLI profile takes precedence over the saved selection and then the optional root `default_profile`. The default must reference a declared profile. Selecting it clears the saved override so a new default takes effect on reload. Selection alone leaves existing processes running. The CLI uses `ws profile use NAME` to save a selection and `ws profile reset` to restore the default. The CLI command `ws profile switch NAME` shares the dashboard switch case. The dashboard requests a confirmed `switch` with the current profile and `next_profile`. One cancellable operation holds the file lock across stop, selection and start. A failed stop retains the original selection. A failed start leaves the destination selected for inspection.
+| Scope | Identity and lifetime |
+| --- | --- |
+| Workspace | The canonical configuration path selects a directory under `var/ws/`. Resource IDs identify PID records and logs. |
+| Selection | The local store atomically saves profile and binding changes. Preview keeps selections in memory. |
+| Operation | A server-generated UUID identifies progress and results. The dashboard archives completed activity per workspace. |
+| Browser | The dashboard and Personal Portal register a public key per configuration and port. The browser keeps its non-exportable private key in IndexedDB and signs a fresh challenge for a session. |
+
+An explicit profile overrides the saved selection, which overrides the configured default. Selecting a profile leaves running processes alone. A [profile switch](src/application/cases/workspaces/requests.rs) resolves the destination before stopping anything and holds one lock across stop, selection and start. A failed stop retains the original selection. A failed start leaves the destination selected for inspection.
 
 ## 8. Configuration evolution
 
-Version 1 is the accepted wire format. Change the example and schema together. For an incompatible change define a new version, migration instructions, a fixture for the previous behavior and an explicit rejection or conversion path. Local overlays must remain outside version control.
+The manager accepts version 1. The [schema](assets/workspace.schema.json) defines the document shape. [Domain validation](src/libs/workspaces/src/entity/validation.rs) checks relationships between resources. The [starter](assets/workspace.yaml) and [read-only example](config/config.example.yaml) serve different purposes. The [editor schema module](src/config/src/editor_schema.rs) checks and updates YAML Language Server directives without reserializing the document.
 
 ## 9. Quality and delivery
 
-Run `just check` with Node.js and npm available for compilation. It covers Rust formatting, Clippy with warnings denied, Rust library tests (including Clap parsing of documented commands), the web bundle, ESLint, Prettier, UI tests, [local documentation links and YAML schema paths](docs/development.md#check-documentation-after-moving-files) and validation of both sample configurations. It does not invoke the ws binary. Run `just integration-check` separately for CLI, browser and installer tests. CLI fixtures isolate files, mock Docker and use a short-lived process. Axum tests exercise authentication and the preview boundary. Live SSH, Docker and project integrations require their own environments.
+[Cargo](Cargo.toml) runs [assets/build.rs](assets/build.rs) to bundle both React clients and embed their JavaScript and CSS in the binary. The binary also contains the HTML shells and example configuration.
+
+[CLI fixtures](tests/workstation/) exercise temporary workspaces. [Dashboard tests](tests/dashboard/) cover the HTTP and WebSocket boundaries. [Browser scenarios](web/tests/browser/) exercise the embedded clients. The [standard checks](justfile) include [Rust layout tests](web/tooling/architecture.test.mjs), library tests, documentation checks and web tests. [CI](.github/workflows/ci.yml) runs golden scenarios separately. The [nightly workflow](.github/workflows/nightly.yml) adds integration and Portal suites. The [development guide](docs/development.md) covers builds, checks and releases.
 
 ## 10. Compatibility and limits
 
-The CLI uses `-c PATH` when supplied. Otherwise it looks for `./workspace.yaml`, then `~/.config/workstation/workspace.yaml`. Missing configuration is an error. Only `--example` selects the built-in example. Project-specific tools belong to the project and run via configured hooks or actions. They have no dependencies on private manager types. The `down` command stops resources and preserves containers and volumes. Local process tracking requires Unix. Remote API scopes provide discovery plus explicitly granted operations. A remote service must implement the snapshot contract. For network access, configure a dedicated HTTPS listener on the server.
+Workspace discovery checks `-c PATH`, then `./workspace.yaml`, then `~/.config/workstation/workspace.yaml`. Only `--example` selects the embedded preview. Local process tracking requires Unix. Project-specific integrations use YAML hooks and named actions. The peer protocol and SSH controls are independent ways to reach a remote resource.
 
 ## 11. Recipes
 
+### Add a module
+
+Start with the owner of the decision. A new workspace rule belongs alongside the resource or graph it evaluates. A case supplies external facts and coordinates effects. For a new persistence requirement, follow `SelectionStore` from the domain contract to its infrastructure implementation and the provider that selects it. Expose the entry point through the parent module.
+
+A separate crate makes sense when Cargo should enforce a new dependency boundary. Register it in the [workspace manifest](Cargo.toml) and give it only the dependencies it needs from the graph in section 2.
+
 ### Add a resource
 
-Define a stable ID, a control and its effective permissions. Add dependency references, endpoints and a readiness check where needed. Run `./ws config check -c PATH`. Verify the resolved graph using `./ws status -c PATH --json` in a controlled workspace.
+A configured resource starts in [workspace YAML](docs/configuration/README.md). For a new control method, the relevant boundaries are the schema, [control method](src/libs/workspaces/src/entity/control_method.rs), placement validation and the corresponding runtime adapter.
 
 ### Add an operation
 
-Specify the domain rule and cover denial first. Implement the runtime effect, route it through the application case and expose the operation through Clap and Axum. Update dashboard affordances and test the HTTP boundary independently of React.
+Trace an existing [operation](src/libs/workspaces/src/entity/operation.rs) through resource permissions, the workspace case and its CLI and socket callers. Portal and peers make separate access decisions before dispatch.
 
 ### Diagnose a startup failure
 
-Check the selected scope and control, workspace path, environment files and permissions. Inspect each dependency in order. A read-only dependency must already be available. For foreground processes inspect logs and confirm the command stays in the foreground.
+Follow the selected placement, required dependencies, launch environment and readiness probe in that order. [Activity and logs](docs/usage/dashboard.md#diagnose-a-failed-start) show the last completed stage and the failing resource.
 
 ## 12. Contract changes
 
-Keep [the schema](assets/workspace.schema.json), [example](config/config.example.yaml), [CLI scenarios](tests/workstation/) and dashboard request shape in sync. Record changes to process ownership, authentication or remote execution here with their upgrade consequences.
+The YAML schema, CLI arguments and socket messages have separate consumers. [Documented command tests](src/application/cli/documentation.rs) parse examples with Clap. [Portal enum tests](src/application/portal/enum_tests.rs) compare Rust wire values with the web model. The [Portal API](assets/portal.openapi.json) and [WebSocket schema](assets/portal.ws.schema.json) describe the public routes and messages.
 
 ### Environment selection and resource details
 
-Saving a binding wakes status watchers and broadcasts a `bindings_changed` event to connected dashboards. An open preview of an inactive profile requests its placement again because the active profile's status can remain unchanged. The notification contains no resource data.
+A saved binding changes placement for one resource in one profile. `bindings_changed` invalidates cached placement without sending resource data. List and map filters affect only the view.
 
-The profile picker in the list, map, resource details and environment drawer changes the entire workspace. The resource list and map filters share a searchable environment picker with the manual binding drawer in the list and resource details. Search matches the environment name or ID. Apply saves the scope and control for one resource in the selected profile. Current marks the effective scope until the draft is saved. The list and map share groups, resource types, tags and environment per profile and tab. Search and status apply only to the list and survive a map filter reset. Filter query parameters take precedence over tab storage on initial load and are validated against the active workspace. Browser navigation restores the filters from each URL. The map intersects groups, resource types or tags, and environment to show matching nodes and their internal edges. Filters never change bindings. Tag options keep the complete visible tag set and count matches under the current group, environment, search and status filters. A selected tag can always be removed.
-
-Status includes launch variable names and sources from the resolved child environment. Only explicit `env.public` entries outside `env.private` that pass runtime filtering carry values in CLI and periodic status. Compose receives interpolation inputs and determines container variables itself. Peer snapshots exclude launch metadata.
-
-The dashboard uses a one-shot runtime request for a single managed resource in
-the active profile. It is limited to the authenticated loopback dashboard.
-Process metadata uses the verified PID record. Compose inspection uses IDs from
-the configured services and the same SSH transport as status. Do not include
-environment variables, command lines or raw Docker responses in runtime data.
-Admin can issue new named keys. Existing named keys are read-only in the
-dashboard. Local grants are immutable for an issued key. The CLI can rotate
-or revoke it. Rotation issues a new secret and invalidates the old one.
-YAML-backed keys continue to use their configured policy.
-
-Opening Launch variables issues a one-shot `variables` request through the authenticated loopback dashboard. Its session has the same authority as Admin. The request accepts one resource in the active profile and excludes preview and peer resources. Without `env.public`, all declared launch names are visible except `env.private`. With both lists, visibility is the set difference. An empty public list masks everything. Rules match exact names, so list aliases and URLs containing passwords separately. Supplying a masked name in `task` returns only that value. Implicit system keys and substitution-only variables are inaccessible. The panel clears a revealed value after 30 seconds, on collapse or when the resource context changes. Never persist these replies or send them through activity history.
-
-A log subscription follows the latest 100 lines. Positive `log_offset` values request a single older page without replacing the subscription. Offsets count lines from the end and fit in an unsigned 16-bit integer. The boundary line guards against a moving tail. The dashboard preserves the viewport on prepend and resets on loss of overlap. Each returned line is limited to 4096 characters.
+Runtime inspection and [variable disclosure](docs/usage/dashboard.md#inspect-launch-variables) are one-shot requests for one resource in the active profile. The workspace case rejects preview and peer resources. Portal also [checks grants](src/application/portal/engine/commands.rs) for the target. Revealing a named value requires recent authentication and both `variables` and `reveal` permissions. The [launch metadata case](src/application/cases/workspaces/launch.rs) separates variable names and sources from values. Revealed values stay out of activity history and peer snapshots.
 
 ## Portal
 
-`ws portal` dispatches before workspace discovery. The [Portal application](src/application/portal/)
-serves a separate embedded React entry point. Personal and organization servers
-use different state directories, identities and listeners. A paired organization
-receives only its own credential. Workspace IDs scope operations and subscriptions.
+`ws portal` dispatches before workspace discovery. [Personal and Team](docs/portal/README.md) use separate listeners, identities and state directories. Workspace IDs scope operations and subscriptions. [Authorization](src/libs/authorization/src/) gives explicit denials precedence. [Operation rules](src/libs/portal/src/) determine confirmation and approval.
 
-[Authorization](src/libs/authorization/src/) resolves grants with explicit deny
-precedence. [Operation rules](src/libs/portal/src/) control confirmation and approval.
-The engine validates the selected profile, revision and targets at execution.
-Local requests share the workspace lock and execution cases with the CLI.
-Direct API peers enforce their own grants. Outbound agents accept structured
-commands for one registered workspace. Personal can run one outbound agent per
-local entry. It stores the device credential in an encrypted record and resumes
-only the registered path and mode. Browser input cannot supply paths or secret
-references. Disconnecting stops the agent and forgets the local credential.
+### Identity and execution
 
-[Storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL.
-Authenticated encryption binds each value to its record kind and ID. The
-in-memory scheduler assumes one active server per database. Pending commands
-are never replayed after restart. See [operations](docs/portal/operations.md).
+Personal shares the dashboard's browser pairing mechanism. Team can authenticate through [OIDC](src/application/portal/access/oidc.rs). For local development, HTTP is accepted only on `127.0.0.1` or `[::1]`. HTTP provider endpoints must match the issuer origin, including the port.
+
+1. [Admission](src/application/portal/operations/admission.rs) resolves the caller's registry entry and validates the request. The actor, workspace and request ID identify a submission. A retry with the same payload returns the existing record. Reusing the ID with a different payload produces a conflict.
+2. The [engine](src/application/portal/engine/dispatch.rs) checks the selection before admission. A failed preflight records a denial. A busy workspace rejects new work unless the caller requests queuing. Accepted operations start pending or awaiting approval.
+3. The [runner](src/application/portal/operations/runner.rs) authenticates the caller again when the operation reaches its turn. It reloads the registry entry and checks its revision before dispatch. A changed entry prevents execution.
+4. The [local engine](src/application/portal/engine/local.rs) takes the workspace lock for writes and checks the current profile and revision before calling the shared cases. Direct API peers enforce their own grants. A reverse connection carries structured commands to an outbound agent for one registered workspace. Personal resumes that agent only for its original path and mode.
+
+[Portal storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL. Authenticated encryption binds records to their kind and ID. The in-memory scheduler assumes one active server per database. Pending commands are never replayed after a restart. See [Portal operations](docs/portal/operations.md).
+
+### Browser state and offline access
+
+The optional offline view has two independent data sources. The [shell cache](web/src/api/portalShell.mjs) stores the public HTML, JavaScript and CSS. The [service worker](web/portal-worker.js) tries the network first and falls back to those files on network errors or server failures. API calls and requests with an Authorization header bypass the cache.
+
+[usePortal](web/src/hooks/usePortal.mjs) saves a [limited summary](web/src/model/portal.mjs) when offline access is enabled and the applicable cache lifetime is positive. It includes workspace and profile identity, service names, titles, state, health, kind and dependencies. Endpoints, credentials and launch values stay out of the summary. The [offline view](web/src/portal/OfflinePortal/) displays saved state without issuing operations.

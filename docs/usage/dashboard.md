@@ -2,6 +2,7 @@
 
 Run `ws ui process start` in your project. Your default browser opens and remembers the
 workspace. Bookmark the printed address to return after a restart.
+Use [daemon mode](cli.md#supervise-a-local-server) for automatic crash recovery.
 
 To connect another browser, open the address, run `ws ui browser pair` in the same
 project and enter the code within two minutes. For the preview, use

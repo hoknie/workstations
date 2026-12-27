@@ -1,12 +1,11 @@
-use super::{access::Access, catalog::Catalog, maintenance::Maintenance, process::PortalProcess};
+use super::{access::Access, catalog::Catalog, maintenance::Maintenance};
 use crate::cli::browser::Browser;
 
 // Reuse the same argument parsers for scripts written before command groups.
 #[derive(clap::Subcommand)]
 #[command(mut_subcommands = |cmd| cmd.hide(true))]
 pub(crate) enum Shortcuts {
-    #[command(flatten)]
-    Process(PortalProcess),
+    Serve,
     #[command(flatten)]
     Browser(Browser),
     Init,

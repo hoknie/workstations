@@ -68,7 +68,14 @@ async function portalFixture(page, run, { docs = false } = {}) {
     expect(new URL(page.url()).hash).toBe("");
     const choose = (name) =>
       nav.getByRole("button", { name, exact: true }).click();
-    await run(choose);
+    const pairBrowser = () =>
+      execFileSync(bin, ["portal", "browser", "pair"], {
+        cwd: home,
+        env,
+        encoding: "utf8",
+        timeout: 10000,
+      }).trim();
+    await run(choose, pairBrowser);
     expect(errors).toEqual([]);
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
@@ -1004,5 +1011,223 @@ test("Portal selection keeps cards in place", async ({ page }) =>
       expect(await card.boundingBox()).toEqual(before);
       await page.getByRole("button", { name: "Clear selection" }).click();
       await expect(checkbox).not.toBeChecked();
+    }
+  }));
+
+test("Portal About shows the installed version offline and retries release checks", async ({
+  page,
+}) =>
+  portalFixture(page, async (choose) => {
+    let latest = null;
+    await page.route("**/api/portal/about/latest", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(latest),
+      }),
+    );
+    await choose("Administration");
+    await page.setViewportSize({ width: 532, height: 764 });
+    await page
+      .locator(".sectionRailPicker select")
+      .selectOption({ label: "About" });
+    await expect(page).toHaveURL(/\/administration\/about$/);
+    await expect(
+      page.getByText(/Installed version · v\d+\.\d+\.\d+/),
+    ).toBeVisible();
+    await expect(page.getByText("Could not check for updates")).toBeVisible();
+    latest = {
+      version: "1.10.0",
+      update: true,
+      published: "2026-12-01T00:00:00Z",
+    };
+    const check = page.getByRole("button", { name: "Check for updates" });
+    await check.click();
+    await expect(page.getByText("Update available")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Release notes" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/hoknie/workstations/releases/tag/v1.10.0",
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(".sectionRail").getByText("About")).toBeVisible();
+    latest = { version: "0.1.0", update: false };
+    await check.press("Enter");
+    await expect(page.getByText("No newer stable release")).toBeVisible();
+  }));
+
+test("Portal reloads offline with read-only snapshots and reconnects", async ({
+  page,
+  context,
+}) =>
+  portalFixture(page, async (choose) => {
+    await choose("Settings");
+    await page
+      .locator(".pt-options")
+      .getByRole("button", { name: "Preferences" })
+      .click();
+    await page.getByLabel("Keep last known status for offline viewing").check();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            navigator.serviceWorker.controller &&
+            (await globalThis.caches.match("/portal.js")) &&
+            JSON.parse(sessionStorage.getItem("portal.offlineIndex"))?.filter(
+              ({ key }) =>
+                JSON.parse(localStorage.getItem(key))?.data?.services?.length,
+            ).length === 2,
+        ),
+      )
+      .toBe(true);
+    const banner = page.getByRole("status").filter({ hasText: "Offline" });
+    await context.setOffline(true);
+    await expect(banner).toBeVisible();
+    await expect(page.locator("main section")).toHaveCount(2);
+    await page.setViewportSize({ width: 532, height: 764 });
+    await page.reload();
+    await expect(banner).toContainText("Read only");
+    await expect(page.getByText("Alpha service")).toBeVisible();
+    await expect(page.getByText("Beta service")).toBeVisible();
+    await expect(page.getByRole("button")).toHaveCount(1);
+    expect(
+      await page.evaluate(async () =>
+        (
+          await (
+            await globalThis.caches.open("workstation-portal-shell")
+          ).keys()
+        )
+          .map((r) => new URL(r.url).pathname)
+          .sort(),
+      ),
+    ).toEqual(["/", "/portal.css", "/portal.js"]);
+    await page.evaluate(() => {
+      const [{ key, ttl }] = JSON.parse(
+        sessionStorage.getItem("portal.offlineIndex"),
+      );
+      const old = JSON.parse(localStorage.getItem(key));
+      old.updated = Date.now() / 1000 - ttl + 0.5;
+      localStorage.setItem(key, JSON.stringify(old));
+      globalThis.dispatchEvent(new Event("pageshow"));
+    });
+    await expect(page.locator("main section")).toHaveCount(1);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(banner).toBeVisible();
+    await context.setOffline(false);
+    await expect(banner).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear offline data" }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            !sessionStorage.getItem("portal.offlineIndex") &&
+            !(await globalThis.caches.match("/portal.js")) &&
+            !Object.keys(localStorage).some((k) => k.includes("offline")),
+        ),
+      )
+      .toBe(true);
+  }));
+
+test("Portal paired browser opens offline without a session token or another pairing code", async ({
+  page,
+  context,
+}) =>
+  portalFixture(page, async (choose, pairBrowser) => {
+    const origin = new URL(page.url()).origin;
+    await page.goto(origin + "/settings/preferences#pair=" + pairBrowser());
+    const enable = page.getByLabel(
+      "Keep last known status for offline viewing",
+    );
+    await enable.check();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            navigator.serviceWorker.controller &&
+            (await globalThis.caches.match("/portal.js")) &&
+            JSON.parse(
+              localStorage.getItem("portal.personalSummaries"),
+            )?.filter(
+              ({ key }) =>
+                JSON.parse(localStorage.getItem(key))?.data?.services?.length,
+            ).length === 2,
+        ),
+      )
+      .toBe(true);
+    expect(
+      await page.evaluate(() => sessionStorage.getItem("portal.token")),
+    ).toBeNull();
+    await context.setOffline(true);
+    await expect(page.getByText("Alpha service")).toBeVisible();
+    await page.reload();
+    const checkOffline = async (tab) => {
+      await expect(tab.getByText("Offline · Read only")).toBeVisible();
+      await expect(tab.getByText("Alpha service")).toBeVisible();
+      await expect(
+        tab.getByText(/Failed to fetch|ws portal browser pair/),
+      ).toHaveCount(0);
+    };
+    await checkOffline(page);
+    const tab = await context.newPage();
+    await tab.goto(origin + "/settings/preferences");
+    await checkOffline(tab);
+    await context.setOffline(false);
+    await expect(enable).toBeChecked();
+    await expect(tab.locator("#portal-nav")).toBeVisible();
+    await tab.close();
+    await page.route("**/browser/session", (route) =>
+      route.fulfill({ status: 403 }),
+    );
+    await page.reload();
+    await expect(page.getByLabel("One-time code")).toBeVisible();
+    await expect(page.getByText("Alpha service")).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("portal.personalSummaries"),
+      ),
+    ).toBeNull();
+  }));
+
+test("Portal distinguishes workspace availability from the Team connection", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    let agent = { online: false, stopped: true };
+    await page.route("**/api/portal/workspaces", async (route) => {
+      const response = await route.fetch();
+      const entries = await response.json();
+      await route.fulfill({
+        response,
+        json: entries.map((e) => (e.name === "Alpha" ? { ...e, agent } : e)),
+      });
+    });
+    await page.setViewportSize({ width: 532, height: 764 });
+    await page.goto(new URL("/workspaces", page.url()).href);
+    const alpha = page.locator(".pt-card").filter({ hasText: "Alpha" });
+    await expect(alpha.getByText("Online", { exact: true })).toBeVisible();
+    await expect(
+      alpha.getByText("Team: Offline", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator(".pt-card")
+        .filter({ hasText: "Beta" })
+        .getByText(/^Team:/),
+    ).toHaveCount(0);
+    await page.getByTitle("Table", { exact: true }).click();
+    await expect(
+      page.locator(".pt-list").getByText("Team: Offline"),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [online, label] of [
+      [false, "Team: Connecting..."],
+      [true, "Team: Connected"],
+    ]) {
+      agent = { online, stopped: false };
+      await page
+        .locator(".pt-top")
+        .getByRole("button", { name: "Refresh" })
+        .click();
+      await expect(alpha.getByText(label, { exact: true })).toBeVisible();
     }
   }));

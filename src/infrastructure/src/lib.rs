@@ -7,3 +7,4 @@ pub mod providers;
 pub mod runtime;
 pub mod ssh;
 pub mod storage;
+pub mod supervision;

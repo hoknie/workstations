@@ -431,6 +431,7 @@ export default {
   "portal.pairHint":
     "Откройте организацию по ссылке выше, войдите и выберите «Настройки → Профиль → Создать код подключения». Вставьте код сюда в течение двух минут.",
   "portal.connectTeam": "Подключить пространство к Team",
+  "portal.teamStatus": "Команда: {status}",
   "portal.teamConnection": "Подключение к команде",
   "portal.disconnectTeam": "Отключить пространство",
   "portal.agentLinked": "Сначала отключите пространство от команды.",
@@ -534,6 +535,19 @@ export default {
   "portal.stopAtFirstError": "Остановить при первой ошибке",
   "portal.subscriptions": "Подписки",
   "portal.succeeded": "Успешно",
+  "portal.preferencesUnsaved":
+    "Настройки не сохранились. Повторите попытку после подключения.",
+  "portal.offlineUnavailable":
+    "Не удалось сохранить Portal для работы без сети",
+  "portal.about": "О программе",
+  "portal.currentVersion": "Установленная версия",
+  "portal.latestStable": "Последний стабильный релиз",
+  "portal.updateAvailable": "Доступно обновление",
+  "portal.noUpdate": "Более новых стабильных версий нет",
+  "portal.checkForUpdates": "Проверить обновления",
+  "portal.checkingUpdates": "Проверяем обновления...",
+  "portal.updateUnavailable": "Не удалось проверить обновления",
+  "portal.releaseNotes": "Что нового",
   "portal.systemInformation": "Сведения о системе",
   "portal.table": "Таблица",
   "portal.teamAndWorkspaceManagement": "Управление командой и пространствами",

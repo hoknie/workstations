@@ -201,6 +201,7 @@ export function sectionTitle(section) {
     [PortalPage.Servers]: "portal.servers",
     [PortalPage.Settings]: "portal.settings",
     [PortalPage.Administration]: "portal.administration",
+    [SettingsPage.About]: "portal.about",
     [SettingsPage.Audit]: "portal.auditLog",
     [SettingsPage.Roles]: "portal.roles",
     [SettingsPage.Tokens]: "portal.apiTokens",
@@ -230,10 +231,45 @@ export function cacheLifetime(me, entry) {
     return entry.organization_user ? (entry.cache_ttl ?? 0) : 0;
   return me.team ? (me.cache_ttl ?? 0) : 86400;
 }
-export function clearOffline(keep = new Set()) {
+const indexKey = "portal.offlineIndex";
+export function offlineIndex() {
+  const index = readSaved(indexKey, null, "sessionStorage");
+  return Array.isArray(index) ? index : null;
+}
+export function rememberOffline(index) {
+  save(indexKey, index, "sessionStorage");
+}
+const personalIndex = "portal.personalSummaries";
+export function syncOffline(entries, enabled, cacheKey, lifetime, personal) {
+  const index = enabled
+    ? entries
+        .filter((e) => lifetime(e) > 0)
+        .map((e) => ({ key: cacheKey(e), ttl: lifetime(e) }))
+    : null;
+  clearOffline(new Set(index?.map((e) => e.key)));
+  rememberOffline(index);
+  save(personalIndex, personal ? index : null);
+}
+export function offlineEntries(personal = false) {
+  const index = personal
+    ? readSaved(personalIndex, offlineIndex())
+    : offlineIndex();
+  if (!Array.isArray(index)) return [];
+  return index.flatMap(({ key, ttl }) => {
+    const item = readSaved(key, null);
+    if (!Array.isArray(item?.data?.services)) return [];
+    const expires = (item.updated + ttl) * 1000;
+    return expires > Date.now() ? [{ ...item, key, expires }] : [];
+  });
+}
+export function clearOffline(keep) {
+  if (!keep) {
+    rememberOffline(null);
+    save(personalIndex, null);
+  }
   try {
     for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith("portal.[") && !keep.has(key)) {
+      if (key.startsWith("portal.[") && !keep?.has(key)) {
         const fields = JSON.parse(key.slice("portal.".length));
         if (fields[2]?.[0] === Availability.Offline)
           window.localStorage.removeItem(key);

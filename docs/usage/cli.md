@@ -57,6 +57,16 @@ loopback URL without a key. Set `ui.require_key: false` for future launches.
 **Any local user can then run commands and reveal secrets.** Restore `true`
 and restart without the flag to require a trusted browser or private link again.
 
+## Supervise a local server
+
+Run `ws ui daemon enable` to enable crash recovery on the next start.
+Use `ws ui daemon restart` to switch a running dashboard to supervision.
+`ws ui daemon status` shows the manager, running state and log path.
+
+For Portal, use the same commands under `ws portal daemon`. Stopping the
+server keeps the setting. To return to standalone mode, stop the daemon
+before disabling it.
+
 ## Run and stop resources
 
 | Command | Result |

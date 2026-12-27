@@ -14,6 +14,7 @@ Run a group without arguments to see its commands.
 
 | Group | Task |
 | --- | --- |
+| `ws portal daemon` | [Supervise Portal and inspect logs](../usage/cli.md#supervise-a-local-server) |
 | `ws portal process` | Start, stop or inspect Portal |
 | `ws portal browser` | Pair a browser |
 | `ws portal config` | Create or check settings |
@@ -42,7 +43,10 @@ to register that project.
 | Check the last known status offline | **Settings > Preferences**. Enable offline summaries. Check the timestamp before relying on a snapshot. |
 | Join my team | **Organizations**. Add the team's HTTPS address, open **Settings > Profile > Create pairing code** on the team Portal and paste the code here within two minutes. |
 
-Offline workspaces are read-only. Team snapshots also need a positive
+Enable offline viewing while connected over HTTPS or localhost. After the first
+sync, reload the tab without a connection to see the Offline banner and
+read-only summaries. A paired Personal browser can also open a new tab offline. Portal retries automatically. **Clear offline data**
+removes the saved summaries and interface files. Team snapshots need a positive
 `cache_ttl` in seconds. Signing out of a team leaves local projects available.
 
 Run `ws portal process stop` to close Portal. Your services keep running.

@@ -1,4 +1,5 @@
 use super::{DaemonCommand, DaemonReply};
+use crate::cli::mode::Mode;
 use crate::kernel::router::{App, router};
 use anyhow::{Context, Result};
 use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
@@ -17,13 +18,13 @@ use tokio::{
     time::timeout,
 };
 
-use super::control::{dashboard_token, launch, show, shutdown, socket};
+use super::control::{dashboard_token, request, show, shutdown, socket};
 
 pub async fn start(
     path: &Path,
     station: ApplicationState,
     port_override: Option<u16>,
-    foreground: bool,
+    mode: Mode,
     no_key: bool,
     restart: bool,
     explicit_profile: Option<&str>,
@@ -49,10 +50,10 @@ pub async fn start(
     )
         .hash(&mut hash);
     let message = format!("link-{:016x}", hash.finish());
-    if restart {
+    if mode == Mode::Foreground && restart {
         shutdown(&socket).await?;
     }
-    if !foreground {
+    if mode != Mode::Foreground {
         // Spawn a plain foreground server. Replaying "restart" would stop it twice.
         let mut cmd = Command::new(std::env::current_exe()?);
         cmd.args(["ui", "process", "start", "--foreground", "--port"])
@@ -72,7 +73,15 @@ pub async fn start(
         for (key, value) in &station.vars {
             cmd.arg("--set").arg(format!("{key}={value}"));
         }
-        return launch(&socket, &message, cmd).await;
+        let link = crate::cli::background::Background::new(&socket, mode == Mode::Daemon)
+            .start(
+                cmd,
+                restart,
+                async || request(&socket, &message).await,
+                async || shutdown(&socket).await,
+            )
+            .await?;
+        return show(&link, &socket, None).await;
     }
 
     let lock = fs::File::create(socket.with_extension("lock"))?;

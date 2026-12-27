@@ -438,6 +438,7 @@ export default {
   "portal.pairHint":
     "Abre la organización, inicia sesión y elige Configuración → Perfil → Crear código de vinculación. Pega el código aquí antes de dos minutos.",
   "portal.connectTeam": "Conectar espacio de trabajo al equipo",
+  "portal.teamStatus": "Equipo: {status}",
   "portal.teamConnection": "Conexión con el equipo",
   "portal.disconnectTeam": "Desconectar espacio de trabajo",
   "portal.agentLinked": "Desconecte primero el espacio del equipo.",
@@ -542,6 +543,19 @@ export default {
   "portal.stopAtFirstError": "Detener al primer error",
   "portal.subscriptions": "Suscripciones",
   "portal.succeeded": "Correcto",
+  "portal.preferencesUnsaved":
+    "No se guardaron las preferencias. Vuelve a intentarlo cuando tengas conexión.",
+  "portal.offlineUnavailable":
+    "No se pudo guardar el portal para usarlo sin conexión",
+  "portal.about": "Acerca de",
+  "portal.currentVersion": "Versión instalada",
+  "portal.latestStable": "Última versión estable",
+  "portal.updateAvailable": "Actualización disponible",
+  "portal.noUpdate": "No hay versiones estables más recientes",
+  "portal.checkForUpdates": "Buscar actualizaciones",
+  "portal.checkingUpdates": "Buscando actualizaciones...",
+  "portal.updateUnavailable": "No se pudieron buscar actualizaciones",
+  "portal.releaseNotes": "Notas de la versión",
   "portal.systemInformation": "Información del sistema",
   "portal.table": "Tabla",
   "portal.teamAndWorkspaceManagement": "Gestión de equipos y espacios",

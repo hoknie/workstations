@@ -264,6 +264,10 @@ async fn request(
                 .await?;
             Ok(meta)
         }
+        (Method::GET, ["about"]) if a.admin => Ok(json!({"version": env!("CARGO_PKG_VERSION")})),
+        (Method::GET, ["about", "latest"]) if a.admin => {
+            Ok(json!(super::releases::latest().await.ok()))
+        }
         (Method::GET, ["system"]) if a.admin => {
             super::system_metric::SystemMetric::snapshot(p).await
         }

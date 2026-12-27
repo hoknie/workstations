@@ -747,6 +747,30 @@
         }
       }
     },
+    "/api/portal/about": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Running Portal version (administrators only)"
+          },
+          "default": {
+            "description": "Request refused"
+          }
+        }
+      }
+    },
+    "/api/portal/about/latest": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Latest stable GitHub release with version, update flag and publication time, or null if unavailable (administrators only)"
+          },
+          "default": {
+            "description": "Request refused"
+          }
+        }
+      }
+    },
     "/api/portal/bootstrap": {
       "post": {
         "responses": {

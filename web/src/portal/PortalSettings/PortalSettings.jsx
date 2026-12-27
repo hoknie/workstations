@@ -5,6 +5,7 @@ import {
   Bell,
   Building2,
   History,
+  Info,
   KeyRound,
   LogOut,
   Mail,
@@ -20,6 +21,7 @@ import {
   UsersRound,
 } from "lucide-react";
 
+import { About } from "#portal/About";
 import { Access } from "#portal/Access";
 import { Audit } from "#portal/Audit";
 import { NotificationSettings } from "#portal/NotificationSettings";
@@ -65,6 +67,7 @@ export function PortalSettings({ ctx }) {
             ]
           : []),
         ...(me.audit ? [SettingsPage.Audit] : []),
+        ...(me.admin ? [SettingsPage.About] : []),
       ]
     : [
         SettingsPage.Profile,
@@ -85,6 +88,7 @@ export function PortalSettings({ ctx }) {
     if (
       !sections.includes(page) ||
       ![
+        SettingsPage.About,
         SettingsPage.Audit,
         SettingsPage.Backups,
         SettingsPage.System,
@@ -132,6 +136,7 @@ export function PortalSettings({ ctx }) {
     [SettingsPage.Backups]: Archive,
     [SettingsPage.System]: Server,
     [SettingsPage.Audit]: History,
+    [SettingsPage.About]: Info,
     [SettingsPage.Profile]: UserRound,
     [SettingsPage.Notifications]: Bell,
     [SettingsPage.Organizations]: Building2,
@@ -286,6 +291,9 @@ export function PortalSettings({ ctx }) {
                     </Record>
                   ))}
                 </>
+              )}
+              {page === SettingsPage.About && rows && (
+                <About api={api} version={rows.version} />
               )}
               {page === SettingsPage.System && rows && (
                 <SystemInfo data={rows} />

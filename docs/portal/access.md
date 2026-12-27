@@ -16,6 +16,8 @@ becomes an owner. Keep the link and server logs private.
    discovery and saves these settings encrypted on the host. You can also set
    `oidc` in [portal.yaml](../../config/portal.example.yaml). YAML takes precedence.
    Keep secrets in environment variables or protected files.
+   For local development only, HTTP is accepted on `127.0.0.1` and `[::1]`.
+   Each HTTP endpoint must use the issuer's exact origin, including its port.
 3. Sign in with the intended owner account. The provider must sign ID tokens
    with RS256, PS256 or ES256. Confidential clients use HTTP Basic authentication.
 

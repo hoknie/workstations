@@ -1,5 +1,6 @@
 import { t } from "#i18n";
 
+import { rememberOffline } from "#model/portal";
 import { PortalErrorCode } from "#model/portalTypes";
 
 const base = "/api/portal";
@@ -24,7 +25,10 @@ export function credentials() {
   }
   const pair = params.get("pair");
   if (pair) forgetToken();
-  if (key) sessionStorage.setItem(tokenKey, key);
+  if (key) {
+    if (key !== sessionStorage.getItem(tokenKey)) forgetToken();
+    sessionStorage.setItem(tokenKey, key);
+  }
   return {
     token: key || sessionStorage.getItem(tokenKey) || "",
     pair,
@@ -34,6 +38,7 @@ export function credentials() {
 }
 export function forgetToken() {
   sessionStorage.removeItem(tokenKey);
+  rememberOffline(null);
 }
 
 export function portalApi(token, onDenied) {
@@ -53,6 +58,9 @@ export function portalApi(token, onDenied) {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: options.signal,
+    }).catch((error) => {
+      if (options.signal?.aborted) throw error;
+      throw Object.assign(new Error(t("state.offline")), { unavailable: true });
     });
     if (response.status === 401) onDenied?.();
     if (response.ok && options.binary) return response.blob();
@@ -65,6 +73,7 @@ export function portalApi(token, onDenied) {
         ),
         {
           status: response.status,
+          unavailable: response.status >= 500,
           reauth:
             response.status === 403 &&
             payload?.code === PortalErrorCode.ReauthRequired,

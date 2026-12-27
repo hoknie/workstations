@@ -11,7 +11,11 @@ fn command_groups_show_help_without_dispatch() {
         );
         let help = err.to_string();
         assert!(!help.contains("Examples"));
-        for (group, child) in [("process", "start"), ("browser", "pair")] {
+        for (group, child) in [
+            ("process", "start"),
+            ("daemon", "start"),
+            ("browser", "pair"),
+        ] {
             let err = Cli::try_parse_from(["ws", name, group]).err().unwrap();
             assert_eq!(
                 err.kind(),
@@ -24,12 +28,22 @@ fn command_groups_show_help_without_dispatch() {
                 help.lines()
                     .any(|line| line.split_whitespace().next() == Some(group))
             );
-            assert!(
-                !help
-                    .lines()
-                    .any(|line| line.split_whitespace().next() == Some(child))
+            assert_eq!(
+                help.lines()
+                    .any(|line| line.split_whitespace().next() == Some(child)),
+                child == "start"
             );
         }
+        for action in ["start", "restart", "stop", "status"] {
+            assert!(Cli::try_parse_from(["ws", name, action]).is_ok());
+            assert!(Cli::try_parse_from(["ws", name, "daemon", action]).is_ok());
+        }
+        for action in ["enable", "disable"] {
+            assert!(Cli::try_parse_from(["ws", name, "daemon", action]).is_ok());
+            assert!(Cli::try_parse_from(["ws", name, action]).is_err());
+            assert!(Cli::try_parse_from(["ws", name, "process", action]).is_err());
+        }
+        assert!(Cli::try_parse_from(["ws", name, "daemon", "serve"]).is_err());
         assert!(Cli::try_parse_from(["ws", name, "--port", "0"]).is_err());
     }
     let cli = Cli::command();
@@ -42,6 +56,11 @@ fn command_groups_show_help_without_dispatch() {
     assert_eq!(
         groups,
         [
+            "start",
+            "status",
+            "restart",
+            "stop",
+            "daemon",
             "process",
             "browser",
             "config",
@@ -50,7 +69,11 @@ fn command_groups_show_help_without_dispatch() {
             "maintenance"
         ]
     );
-    for group in groups {
+    for group in portal
+        .get_subcommands()
+        .filter(|cmd| !cmd.is_hide_set() && cmd.get_subcommands().next().is_some())
+        .map(|cmd| cmd.get_name())
+    {
         let err = Cli::try_parse_from(["ws", "portal", group]).err().unwrap();
         assert_eq!(
             err.kind(),

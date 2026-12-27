@@ -2,12 +2,14 @@ mod admin;
 mod admin_args;
 mod arguments;
 mod auto_complete;
+pub(crate) mod background;
 mod binding_command;
 pub(crate) mod browser;
 mod command;
 #[cfg(test)]
 mod command_tests;
 mod config_command;
+pub(crate) mod daemon;
 mod dashboard;
 #[cfg(test)]
 mod documentation;
@@ -18,6 +20,7 @@ mod include_schema;
 mod include_sync;
 mod include_watch;
 mod initialize;
+pub(crate) mod mode;
 mod output;
 pub(crate) mod process;
 mod profile_command;
