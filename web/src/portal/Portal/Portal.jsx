@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bell,
   History,
@@ -20,18 +20,15 @@ import { Workspace } from "#portal/Workspace";
 import { AppearanceControls } from "#ui/AppearanceControls";
 
 import { usePortal } from "#hooks/usePortal";
+import { usePortalDrawer } from "#hooks/usePortalDrawer";
+import { usePortalNavigation } from "#hooks/usePortalNavigation";
 import { usePortalRoute } from "#hooks/usePortalRoute";
+import { usePortalSidebar } from "#hooks/usePortalSidebar";
 
 import { t } from "#i18n";
 
 import { SidebarMode } from "#model/appearance";
-import {
-  pathFor,
-  portalKey,
-  readSaved,
-  save,
-  sectionTitle,
-} from "#model/portal";
+import { pathFor, sectionTitle } from "#model/portal";
 import { DrawerKind, PortalPage, Risk } from "#model/portalTypes";
 
 import "./Portal.css";
@@ -52,10 +49,11 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     entries,
   } = portal;
   const { go, path, page } = route;
-  const [drawer, show] = useState(null);
+  const { drawer, show, close } = usePortalDrawer(path);
+  const { mobile, setMobile, side, narrow, expanded, sidebar } =
+    usePortalSidebar(prefs, preferences, path);
+  const { open, favorite } = usePortalNavigation(portal);
   const [flash, status] = useState("");
-  const [mobile, setMobile] = useState(false);
-  const previous = useRef();
   const unread = notifications.filter(
     (n) => !n.read && !prefs.muted?.includes(n.workspace),
   ).length;
@@ -64,75 +62,13 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
       (current?.name || sectionTitle(page)) +
       " - " +
       t("portal.workstationPortal");
-    show(null);
-    setMobile(false);
-    status("");
-    if (page !== PortalPage.Workspace) return;
-    const key = portalKey(me, ["page", route.id]);
-    return () =>
-      save(key, { path, scroll: previous.current || 0 }, "sessionStorage");
-  }, [path]);
+  }, [current?.name, page]);
+  useEffect(() => status(""), [path]);
   useEffect(() => {
     if (!flash) return;
     const t = setTimeout(() => status(""), 5000);
     return () => clearTimeout(t);
   }, [flash]);
-  useEffect(() => {
-    const keydown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        if (!document.querySelector("dialog[open]"))
-          show({ type: DrawerKind.Palette });
-      }
-      if (e.key === "Escape") setMobile(false);
-    };
-    const scroll = () => {
-      previous.current = window.scrollY;
-    };
-    window.addEventListener("keydown", keydown);
-    window.addEventListener("scroll", scroll);
-    return () => {
-      window.removeEventListener("keydown", keydown);
-      window.removeEventListener("scroll", scroll);
-    };
-  }, []);
-  function open(id) {
-    const saved = readSaved(
-      portalKey(me, ["page", id]),
-      null,
-      "sessionStorage",
-    );
-    go(
-      !prefs.resetView &&
-        saved?.path.startsWith("/w/" + encodeURIComponent(id) + "/")
-        ? saved.path
-        : pathFor(id),
-    );
-    show(null);
-    setMobile(false);
-  }
-  const favorite = (id) =>
-    preferences({
-      favorites: prefs.favorites?.includes(id)
-        ? prefs.favorites.filter((k) => k !== id)
-        : [...(prefs.favorites || []), id],
-    });
-  const side =
-    prefs.sidebar === SidebarMode.Expanded || !prefs.sidebar
-      ? SidebarMode.Expanded
-      : SidebarMode.Compact;
-  const [narrow, resize] = useState(
-    () => matchMedia("(max-width: 900px)").matches,
-  );
-  useEffect(() => {
-    const media = matchMedia("(max-width: 900px)");
-    const change = () => {
-      resize(media.matches);
-      setMobile(false);
-    };
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
   const ctx = {
     ...portal,
     show,
@@ -142,16 +78,9 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     favorite,
     status,
   };
-  const expanded = narrow ? mobile : side === SidebarMode.Expanded;
-  const sidebar = () =>
-    narrow
-      ? setMobile(!mobile)
-      : preferences({
-          sidebar: expanded ? SidebarMode.Compact : SidebarMode.Expanded,
-        });
   const group = page === PortalPage.Organization ? route.view : page;
   const title = current?.name || sectionTitle(group);
-  if (portal.offline)
+  if (portal.offline && !route.guards.current.size)
     return <OfflinePortal retry={refresh} unsaved={portal.unsaved} />;
   return (
     <div
@@ -299,7 +228,14 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
           </main>
         )}
       </div>
-      {drawer && <PortalDrawers key={drawer.type} drawer={drawer} ctx={ctx} />}
+      {drawer && (
+        <PortalDrawers
+          key={drawer.instance}
+          close={close}
+          drawer={drawer}
+          ctx={ctx}
+        />
+      )}
     </div>
   );
 }

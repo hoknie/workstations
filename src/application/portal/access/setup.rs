@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 
 async fn authorize(p: &Portal, code: &str) -> Result<()> {
-    ensure!(p.team, "not an organization");
+    ensure!(p.configuration.team, "not an organization");
     let state =
         p.db.get(RecordKind::Bootstrap, "owner")
             .await?
@@ -28,8 +28,8 @@ async fn authorize(p: &Portal, code: &str) -> Result<()> {
 pub(super) async fn configure(p: &Portal, input: &Value) -> Result<Value> {
     let code = input["bootstrap"].as_str().context("missing bootstrap")?;
     authorize(p, code).await?;
-    let redirect = format!("{}/api/portal/callback", p.origin);
-    let configured = p.settings()?["oidc"].is_object();
+    let redirect = format!("{}/api/portal/callback", p.configuration.origin);
+    let configured = p.settings().await?["oidc"].is_object();
     let Some(raw) = input.get("oidc") else {
         return Ok(json!({"configured":configured,"redirect_uri":redirect}));
     };
@@ -46,15 +46,15 @@ pub(super) async fn configure(p: &Portal, input: &Value) -> Result<Value> {
         }
     }
     let _ = oidc::discover(issuer).await?;
-    let _lock = p.edit.lock().await;
+    let _lock = p.lifecycle.edit.lock().await;
     authorize(p, code).await?;
-    let path = p.home.join("oidc.json");
+    let path = p.configuration.home.join("oidc.json");
     ensure!(
-        p.settings()?["oidc"].is_null() && !path.try_exists()?,
+        p.settings().await?["oidc"].is_null() && !path.try_exists()?,
         "already configured"
     );
     if let Some(secret) = raw["client_secret"].as_str().filter(|s| !s.is_empty()) {
-        cfg["client_secret"] = json!(p.save_secret(secret)?);
+        cfg["client_secret"] = json!(p.save_secret(secret).await?);
     }
     p.audit(
         &Actor::root(),
@@ -64,7 +64,7 @@ pub(super) async fn configure(p: &Portal, input: &Value) -> Result<Value> {
     )
     .await?;
     let ciphertext = p.db.encrypt("oidc", &serde_json::to_vec(&cfg)?)?;
-    private_write(&path, ciphertext.as_bytes())?;
+    infrastructure::portal::blocking(move || private_write(&path, ciphertext.as_bytes())).await?;
     p.audit(
         &Actor::root(),
         AuditEvent::Bootstrap,

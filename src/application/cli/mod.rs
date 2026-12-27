@@ -1,36 +1,42 @@
 mod admin;
-mod admin_args;
-mod arguments;
-mod auto_complete;
-pub(crate) mod background;
-mod binding_command;
-pub(crate) mod browser;
-mod command;
+pub(crate) use crate::lifecycle::background;
+pub(crate) use crate::lifecycle::browser;
+use commands::binding_command;
+use commands::command;
+use editors::auto_complete;
+use parameters::admin_args;
+use parameters::arguments;
 #[cfg(test)]
 mod command_tests;
-mod config_command;
-pub(crate) mod daemon;
-mod dashboard;
+pub(crate) use crate::lifecycle::daemon;
+use commands::config_command;
+use commands::dashboard;
 #[cfg(test)]
 mod documentation;
-mod ide_assets;
-mod ide_project;
-mod include_files;
-mod include_schema;
-mod include_sync;
-mod include_watch;
+use editors::ide_assets;
+use editors::ide_project;
+use editors::include_files;
+use editors::include_schema;
+use editors::include_sync;
+use editors::include_watch;
 mod initialize;
-pub(crate) mod mode;
+pub(crate) use crate::lifecycle::mode;
 mod output;
-pub(crate) mod process;
-mod profile_command;
-mod render_format;
+pub(crate) use crate::lifecycle::process;
+use commands::profile_command;
+use parameters::render_format;
 mod run;
 mod selections;
 mod serve;
-mod server_command;
-mod status_format;
-mod token_command;
-mod variable;
-mod workspace_options;
+use commands::server_command;
+use commands::token_command;
+use parameters::status_format;
+use parameters::variable;
+use parameters::workspace_options;
 pub use run::run;
+
+mod commands;
+
+mod parameters;
+
+mod editors;

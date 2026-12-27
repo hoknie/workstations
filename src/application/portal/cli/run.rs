@@ -8,7 +8,8 @@ use super::{
     process::PortalProcess::{Common, Serve},
     registration,
 };
-use crate::cli::{browser::Browser, process::Process};
+use crate::lifecycle::{browser::Browser, process::Process};
+use crate::portal::types::startup::PortalStartup;
 use crate::portal::{Actor, Portal, access, backup, engine, history, organizations};
 use anyhow::{Context, Result, ensure};
 use infrastructure::portal::RecordKind;
@@ -27,7 +28,7 @@ fn csv(v: &Value) -> String {
 }
 pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Result<()> {
     let daemon = matches!(opt.action, Action::Daemon(_));
-    let mode = crate::cli::mode::Mode::resolve(daemon, opt.foreground)?;
+    let mode = crate::lifecycle::mode::Mode::resolve(daemon, opt.foreground)?;
     let action = opt.action.into_action();
     let team = opt.team
         || matches!(
@@ -36,7 +37,8 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         );
     let explicit = custom.is_some();
     let (home, path) = config::paths(custom, team)?;
-    let background = crate::cli::background::Background::new(&lifecycle::socket(&home), daemon);
+    let background =
+        crate::lifecycle::background::Background::new(&lifecycle::socket(&home), daemon);
     let shutdown = async || lifecycle::stop(&home).await;
     match &action {
         Action::Daemon(setting) => return background.configure(*setting),
@@ -78,11 +80,20 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         .unwrap_or(if team { 7321 } else { 7320 });
     if let Action::Process(process) = action {
         let restart = matches!(process, Common(Process::Restart));
-        if mode == crate::cli::mode::Mode::Foreground || matches!(process, Serve) {
+        if mode == crate::lifecycle::mode::Mode::Foreground || matches!(process, Serve) {
             if restart {
                 lifecycle::stop(&home).await?;
             }
-            return lifecycle::foreground(home, path, cfg, team, port).await;
+            return lifecycle::foreground(
+                PortalStartup {
+                    home,
+                    path,
+                    cfg,
+                    team,
+                },
+                port,
+            )
+            .await;
         }
         let url = background
             .start(
@@ -108,7 +119,16 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
     } else {
         lifecycle::origin(&cfg, (std::net::Ipv4Addr::LOCALHOST, port).into())?
     };
-    let p = Portal::new(home, path, cfg, team, url).await?;
+    let p = Portal::new(
+        PortalStartup {
+            home,
+            path,
+            cfg,
+            team,
+        },
+        url,
+    )
+    .await?;
     let result = match action {
         Action::Catalog(Catalog::Workspace(m)) => {
             registration::registry_command(&p, m, false).await?
@@ -135,7 +155,7 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
                 confirm,
                 "review the backup and pass --confirm to replace Portal state"
             );
-            let _lock = lifecycle::lock(&p.home)?;
+            let _lock = lifecycle::lock(&p.configuration.home)?;
             backup::restore(&p, &file).await?;
             json!({"restored":true})
         }

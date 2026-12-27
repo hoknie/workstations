@@ -6,6 +6,7 @@
     "#api/*": "./src/api/*.mjs",
     "#ui/*.css": "./src/ui/*.css",
     "#app/*": "./src/app/*/*.jsx",
+    "#features/portal/*": "./src/features/portal/*/*.jsx",
     "#features/activity/*.css": "./src/features/activity/*.css",
     "#features/activity/*": "./src/features/activity/*/*.jsx",
     "#features/logs/*": "./src/features/logs/*/*.jsx",

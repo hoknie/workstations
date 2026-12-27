@@ -1,28 +1,37 @@
-mod agent;
-pub(super) mod agent_link;
-mod cancellation;
-mod channel;
-mod client;
-mod commands;
-mod connections;
-mod directory;
-mod dispatch;
+use channels::agent;
+
+use channels::cancellation;
+use channels::channel;
+use channels::client;
+use channels::connections;
+use execution::directory;
+
 pub(super) mod enrollment;
 #[cfg(test)]
 mod enrollment_tests;
-mod local;
+use execution::local;
 pub(super) mod managed;
 #[cfg(test)]
 mod managed_tests;
-mod projection;
-mod remote;
+
 mod routes;
-mod target;
+use policies::target;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use agent::join;
-pub(crate) use dispatch::{cancel, execute, preflight};
+pub(in crate::portal) use cancellation::Cancellation;
+use channels::ticket_kind;
 pub(crate) use routes::routes;
-mod ticket_kind;
 pub use ticket_kind::TicketKind;
+
+#[cfg(test)]
+mod peer_tests;
+
+mod policies;
+
+mod channels;
+
+mod execution;
+
+mod connection;

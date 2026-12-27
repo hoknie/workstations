@@ -1,32 +1,53 @@
 mod access;
-mod api;
-mod audit_event;
-mod audit_outcome;
-mod error_response;
-mod portal_error;
 pub(crate) use portal_error::PortalError;
+use transport::api;
+use transport::error_response;
+use types::audit_event;
+use types::audit_outcome;
+use types::portal_error;
 mod backup;
 mod cli;
 mod clock;
 mod config;
 mod engine;
-mod history;
+use records::history;
 mod operations;
 mod organizations;
-mod registry;
+use records::registry;
 mod releases;
-mod server;
+use transport::server;
 mod state;
-mod system_metric;
-mod tls;
 pub(crate) use access::Actor;
 pub(crate) use cli::{Options, from_dashboard, run};
 pub(crate) use clock::now;
 pub(crate) use state::Portal;
+use transport::system_metric;
+use transport::tls;
 
 #[cfg(test)]
 mod enum_tests;
-mod remote_collection;
+use types::remote_collection;
 #[cfg(test)]
 mod tests;
 pub use remote_collection::RemoteCollection;
+
+pub(crate) use caller::Caller;
+use types::caller;
+
+use scheduling::queue;
+use scheduling::scheduler;
+use types::lifecycle;
+use types::settings;
+
+use records::visibility;
+
+use records::enrollments;
+use types::agent_link;
+
+mod types;
+
+mod scheduling;
+
+mod records;
+
+mod transport;

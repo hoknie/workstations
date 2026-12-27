@@ -1,9 +1,6 @@
 use super::request::subscription::Subscription;
-use super::{
-    request::workspace::Input,
-    workspaces::{dispatch, read},
-};
-use crate::kernel::router::App;
+use super::{request::workspace::Input, workspaces::dispatch};
+use crate::handlers::App;
 use anyhow::Result;
 use axum::{
     extract::{
@@ -16,7 +13,7 @@ use serde_json::{Value, json};
 use tokio::{
     sync::{broadcast, mpsc},
     task::JoinSet,
-    time::{Duration, sleep, timeout},
+    time::{Duration, timeout},
 };
 use uuid::Uuid;
 use workspaces::Diagnostic;
@@ -44,7 +41,7 @@ async fn send(socket: &mut WebSocket, value: Value) -> Result<()> {
     Ok(())
 }
 
-fn response(kind: SocketEvent, id: &str, result: Result<Value>) -> Value {
+pub(super) fn response(kind: SocketEvent, id: &str, result: Result<Value>) -> Value {
     match result {
         Ok(data) => json!({"type":kind,"id":id,"data":data}),
         Err(error) => json!({"type":kind,"id":id,"error":Diagnostic::from_error(&error)}),
@@ -53,58 +50,6 @@ fn response(kind: SocketEvent, id: &str, result: Result<Value>) -> Value {
 
 // A watch ends on replacement, explicit unsubscribe or socket close. Only the
 // latest snapshot is relevant, so unchanged tails never cross the wire.
-async fn watch(app: App, input: Input, id: String, out: mpsc::Sender<Value>) {
-    let logs = input.action == Op::Logs;
-    // Subscribe before reading so a save during a probe also triggers a refresh.
-    let mut bindings = app.live.watch_bindings();
-    let mut last = None;
-    let mut first = true;
-    loop {
-        // A reconnect can start while the peer key is invalid. Keep the log
-        // watch alive and revalidate each request until access returns.
-        let result = if first || logs {
-            dispatch(app.clone(), input.clone(), None).await
-        } else {
-            read(&app, input.clone()).await
-        };
-        if first && !logs && result.is_err() {
-            let _ = out.send(response(SocketEvent::Result, &id, result)).await;
-            break;
-        }
-        let update = response(
-            if logs {
-                SocketEvent::Logs
-            } else {
-                SocketEvent::Status
-            },
-            &id,
-            result,
-        );
-        if last.as_ref() != Some(&update) {
-            let mut frame = update.clone();
-            if first {
-                frame["type"] = json!(SocketEvent::Result);
-            }
-            if out.send(frame).await.is_err() {
-                break;
-            }
-            last = Some(update);
-        }
-        first = false;
-        let interval = Duration::from_secs(if logs {
-            1
-        } else if app.live.is_busy() {
-            2
-        } else {
-            6
-        });
-        tokio::select! {
-            _ = sleep(interval) => {}
-            _ = bindings.changed() => {}
-        }
-    }
-}
-
 async fn connection(mut socket: WebSocket, app: App, resume: Option<String>) -> Result<()> {
     // The bearer stays in the first frame, never in a URL or access log.
     let auth = timeout(Duration::from_secs(5), socket.recv()).await?;
@@ -166,7 +111,7 @@ async fn connection(mut socket: WebSocket, app: App, resume: Option<String>) -> 
                             let state=app.clone();
                             if input.action==Op::Status || (input.action==Op::Logs && input.log_offset==0){
                                 let slot=if input.action==Op::Status {&mut status} else {&mut logs};
-                                if let Some(job)=slot.replace(jobs.spawn(watch(state,input,id,tx))){job.abort();}
+                                if let Some(job)=slot.replace(jobs.spawn(state.watch(input,id,tx))){job.abort();}
                             }else{
                                 jobs.spawn(async move{
                                     let result=dispatch(state,input,Some(&id)).await;

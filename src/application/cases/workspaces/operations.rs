@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use workspaces::Diagnostic;
 use workspaces::Stage;
 use workspaces::{ControlMethod, Operation as Op};
-use workspaces::{Health, Readiness, ResourceState};
+use workspaces::{Health, Readiness};
 
 impl<'a> Session<'a> {
     pub(super) fn run(
@@ -63,50 +63,26 @@ impl<'a> Session<'a> {
         if op == Op::Logs {
             return self.runtime(ws.get(&roots[0])?)?.logs(log_offset);
         }
-        // Keep dependency metadata available for endpoint interpolation.
-        let standalone = matches!(action, Op::UpOnly | Op::RestartOnly);
-        // Order selected dependencies before consumers, even for a partial group.
-        let mut order = ws.order(&roots)?;
-        if standalone || op == Op::Stop {
-            order.retain(|n| roots.contains(n));
-        }
-        if op == Op::Stop && action != Op::ForceStop {
-            for other in ws
-                .resources
-                .values()
-                .filter(|r| !r.placement.remote && !roots.contains(&r.name))
-            {
-                if other.dependencies.iter().any(|d| roots.contains(&d.name))
-                    && self.runtime(other)?.status()?.0 == ResourceState::Running
-                {
-                    bail!(Diagnostic::resource_in_use(&other.name))
-                }
-            }
-        }
-        let required = if standalone {
-            roots.iter().cloned().collect()
-        } else {
-            ws.required(&roots)?
-        };
-        for name in &order {
-            if roots.contains(name) {
+        let mut plan = self.dependency_plan(roots, action, op)?;
+        for name in &plan.order {
+            if plan.roots.contains(name) {
                 progress::emit(name, Stage::Queued, Diagnostic::queued());
             }
         }
         let mut lines = Report::default();
         let mut reused = BTreeSet::new();
-        let mut runners = self.prepare_all(&order, &roots, &required, &mut lines, &mut reused)?;
+        let mut runners = self.prepare_all(&plan, &mut lines, &mut reused)?;
         // Keep reused runtimes for readiness checks and endpoint expansion only.
-        order.retain(|name| !reused.contains(name));
+        plan.order.retain(|name| !reused.contains(name));
         let mut database_env = std::collections::BTreeMap::new();
         for name in &reused {
             let rt = &runners[name];
             if rt.r.placement.control["provision_postgres"].is_object() {
-                database_env = rt.postgres_environment(self.env.root, ws, Some(&order))?;
+                database_env = rt.postgres_environment(self.env.root, ws, Some(&plan.order))?;
             }
         }
         if matches!(op, Op::Stop | Op::Restart) {
-            for n in order.iter().rev().filter(|n| roots.contains(n)) {
+            for n in plan.order.iter().rev().filter(|n| plan.roots.contains(n)) {
                 progress::check()?;
                 progress::emit(n, Stage::Stopping, Diagnostic::stopping());
                 runners[n]
@@ -122,7 +98,7 @@ impl<'a> Session<'a> {
         let mut launched = Vec::new();
         let mut unavailable = BTreeSet::new();
         let result = (|| -> Result<()> {
-            for name in &order {
+            for name in &plan.order {
                 progress::check()?;
                 // PostgreSQL provisions credentials after prepare_all. Apply them
                 // before the first migration hook, preserving explicit overrides.
@@ -145,7 +121,7 @@ impl<'a> Session<'a> {
                     let mut dependencies =
                         rt.r.dependencies
                             .iter()
-                            .filter(|d| !standalone || required.contains(&d.name))
+                            .filter(|d| !plan.standalone || plan.required.contains(&d.name))
                             .peekable();
                     if dependencies.peek().is_some() {
                         progress::emit(name, Stage::Waiting, Diagnostic::checking_dependencies());
@@ -188,7 +164,7 @@ impl<'a> Session<'a> {
                         launched.push(name);
                     }
                     progress::check()?;
-                    let outcome = rt.start(!roots.contains(name))?;
+                    let outcome = rt.start(!plan.roots.contains(name))?;
                     if rt.r.placement.control["provision_postgres"].is_object() {
                         database_env = rt.postgres_environment(self.env.root, ws, None)?;
                     }
@@ -211,7 +187,7 @@ impl<'a> Session<'a> {
                             StartOutcome::Output(text) => lines.raw(name, text),
                         }
                     }
-                    Err(_) if !required.contains(name) => {
+                    Err(_) if !plan.required.contains(name) => {
                         progress::emit(name, Stage::Failed, Diagnostic::optional_failed());
                         unavailable.insert(name.clone());
                         lines.record(name, Diagnostic::outcome_optional_failed());

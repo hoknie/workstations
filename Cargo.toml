@@ -23,6 +23,8 @@ version = "0.2.0"
 edition = "2024"
 
 [workspace.dependencies]
+syn = { version = "2", features = ["full", "visit"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
 strum = { version = "0.28", features = ["derive"] }
 authorization = { path = "src/libs/authorization" }
 portal-domain = { path = "src/libs/portal" }
@@ -93,6 +95,8 @@ uuid.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
+syn.workspace = true
+proc-macro2.workspace = true
 jsonschema.workspace = true
 regex.workspace = true
 shlex.workspace = true

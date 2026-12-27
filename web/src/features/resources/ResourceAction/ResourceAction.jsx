@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { createPortal } from "react-dom";
 import { Play, RotateCw } from "lucide-react";
 
 import { Drawer } from "#ui/Drawer";
+
+import { useValidChoice } from "#hooks/useValidChoice";
 
 import { t } from "#i18n";
 
@@ -20,7 +22,7 @@ export function ResourceAction({
   ...button
 }) {
   const { data, disabled, run } = workspace;
-  const [choice, setChoice] = useState(null);
+
   const restart = action === Op.Restart;
   const names = targets.map((row) => row.name);
   const selected = new Set(names);
@@ -37,16 +39,15 @@ export function ResourceAction({
         ].filter((id) => !selected.has(id))
       : [];
   const offerChoice = pending.length > 0;
-  const showChoice =
-    choice &&
-    offerChoice &&
-    choice.profile === data.profile &&
-    choice.action === action &&
-    choice.names.length === names.length &&
-    choice.names.every((id) => selected.has(id));
-  useEffect(() => {
-    if (choice && !showChoice) setChoice(null);
-  }, [choice, showChoice]);
+  const [choice, setChoice] = useValidChoice(
+    (choice) =>
+      !disabled &&
+      offerChoice &&
+      choice.profile === data.profile &&
+      choice.action === action &&
+      choice.names.length === names.length &&
+      choice.names.every((id) => selected.has(id)),
+  );
   const name = targets.map((row) => row.title || row.name).join(", ");
   function submit(noDeps) {
     setChoice(null);
@@ -69,7 +70,7 @@ export function ResourceAction({
       >
         {children}
       </button>
-      {showChoice &&
+      {choice &&
         createPortal(
           <Drawer
             centered

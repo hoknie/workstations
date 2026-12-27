@@ -1,10 +1,10 @@
 use super::output::paint;
+use crate::cases::servers::TokenOptions;
 use anyhow::Result;
 use infrastructure::providers::application_state::ApplicationState;
 
 pub(super) async fn administer(
     station: &ApplicationState,
-    path: &std::path::Path,
     args: super::admin_args::AdminArgs,
     json: bool,
 ) -> Result<()> {
@@ -29,11 +29,13 @@ pub(super) async fn administer(
     let status = crate::cases::servers::admin(
         station,
         task,
-        name.as_deref(),
-        (status_only || !permissions.is_empty()).then_some(permissions),
-        ttl_seconds,
+        TokenOptions {
+            name: name.as_deref(),
+            grants: (status_only || !permissions.is_empty()).then_some(permissions),
+            ttl_seconds,
+        },
     )?;
-    super::serve::notify_admin(path, task).await;
+    super::serve::notify_admin(&station.paths.config, task).await;
     if list && json {
         let keys = ["has_token", "external", "expired", "expires_at", "tokens"];
         let tokens = keys

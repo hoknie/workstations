@@ -1,20 +1,22 @@
-pub use entity::{
+pub use entities::{
     control_method::ControlMethod, operation::Operation, resource_kind::ResourceKind,
 };
-pub mod dto;
-pub mod entity;
+pub mod transfers;
+pub use transfers as dto;
+pub mod entities;
+pub use entities as entity;
 pub mod storage;
-pub use dto::diagnostic::{Diagnostic, DiagnosticCode};
-pub use entity::DisplayKind;
-pub use entity::Health;
-pub use entity::Hook;
-pub use entity::PeerCapability;
-pub use entity::Readiness;
-pub use entity::ResourceState;
-pub use entity::RunMode;
-pub use entity::ScopeType;
-pub use entity::SocketEvent;
-pub use entity::Stage;
-pub use entity::TaskTarget;
-pub use entity::resource::{Dependency, Resource};
-pub use entity::workspace::*;
+pub use entities::DisplayKind;
+pub use entities::Health;
+pub use entities::Hook;
+pub use entities::PeerCapability;
+pub use entities::Readiness;
+pub use entities::ResourceState;
+pub use entities::RunMode;
+pub use entities::ScopeType;
+pub use entities::SocketEvent;
+pub use entities::Stage;
+pub use entities::TaskTarget;
+pub use entities::resource::{Dependency, Resource};
+pub use entities::workspace::*;
+pub use transfers::diagnostic::{Diagnostic, DiagnosticCode};

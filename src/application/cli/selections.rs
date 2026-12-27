@@ -1,4 +1,5 @@
 use super::{output::display, profile_command::ProfileCommand, status_format::StatusFormat};
+use crate::cases::workspaces::WorkspaceCommand;
 use anyhow::Result;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::json;
@@ -56,12 +57,14 @@ pub(super) fn profile(
                 ProfileCommand::Use { .. } | ProfileCommand::Reset => {
                     crate::cases::workspaces::execute(
                         station,
-                        &current,
-                        Op::Profile,
-                        &[],
+                        WorkspaceCommand {
+                            profile: &current,
+                            operation: Op::Profile,
+                            names: &[],
+                            task: None,
+                            log_offset: 0,
+                        },
                         None,
-                        None,
-                        0,
                     )?
                 }
                 _ => unreachable!(),

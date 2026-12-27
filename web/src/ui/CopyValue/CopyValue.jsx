@@ -10,7 +10,7 @@ import "./CopyValue.css";
 export function CopyValue({
   value,
   label = t("common.copy"),
-  fallback = t("sharing.copyTheTokenManually"),
+  fallback = label,
 }) {
   const { copy, result } = useClipboard(value);
   return (

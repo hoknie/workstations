@@ -4,6 +4,8 @@ use super::{
     directory::{self, key},
     oidc, session,
 };
+use crate::portal::access::policies::directory_view::DirectoryView;
+use crate::portal::access::session_grant::SessionGrant;
 use crate::portal::audit_event::AuditEvent;
 use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Portal, now};
@@ -12,7 +14,7 @@ use infrastructure::portal::RecordKind;
 use serde_json::{Value, json};
 
 pub(super) async fn finish(p: &Portal, cookie: &str, params: &Value) -> Result<String> {
-    ensure!(p.team, "organization required");
+    ensure!(p.configuration.team, "organization required");
     let state = params["state"].as_str().context("missing state")?;
     let pending = consume(p, RecordKind::OidcState, &hash(state)).await?;
     ensure!(pending["browser"] == hash(cookie), "unknown browser");
@@ -22,8 +24,8 @@ pub(super) async fn finish(p: &Portal, cookie: &str, params: &Value) -> Result<S
         params["code"].as_str().context("missing code")?,
     )
     .await?;
-    let _lock = p.edit.lock().await;
-    let settings = p.settings()?;
+    let _lock = p.lifecycle.edit.lock().await;
+    let settings = p.settings().await?;
     let cfg = &settings["oidc"];
     ensure!(
         claims["iss"] == cfg["issuer"] && cfg["client_id"] == pending["client_id"],
@@ -109,15 +111,33 @@ pub(super) async fn finish(p: &Portal, cookie: &str, params: &Value) -> Result<S
             user
         }
     };
-    let actor = directory::resolve(p, &settings, &member, groups).await?;
+    let actor = directory::resolve(
+        DirectoryView {
+            portal: p,
+            settings: &settings,
+        },
+        &member,
+        groups,
+    )
+    .await?;
     let auth_time = claims["auth_time"].as_i64().unwrap_or(now()).min(now());
     p.audit(&actor, AuditEvent::Login, "oidc", AuditOutcome::Accepted)
         .await?;
-    session::issue(p, &settings, &member, groups, auth_time, None).await
+    session::issue(
+        p,
+        &settings,
+        SessionGrant {
+            identity: &member,
+            groups,
+            authenticated: auth_time,
+            parent: None,
+        },
+    )
+    .await
 }
 
 pub(super) async fn redeem(p: &Portal, code: &str) -> Result<Value> {
-    ensure!(p.team, "organization required");
+    ensure!(p.configuration.team, "organization required");
     let ticket = consume(p, RecordKind::Pair, &hash(code)).await?;
     let parent = ticket["session"].as_str().context("missing parent")?;
     let actor = session::current(p, parent).await?;
@@ -126,17 +146,19 @@ pub(super) async fn redeem(p: &Portal, code: &str) -> Result<Value> {
             .await?
             .context("expired session")?;
     ensure!(original["parent"].is_null(), "already delegated");
-    let settings = p.settings()?;
+    let settings = p.settings().await?;
     let member = json!({"id":original["user"],"name":actor.name});
     p.audit(&actor, AuditEvent::Pair, "session", AuditOutcome::Accepted)
         .await?;
     let token = session::issue(
         p,
         &settings,
-        &member,
-        &original["groups"],
-        original["authenticated"].as_i64().unwrap_or_default(),
-        Some(parent),
+        SessionGrant {
+            identity: &member,
+            groups: &original["groups"],
+            authenticated: original["authenticated"].as_i64().unwrap_or_default(),
+            parent: Some(parent),
+        },
     )
     .await?;
     Ok(json!({"token":token}))

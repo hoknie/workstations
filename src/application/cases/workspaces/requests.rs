@@ -1,35 +1,25 @@
 use super::{ResourceRequest, access::Access, execution::execute_locked};
+use crate::cases::workspaces::WorkspaceCommand;
 use anyhow::{Result, ensure};
 use infrastructure::progress;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::{Value, json};
 use workspaces::Diagnostic;
 use workspaces::Operation as Op;
-use workspaces::{Workspace, dto::selection::Binding, storage::selection::SelectionStore, text};
+
+use workspaces::{storage::selection::SelectionStore, text, transfers::selection::Binding};
 
 pub fn execute(
     station: &mut ApplicationState,
-    profile: &str,
-    action: Op,
-    names: &[String],
-    task: Option<&str>,
+    command: WorkspaceCommand<'_>,
     binding: Option<Binding>,
-    log_offset: u16,
 ) -> Result<Value> {
-    let _lock = if action.is_read() {
+    let _lock = if command.operation.is_read() {
         None
     } else {
         station.lock()?
     };
-    execute_locked(
-        station,
-        profile,
-        action,
-        names,
-        task,
-        Access::Local(binding),
-        log_offset,
-    )
+    execute_locked(station, command, Access::Local(binding))
 }
 
 pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> Result<Value> {
@@ -42,13 +32,46 @@ pub fn switch_profile(station: &mut ApplicationState, from: &str, to: &str) -> R
 
 pub(crate) fn switch_locked(station: &mut ApplicationState, from: &str, to: &str) -> Result<Value> {
     // Resolve the destination, including manual bindings, before stopping anything.
-    Workspace::selected(&station.config, to, station.mode, &station.store.load()?)?;
-    let stopped = execute_locked(station, from, Op::Down, &[], None, Access::Local(None), 0)
-        .map_err(|e| Diagnostic::stack_stop_failed().caused_by(&e))?;
+    station
+        .store
+        .load()?
+        .resolve_workspace(&station.config, to, station.mode)?;
+    let stopped = execute_locked(
+        station,
+        WorkspaceCommand {
+            profile: from,
+            operation: Op::Down,
+            names: &[],
+            task: None,
+            log_offset: 0,
+        },
+        Access::Local(None),
+    )
+    .map_err(|e| Diagnostic::stack_stop_failed().caused_by(&e))?;
     progress::check()?;
-    execute_locked(station, to, Op::Profile, &[], None, Access::Local(None), 0)?;
-    let started = execute_locked(station, to, Op::Up, &[], None, Access::Local(None), 0)
-        .map_err(|e| Diagnostic::stack_start_failed().caused_by(&e))?;
+    execute_locked(
+        station,
+        WorkspaceCommand {
+            profile: to,
+            operation: Op::Profile,
+            names: &[],
+            task: None,
+            log_offset: 0,
+        },
+        Access::Local(None),
+    )?;
+    let started = execute_locked(
+        station,
+        WorkspaceCommand {
+            profile: to,
+            operation: Op::Up,
+            names: &[],
+            task: None,
+            log_offset: 0,
+        },
+        Access::Local(None),
+    )
+    .map_err(|e| Diagnostic::stack_start_failed().caused_by(&e))?;
     let summary = workspaces::items(&stopped["summary"])
         .chain(workspaces::items(&started["summary"]))
         .collect::<Vec<_>>();
@@ -99,12 +122,14 @@ pub fn peer_operation(
     let op = if action == Op::Start { Op::Up } else { action };
     let data = execute_locked(
         station,
-        &profile,
-        op,
-        &[resource],
-        None,
+        WorkspaceCommand {
+            profile: &profile,
+            operation: op,
+            names: &[resource],
+            task: None,
+            log_offset,
+        },
         Access::Peer(&instance),
-        log_offset,
     )?;
     if action == Op::Logs {
         Ok(data)

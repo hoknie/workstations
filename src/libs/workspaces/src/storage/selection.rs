@@ -1,4 +1,4 @@
-use crate::dto::selection::Selection;
+use crate::transfers::selection::Selection;
 use anyhow::Result;
 
 pub trait SelectionStore {

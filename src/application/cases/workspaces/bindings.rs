@@ -1,16 +1,16 @@
 use anyhow::Result;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::{Value, json};
-use workspaces::{Workspace, storage::selection::SelectionStore};
+
+use workspaces::storage::selection::SelectionStore;
 
 /// Read effective placement without probing services or revealing control definitions.
 pub fn bindings(station: &ApplicationState, resource: Option<&str>) -> Result<Value> {
-    let ws = Workspace::selected(
-        &station.config,
-        &station.profile,
-        station.mode,
-        &station.store.load()?,
-    )?;
+    let ws =
+        station
+            .store
+            .load()?
+            .resolve_workspace(&station.config, &station.profile, station.mode)?;
     let selected = resource.map(|id| ws.get(id)).transpose()?;
     let rows = ws
         .resources

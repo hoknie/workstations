@@ -1,5 +1,6 @@
+use super::types::dependency_plan::DependencyPlan;
 use super::{report::Report, session::Session};
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail, ensure};
 use infrastructure::{progress, runtime::Runtime};
 use std::collections::{BTreeMap, BTreeSet};
 use workspaces::Operation as Op;
@@ -29,23 +30,21 @@ impl<'a> Session<'a> {
     }
     pub(super) fn prepare_all(
         &self,
-        order: &[String],
-        roots: &[String],
-        required: &BTreeSet<String>,
+        plan: &DependencyPlan,
         lines: &mut Report,
         reused: &mut BTreeSet<String>,
     ) -> Result<BTreeMap<String, Runtime<'a>>> {
         let ws = self.env.ws;
         let mut runners = BTreeMap::new();
-        for name in order {
+        for name in &plan.order {
             progress::check()?;
-            let dependency = !roots.contains(name);
+            let dependency = !plan.roots.contains(name);
             if !dependency {
                 progress::emit(name, Stage::Preparing, Diagnostic::checking_settings());
             }
             let resource = ws.get(name)?;
             if resource.placement.remote {
-                if required.contains(name) {
+                if plan.required.contains(name) {
                     let (state, health) = self.env.peers.status(resource)?;
                     ensure!(
                         state == ResourceState::Running
@@ -79,7 +78,7 @@ impl<'a> Session<'a> {
                     }
                     runners.insert(name.clone(), rt);
                 }
-                Err(_) if !required.contains(name) => {
+                Err(_) if !plan.required.contains(name) => {
                     progress::emit(name, Stage::Failed, Diagnostic::optional_unavailable());
                     lines.record(name, Diagnostic::outcome_optional_unavailable())
                 }
@@ -90,5 +89,47 @@ impl<'a> Session<'a> {
             }
         }
         Ok(runners)
+    }
+}
+
+impl Session<'_> {
+    pub(in crate::cases::workspaces) fn dependency_plan(
+        &self,
+        roots: Vec<String>,
+        action: Op,
+        op: Op,
+    ) -> Result<DependencyPlan> {
+        let ws = self.env.ws;
+        // Keep dependency metadata available for endpoint interpolation.
+        let standalone = matches!(action, Op::UpOnly | Op::RestartOnly);
+        // Order selected dependencies before consumers, even for a partial group.
+        let mut order = ws.order(&roots)?;
+        if standalone || op == Op::Stop {
+            order.retain(|n| roots.contains(n));
+        }
+        if op == Op::Stop && action != Op::ForceStop {
+            for other in ws
+                .resources
+                .values()
+                .filter(|r| !r.placement.remote && !roots.contains(&r.name))
+            {
+                if other.dependencies.iter().any(|d| roots.contains(&d.name))
+                    && self.runtime(other)?.status()?.0 == ResourceState::Running
+                {
+                    bail!(Diagnostic::resource_in_use(&other.name))
+                }
+            }
+        }
+        let required = if standalone {
+            roots.iter().cloned().collect()
+        } else {
+            ws.required(&roots)?
+        };
+        Ok(DependencyPlan {
+            roots,
+            order,
+            required,
+            standalone,
+        })
     }
 }

@@ -14,26 +14,11 @@ fn hash(token: &str) -> String {
 
 fn authorize(p: &Portal, user: &Actor) -> Result<()> {
     ensure!(
-        p.team && AdminKind::Tokens.permitted(user),
+        p.configuration.team && AdminKind::Tokens.permitted(user),
         PortalError::Denied
     );
     ensure!(user.recent(), PortalError::SignInAgain);
     Ok(())
-}
-
-pub(crate) async fn pending(p: &Portal) -> Result<Value> {
-    let mut tickets = p.db.list(RecordKind::Enrollment).await?;
-    tickets.sort_by_key(|r| std::cmp::Reverse(r["expires"].as_i64()));
-    Ok(Value::Array(
-        tickets
-            .into_iter()
-            .map(|r| {
-                json!({
-                    "id":r["id"], "name":r["workspace"]["name"], "expires":r["expires"]
-                })
-            })
-            .collect(),
-    ))
 }
 
 pub(super) async fn issue(p: &Portal, user: &Actor, requested: &Value) -> Result<Value> {
@@ -97,9 +82,9 @@ fn ticket_id(token: &str, kind: super::TicketKind) -> Result<&str> {
 }
 
 pub(super) async fn redeem(p: &Portal, token: &str) -> Result<Value> {
-    ensure!(p.team, "not an organization");
+    ensure!(p.configuration.team, "not an organization");
     let id = ticket_id(token, super::TicketKind::Join)?;
-    let _edit = p.edit.lock().await;
+    let _edit = p.lifecycle.edit.lock().await;
     let record =
         p.db.get(RecordKind::Enrollment, id)
             .await?
@@ -134,12 +119,12 @@ pub(super) async fn redeem(p: &Portal, token: &str) -> Result<Value> {
         p.db.insert(RecordKind::Device, id, &data).await?,
         "device exists"
     );
-    let _ = p.events.send(());
+    let _ = p.lifecycle.events.send(());
     Ok(json!({"id":id,"credential":credential,"protocol":2}))
 }
 
 pub(super) async fn connected(p: &Portal, token: &str) -> Result<String> {
-    ensure!(p.team, "not an organization");
+    ensure!(p.configuration.team, "not an organization");
     let id = ticket_id(token, super::TicketKind::Device)?;
     let record =
         p.db.get(RecordKind::Device, id)
@@ -163,7 +148,7 @@ pub(super) async fn connected(p: &Portal, token: &str) -> Result<String> {
 pub(super) async fn revoke_pending(p: &Portal, user: &Actor, id: &str) -> Result<Value> {
     authorize(p, user)?;
     Uuid::parse_str(id)?;
-    let _edit = p.edit.lock().await;
+    let _edit = p.lifecycle.edit.lock().await;
     p.audit(
         user,
         AuditEvent::EnrollmentRevoke,
@@ -189,7 +174,7 @@ pub(super) async fn revoke_pending(p: &Portal, user: &Actor, id: &str) -> Result
 pub(super) async fn revoke(p: &Portal, user: &Actor, id: &str) -> Result<Value> {
     authorize(p, user)?;
     Uuid::parse_str(id)?;
-    let _edit = p.edit.lock().await;
+    let _edit = p.lifecycle.edit.lock().await;
     p.audit(
         user,
         AuditEvent::EnrollmentRevoke,

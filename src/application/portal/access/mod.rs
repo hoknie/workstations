@@ -1,13 +1,13 @@
-mod actor;
+use identities::actor;
 mod admin;
-mod admin_action;
-mod effective;
 pub(crate) use admin_action::AdminAction;
-mod admin_kind;
 pub(crate) use admin_kind::AdminKind;
-mod credentials;
-mod delegation;
-mod directory;
+use identities::admin_action;
+use identities::admin_kind;
+use policies::credentials;
+use policies::delegation;
+use policies::directory;
+use policies::effective;
 mod http;
 mod login;
 mod oidc;
@@ -26,3 +26,16 @@ mod policy_tests;
 
 #[cfg(test)]
 mod scale;
+
+use identities::session_grant;
+
+use identities::session_state;
+
+#[cfg(test)]
+mod revocation_tests;
+
+mod identities;
+
+mod policies;
+
+mod changes;

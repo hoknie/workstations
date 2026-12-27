@@ -11,14 +11,14 @@ async fn pending_tickets_hide_secrets_and_do_not_revoke_devices() -> Result<()> 
     let id = first["id"].as_str().unwrap();
     let token = first["token"].as_str().unwrap();
     assert_eq!(
-        enrollment::pending(&p).await?,
+        crate::portal::enrollments::pending(&p).await?,
         json!([{"id":id,"name":"Demo","expires":first["expires"]}])
     );
     enrollment::revoke_pending(&p, &actor, id).await?;
     assert!(enrollment::redeem(&p, token).await.is_err());
     let second = enrollment::issue(&p, &actor, &json!({"name":"Demo"})).await?;
     let device = enrollment::redeem(&p, second["token"].as_str().unwrap()).await?;
-    assert_eq!(enrollment::pending(&p).await?, json!([]));
+    assert_eq!(crate::portal::enrollments::pending(&p).await?, json!([]));
     let id = second["id"].as_str().unwrap();
     assert!(enrollment::revoke_pending(&p, &actor, id).await.is_err());
     assert_eq!(

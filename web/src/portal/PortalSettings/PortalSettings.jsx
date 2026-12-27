@@ -26,9 +26,10 @@ import { Access } from "#portal/Access";
 import { Audit } from "#portal/Audit";
 import { NotificationSettings } from "#portal/NotificationSettings";
 import { Organizations } from "#portal/Organizations";
-import { PortalConfig } from "#portal/PortalConfig";
-import { PortalError } from "#portal/PortalError";
 import { SystemInfo } from "#portal/SystemInfo";
+
+import { PortalConfig } from "#features/portal/PortalConfig";
+import { PortalError } from "#features/portal/PortalError";
 
 import { AppearanceControls } from "#ui/AppearanceControls";
 import { EmptyState } from "#ui/EmptyState";

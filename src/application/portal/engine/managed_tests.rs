@@ -1,4 +1,5 @@
-use super::{enrollment, execute, managed, routes, tests::fixture};
+use super::{enrollment, managed, routes, tests::fixture};
+use crate::portal::types::startup::PortalStartup;
 use crate::portal::{Actor, Portal, PortalError, registry};
 use anyhow::Result;
 use infrastructure::portal::RecordKind;
@@ -29,14 +30,14 @@ async fn refuses_untrusted_paths_and_secret_references() -> Result<()> {
     let (mut p, dir, entry) = fixture().await?;
     let actor = Actor::root();
     let mut q = json!({"url":"https://example.invalid","token":"join.fake","path":entry["path"]});
-    assert!(managed::connect(&p, &actor, "a", &q).await.is_err());
-    p.team = false;
-    assert!(managed::connect(&p, &actor, "a", &q).await.is_err());
+    assert!(p.connect_agent(&actor, "a", &q).await.is_err());
+    p.configuration.team = false;
+    assert!(p.connect_agent(&actor, "a", &q).await.is_err());
     p.db.put(RecordKind::Workspace, "a", &entry).await?;
     for token in ["file:/tmp/secret", "env:KEY", "device.abc", "code"] {
         q["token"] = json!(token);
         assert_eq!(
-            managed::connect(&p, &actor, "a", &q)
+            p.connect_agent(&actor, "a", &q)
                 .await
                 .unwrap_err()
                 .downcast_ref(),
@@ -60,21 +61,23 @@ async fn personal_agent_registers_resumes_and_disconnects() -> Result<()> {
     let ticket = enrollment::issue(&team, &actor, &json!({"name":"Demo"})).await?;
     let open = || {
         Portal::new(
-            dir.join("personal"),
-            dir.join("portal.yaml"),
-            json!({}),
-            false,
+            PortalStartup {
+                home: dir.join("personal"),
+                path: dir.join("portal.yaml"),
+                cfg: json!({}),
+                team: false,
+            },
             String::new(),
         )
     };
     let personal = open().await?;
     personal.db.put(RecordKind::Workspace, "a", &entry).await?;
     let q = json!({"token":ticket["token"],"url":url,"path":"/not/the/workspace.yaml"});
-    let result = managed::connect(&personal, &actor, "a", &q).await?;
+    let result = personal.connect_agent(&actor, "a", &q).await?;
     assert_eq!(result["url"], url);
     assert!(result.get("credential").is_none());
     online(&personal).await?;
-    assert!(managed::connect(&personal, &actor, "a", &q).await.is_err());
+    assert!(personal.connect_agent(&actor, "a", &q).await.is_err());
     assert!(registry::remove(&personal, &actor, "a").await.is_err());
     let link = personal.db.get(RecordKind::AgentLink, "a").await?.unwrap();
     assert!(!link.to_string().contains(ticket["token"].as_str().unwrap()));
@@ -88,7 +91,9 @@ async fn personal_agent_registers_resumes_and_disconnects() -> Result<()> {
         .get(RecordKind::Workspace, ticket["id"].as_str().unwrap())
         .await?
         .unwrap();
-    let result = execute(&team, &actor, &remote, &json!({"action":"status"})).await?;
+    let result = team
+        .execute_workspace(&actor, &remote, &json!({"action":"status"}))
+        .await?;
     assert_eq!(result["profile"], "dev");
     managed::disconnect(&personal, &actor, "a").await?;
     assert!(personal.agents.lock().await.is_empty());
@@ -97,7 +102,8 @@ async fn personal_agent_registers_resumes_and_disconnects() -> Result<()> {
         None::<Value>
     );
     assert_eq!(
-        managed::connect(&personal, &actor, "a", &q)
+        personal
+            .connect_agent(&actor, "a", &q)
             .await
             .unwrap_err()
             .downcast_ref(),

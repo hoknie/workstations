@@ -3,7 +3,45 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react",
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "#features/portal/ConfigurationFields": [
+        "./src/features/portal/ConfigurationFields/ConfigurationFields.jsx"
+      ],
+      "#features/portal/BulkOperations": [
+        "./src/features/portal/BulkOperations/BulkOperations.jsx"
+      ],
+      "#features/portal/CommandPalette": [
+        "./src/features/portal/CommandPalette/CommandPalette.jsx"
+      ],
+      "#features/portal/FeedError": [
+        "./src/features/portal/FeedError/FeedError.jsx"
+      ],
+      "#features/portal/Notifications": [
+        "./src/features/portal/Notifications/Notifications.jsx"
+      ],
+      "#features/portal/PortalConfig": [
+        "./src/features/portal/PortalConfig/PortalConfig.jsx"
+      ],
+      "#features/portal/PortalError": [
+        "./src/features/portal/PortalError/PortalError.jsx"
+      ],
+      "#features/portal/WorkspaceAgent": [
+        "./src/features/portal/WorkspaceAgent/WorkspaceAgent.jsx"
+      ],
+      "#features/portal/WorkspaceFields": [
+        "./src/features/portal/WorkspaceFields/WorkspaceFields.jsx"
+      ],
+      "#features/portal/WorkspaceForm": [
+        "./src/features/portal/WorkspaceForm/WorkspaceForm.jsx"
+      ],
+      "#features/portal/WorkspaceOptions": [
+        "./src/features/portal/WorkspaceOptions/WorkspaceOptions.jsx"
+      ],
+      "#features/portal/WorkspaceRemoval": [
+        "./src/features/portal/WorkspaceRemoval/WorkspaceRemoval.jsx"
+      ]
+    }
   },
   "include": ["src", "tests"]
 }

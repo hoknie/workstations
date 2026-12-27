@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::PathBuf};
 use workspaces::Diagnostic;
-use workspaces::{dto::selection::Selection, storage::selection::SelectionStore};
+use workspaces::{storage::selection::SelectionStore, transfers::selection::Selection};
 
 #[derive(Clone)]
 pub enum LocalSelection {

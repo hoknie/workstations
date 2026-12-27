@@ -1,7 +1,7 @@
 mod bindings;
-pub use bindings::bindings;
-mod access;
 pub(crate) use access::Access;
+pub use bindings::bindings;
+use types::access;
 mod execution;
 pub(crate) use execution::execute_locked;
 mod launch;
@@ -11,11 +11,20 @@ mod operations;
 mod permissions;
 mod preparation;
 mod publication;
-mod report;
+use types::report;
 mod requests;
-mod resource_request;
-mod session;
+use types::resource_request;
+use types::session;
 mod snapshot;
 pub(crate) use requests::switch_locked;
 pub use requests::{execute, peer_operation, switch_profile};
 pub use resource_request::ResourceRequest;
+
+use types::workspace_command;
+pub use workspace_command::WorkspaceCommand;
+
+mod types;
+
+pub use types::log_options::LogOptions;
+
+mod remote_logs;

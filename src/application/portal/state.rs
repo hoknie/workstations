@@ -1,36 +1,30 @@
 use super::{Actor, now};
+use crate::portal::types::startup::PortalStartup;
 use anyhow::{Context, Result, ensure};
 use infrastructure::portal::RecordKind;
 use infrastructure::portal::{Store, private_dir, private_write};
 use serde_json::{Value, json};
-use std::{fs, path::PathBuf, sync::Arc};
+use std::{fs, sync::Arc};
 use tokio::sync::{Mutex, broadcast};
 use uuid::Uuid;
 
 #[derive(Clone)]
 pub(crate) struct Portal {
-    pub team: bool,
-    pub home: PathBuf,
-    pub path: PathBuf,
-    pub cfg: Value,
-    pub token: String,
-    pub origin: String,
+    pub configuration: super::settings::PortalSettings,
+    pub lifecycle: super::lifecycle::Lifecycle,
+    pub scheduler: Arc<Mutex<super::scheduler::OperationScheduler>>,
     pub db: Store,
-    pub started: i64,
-    pub events: broadcast::Sender<()>,
-    pub agents: Arc<Mutex<std::collections::HashMap<String, super::engine::agent_link::AgentLink>>>,
-    pub edit: Arc<Mutex<()>>,
-    pub admission: Arc<Mutex<()>>,
-    pub shutdown: Arc<tokio::sync::Notify>,
+    pub agents: Arc<Mutex<std::collections::HashMap<String, super::agent_link::AgentLink>>>,
     pub client: reqwest::Client,
-    pub had_file: bool,
 }
 impl Portal {
     pub async fn new(
-        home: PathBuf,
-        path: PathBuf,
-        cfg: Value,
-        team: bool,
+        PortalStartup {
+            home,
+            path,
+            cfg,
+            team,
+        }: PortalStartup,
         origin: String,
     ) -> Result<Self> {
         private_dir(&home)?;
@@ -42,43 +36,55 @@ impl Portal {
             .build()?;
         let had_file = path.is_file();
         Ok(Self {
-            home,
-            path,
-            had_file,
-            cfg,
-            team,
-            origin,
             db,
             client,
-            started: now(),
-            token: if team {
-                String::new()
-            } else {
-                format!("{}{}", Uuid::new_v4(), Uuid::new_v4())
-            },
-            events: broadcast::channel(64).0,
+            scheduler: Default::default(),
             agents: Default::default(),
-            edit: Default::default(),
-            admission: Default::default(),
-            shutdown: Default::default(),
+            configuration: super::settings::PortalSettings {
+                home,
+                path,
+                had_file,
+                cfg,
+                team,
+                origin,
+
+                token: if team {
+                    String::new()
+                } else {
+                    format!("{}{}", Uuid::new_v4(), Uuid::new_v4())
+                },
+            },
+            lifecycle: super::lifecycle::Lifecycle {
+                started: now(),
+                events: broadcast::channel(64).0,
+                edit: Default::default(),
+                shutdown: Default::default(),
+            },
         })
     }
-    pub fn settings(&self) -> Result<Value> {
-        let mut settings = if self.had_file || self.path.is_file() {
-            ensure!(self.path.is_file(), "portal configuration removed");
-            ::config::load_portal(&self.path)?
+    pub async fn settings(&self) -> Result<Value> {
+        let portal = self.clone();
+        infrastructure::portal::blocking(move || portal.load_settings()).await
+    }
+    fn load_settings(&self) -> Result<Value> {
+        let mut settings = if self.configuration.had_file || self.configuration.path.is_file() {
+            ensure!(
+                self.configuration.path.is_file(),
+                "portal configuration removed"
+            );
+            ::config::load_portal(&self.configuration.path)?
         } else {
-            self.cfg.clone()
+            self.configuration.cfg.clone()
         };
-        let file = self.home.join("oidc.json");
-        if self.team && settings["oidc"].is_null() && file.is_file() {
+        let file = self.configuration.home.join("oidc.json");
+        if self.configuration.team && settings["oidc"].is_null() && file.is_file() {
             settings["oidc"] =
                 serde_json::from_slice(&self.db.decrypt("oidc", &fs::read_to_string(file)?)?)?;
         }
         Ok(settings)
     }
     pub async fn effective(&self) -> Result<Value> {
-        let mut cfg = self.settings()?;
+        let mut cfg = self.settings().await?;
         if let Some(v) = self.db.get(RecordKind::Settings, "overlay").await? {
             for k in ["organization", "intervals", "notifications"] {
                 if !v[k].is_null() {
@@ -97,19 +103,29 @@ impl Portal {
         }
         anyhow::bail!("expected env:NAME or file:PATH")
     }
-    pub fn secret(&self, reference: &str) -> Result<String> {
+    pub async fn secret(&self, reference: &str) -> Result<String> {
+        let portal = self.clone();
+        let reference = reference.to_owned();
+        infrastructure::portal::blocking(move || portal.read_secret(&reference)).await
+    }
+    fn read_secret(&self, reference: &str) -> Result<String> {
         if let Some(id) = reference.strip_prefix("secret:") {
             let key = Uuid::parse_str(id)?.to_string();
             return Ok(String::from_utf8(self.db.decrypt(
                 &key,
-                &fs::read_to_string(self.home.join("secrets").join(&key))?,
+                &fs::read_to_string(self.configuration.home.join("secrets").join(&key))?,
             )?)?);
         }
         Self::external(reference)
     }
-    pub fn save_secret(&self, secret: &str) -> Result<String> {
+    pub async fn save_secret(&self, secret: &str) -> Result<String> {
+        let portal = self.clone();
+        let secret = secret.to_owned();
+        infrastructure::portal::blocking(move || portal.write_secret(&secret)).await
+    }
+    fn write_secret(&self, secret: &str) -> Result<String> {
         let id = Uuid::new_v4().to_string();
-        let dir = self.home.join("secrets");
+        let dir = self.configuration.home.join("secrets");
         private_dir(&dir)?;
         private_write(
             &dir.join(&id),
@@ -124,9 +140,18 @@ impl Portal {
         target: &str,
         outcome: impl AsRef<str>,
     ) -> Result<()> {
+        self.record_audit(&actor.id, action, target, outcome).await
+    }
+    pub async fn record_audit(
+        &self,
+        actor: &str,
+        action: impl AsRef<str>,
+        target: &str,
+        outcome: impl AsRef<str>,
+    ) -> Result<()> {
         let id = Uuid::new_v4().to_string();
-        self.db.put(RecordKind::Audit,&id,&json!({"id":id,"actor":actor.id,"action":action.as_ref(),"target":target,"outcome":outcome.as_ref(),"created":now()})).await?;
-        let _ = self.events.send(());
+        self.db.put(RecordKind::Audit,&id,&json!({"id":id,"actor":actor,"action":action.as_ref(),"target":target,"outcome":outcome.as_ref(),"created":now()})).await?;
+        let _ = self.lifecycle.events.send(());
         Ok(())
     }
 }

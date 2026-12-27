@@ -30,3 +30,21 @@ export function portalConfigIssue(doc, fields) {
   }
   return t("portal.configInvalid");
 }
+
+export function configurationDiff(base, value) {
+  const before = base.split("\n"),
+    after = value.split("\n");
+  return Array.from(
+    { length: Math.max(before.length, after.length) },
+    (_, i) =>
+      before[i] === after[i]
+        ? []
+        : [
+            before[i] != null ? "- " + before[i] : null,
+            after[i] != null ? "+ " + after[i] : null,
+          ],
+  )
+    .flat()
+    .filter(Boolean)
+    .join("\n");
+}

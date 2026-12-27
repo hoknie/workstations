@@ -7,3 +7,8 @@ mod portal;
 pub use config;
 pub use infrastructure;
 pub use workspaces;
+
+mod lifecycle;
+
+#[cfg(test)]
+mod architecture;

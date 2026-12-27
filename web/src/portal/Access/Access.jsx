@@ -10,7 +10,8 @@ import {
 
 import { EffectiveAccess } from "#portal/EffectiveAccess";
 import { GrantEditor } from "#portal/GrantEditor";
-import { PortalError } from "#portal/PortalError";
+
+import { PortalError } from "#features/portal/PortalError";
 
 import { Confirmation } from "#ui/Confirmation";
 import { CopyValue } from "#ui/CopyValue";
@@ -244,7 +245,10 @@ export function Access({ ctx, kind }) {
           title={t("portal.copyThisValueNow")}
           close={() => reveal(null)}
         >
-          <CopyValue value={secret} />
+          <CopyValue
+            value={secret}
+            fallback={t("sharing.copyTheTokenManually")}
+          />
         </Drawer>
       )}
       {item && (

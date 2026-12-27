@@ -4,6 +4,7 @@ use super::{
     login, oidc,
 };
 use crate::portal::PortalError;
+use crate::portal::access::policies::directory_view::DirectoryView;
 use crate::portal::audit_event::AuditEvent;
 use crate::portal::audit_outcome::AuditOutcome;
 use crate::portal::{Portal, now};
@@ -34,7 +35,7 @@ fn response(result: Result<Value>) -> Response {
     match result {
         Ok(data) => Json(data).into_response(),
         Err(e) if e.downcast_ref::<PortalError>() == Some(&PortalError::SignInAgain) => {
-            crate::portal::api::reauthenticate()
+            crate::portal::error_response::reauthenticate()
         }
         Err(_) => (
             StatusCode::FORBIDDEN,
@@ -68,7 +69,7 @@ async fn begin(State(p): State<Portal>, Json(input): Json<Value>) -> Response {
 async fn start(p: &Portal, input: &Value, redirect: bool) -> Response {
     match oidc::begin(p, input).await {
         Ok((url, browser)) => {
-            let secure = if p.origin.starts_with("https://") {
+            let secure = if p.configuration.origin.starts_with("https://") {
                 "; Secure"
             } else {
                 ""
@@ -132,7 +133,11 @@ async fn logout(State(p): State<Portal>, h: HeaderMap) -> Response {
     response(
         async {
             let user = actor(&p, &h).await?;
-            let key = user.session.as_deref().context("missing session")?;
+            let key = user
+                .authentication
+                .session
+                .as_deref()
+                .context("missing session")?;
             p.db.remove(RecordKind::Sessions, key).await?;
             p.audit(
                 &user,
@@ -151,17 +156,19 @@ async fn sessions(State(p): State<Portal>, h: HeaderMap) -> Response {
     response(
         async {
             let a = actor(&p, &h).await?;
-            if a.local {
+            if a.authentication.local {
                 return Ok(json!([]));
             }
-            let id = a.session.context("missing session")?;
+            let id = a.authentication.session.context("missing session")?;
             let s =
                 p.db.get(RecordKind::Sessions, &id)
                     .await?
                     .context("missing session")?;
             let mut rows = admin::rows(
-                &p,
-                &p.settings()?,
+                DirectoryView {
+                    portal: &p,
+                    settings: &p.settings().await?,
+                },
                 super::admin_kind::AdminKind::Sessions,
                 Some(s["user"].as_str().context("invalid session")?),
             )
@@ -183,7 +190,10 @@ async fn revoke(State(p): State<Portal>, h: HeaderMap, Json(input): Json<Value>)
             let own =
                 p.db.get(
                     RecordKind::Sessions,
-                    a.session.as_deref().context("missing session")?,
+                    a.authentication
+                        .session
+                        .as_deref()
+                        .context("missing session")?,
                 )
                 .await?
                 .context("missing session")?;
@@ -208,7 +218,11 @@ async fn pair(State(p): State<Portal>, h: HeaderMap) -> Response {
     response(
         async {
             let a = actor(&p, &h).await?;
-            let session = a.session.as_deref().context("missing session")?;
+            let session = a
+                .authentication
+                .session
+                .as_deref()
+                .context("missing session")?;
             ensure!(
                 a.recent()
                     && p.db

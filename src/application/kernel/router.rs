@@ -2,6 +2,7 @@ use crate::handlers::{
     response::workspace::error,
     workspaces::{execute, snapshot},
 };
+
 use workspaces::Diagnostic;
 
 use axum::{
@@ -20,7 +21,7 @@ const CSP: &str =
 #[cfg(not(debug_assertions))]
 const CSP: &str = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-pub(crate) use super::app::App;
+pub(crate) use crate::handlers::App;
 async fn guard(State(app): State<App>, mut req: Request<Body>, next: Next) -> Response {
     let h = req.headers();
     let api = req.uri().path();
@@ -82,7 +83,9 @@ pub(super) fn snapshot_router(app: App) -> Router {
         .with_state(app)
 }
 
-pub(crate) fn router(app: App, local_session: bool, js: Vec<u8>, css: Vec<u8>) -> Router {
+pub(crate) fn router(app: App, local_session: bool) -> Router {
+    let js = include_bytes!(concat!(env!("OUT_DIR"), "/app.js")).as_slice();
+    let css = include_bytes!(concat!(env!("OUT_DIR"), "/app.css")).as_slice();
     let mut routes = Router::new();
     let mut html = include_str!("../../../web/index.html").to_owned();
     if local_session {
@@ -101,11 +104,11 @@ pub(crate) fn router(app: App, local_session: bool, js: Vec<u8>, css: Vec<u8>) -
         .route("/", get(move || async move { axum::response::Html(html) }))
         .route(
             "/app.js",
-            get(move || async { ([(header::CONTENT_TYPE, "text/javascript")], js) }),
+            get(move || async move { ([(header::CONTENT_TYPE, "text/javascript")], js) }),
         )
         .route(
             "/app.css",
-            get(move || async { ([(header::CONTENT_TYPE, "text/css")], css) }),
+            get(move || async move { ([(header::CONTENT_TYPE, "text/css")], css) }),
         )
         .route("/ws", get(crate::handlers::socket::upgrade))
         .route("/api", post(execute))
@@ -131,6 +134,7 @@ mod tests {
     #[tokio::test]
     async fn loopback_guard_and_preview_are_independent() {
         let app = App {
+            reconcile: |app| Box::pin(crate::kernel::publication::reconcile(app)),
             publication: Default::default(),
             live: Default::default(),
             host: "127.0.0.1:7310".into(),
@@ -140,12 +144,11 @@ mod tests {
                     "config/config.example.yaml".as_ref(),
                     None,
                     workspaces::RunMode::Development,
-                    Default::default(),
                 )
                 .unwrap(),
             )),
         };
-        let routes = router(app, false, vec![], vec![]);
+        let routes = router(app, false);
         let page = Request::get("/")
             .header("Host", "127.0.0.1:7310")
             .body(Body::empty())

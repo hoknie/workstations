@@ -101,6 +101,7 @@ pub(crate) async fn reconcile(app: &App) -> Result<()> {
         Diagnostic::tls_required()
     );
     let remote = App {
+        reconcile: app.reconcile,
         host: server.authority,
         auth: String::new(),
         publication: Default::default(),

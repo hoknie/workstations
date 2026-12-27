@@ -105,12 +105,13 @@ _installer-check:
 
 _integration-check: _api-check _installer-check _browser-check
 
-_nightly-check: _check _portal-integration-check _integration-check
+_nightly-check: _check _portal-system-check _integration-check
 
 _check:
     @cargo fmt --all --check
     @cargo clippy --workspace --locked --all-targets -- -D warnings
     @cargo test --workspace --locked --lib
+    @just _portal-loopback-check
     @just _docs-check
     @just _web-check
     @node --test web/tests/*.test.mjs web/tooling/*.test.mjs
@@ -125,6 +126,10 @@ portal-integration-check:
     @node scripts/test-run.mjs portal-integration-check
 
 [group('tests')]
+portal-system-check:
+    @node scripts/test-run.mjs portal-system-check
+
+[group('tests')]
 portal-browser-check:
     @just browser-check --grep "Portal "
 
@@ -133,7 +138,11 @@ _portal-check:
     @cargo test --locked -p authorization -p portal-domain --lib
     @node --test web/tests/portal.test.mjs
 
-_portal-integration-check:
+_portal-integration-check: _portal-loopback-check _portal-system-check
+
+_portal-loopback-check:
     @cargo test --locked --lib portal:: -- --ignored
+
+_portal-system-check:
     @cargo build --locked --bin ws
     @bash tests/portal.sh "${CARGO_TARGET_DIR:-target}/debug/ws"

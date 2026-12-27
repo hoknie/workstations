@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React from "react";
 import { createPortal } from "react-dom";
 import { Layers } from "lucide-react";
 
 import { ProfilePicker } from "#features/resources/ProfilePicker";
 
 import { Drawer } from "#ui/Drawer";
+
+import { useValidChoice } from "#hooks/useValidChoice";
 
 import { t } from "#i18n";
 
@@ -14,11 +16,21 @@ import { profileName } from "#model/workspace";
 
 export function ProfileSelector({ workspace, apply, disabled = false }) {
   const { data, pending, activeJob, online, refresh } = workspace;
-  const [choice, setChoice] = useState(null);
+
   const restart =
     !data.portalScope || data.allowed.includes(PermissionAction.Switch);
   const applyOnly =
     !data.portalScope || data.allowed.includes(PermissionAction.Profile);
+  const [choice, setChoice] = useValidChoice(
+    (choice) =>
+      (restart || applyOnly) &&
+      choice.from === data.profile &&
+      online &&
+      !activeJob &&
+      !pending &&
+      !disabled &&
+      (choice.to === "" || data.profiles.some(({ id }) => id === choice.to)),
+  );
   if (!restart && !applyOnly)
     return apply === undefined ? (
       <span>{profileName(data, data.profile)}</span>
@@ -31,7 +43,6 @@ export function ProfileSelector({ workspace, apply, disabled = false }) {
   return (
     <>
       {choice &&
-        choice.from === data.profile &&
         createPortal(
           <Drawer
             title={t("resources.restartTheStack")}

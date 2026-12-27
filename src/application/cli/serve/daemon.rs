@@ -1,13 +1,14 @@
 use super::{DaemonCommand, DaemonReply};
 use crate::cli::mode::Mode;
+use crate::cli::serve::Startup;
+
 use crate::kernel::router::{App, router};
 use anyhow::{Context, Result};
-use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
+use infrastructure::providers::application_state::ApplicationState;
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::Path,
-    process::Command,
     sync::Arc,
     time::Duration,
 };
@@ -20,21 +21,15 @@ use tokio::{
 
 use super::control::{dashboard_token, request, show, shutdown, socket};
 
-pub async fn start(
-    path: &Path,
-    station: ApplicationState,
-    port_override: Option<u16>,
-    mode: Mode,
-    no_key: bool,
-    restart: bool,
-    explicit_profile: Option<&str>,
-) -> Result<()> {
+pub async fn start(path: &Path, station: ApplicationState, startup: Startup<'_>) -> Result<()> {
+    let mode = startup.mode;
+    let restart = startup.restart;
     let configured = station.config["ui"]["port"]
         .as_u64()
         .map(u16::try_from)
         .transpose()?;
-    let port = port_override.or(configured).unwrap_or(7310);
-    let local_session = no_key || station.config["ui"]["require_key"] == false;
+    let port = startup.port_override.or(configured).unwrap_or(7310);
+    let local_session = startup.no_key || station.config["ui"]["require_key"] == false;
     if local_session {
         eprintln!("Warning: any local user can control this dashboard and reveal secrets.");
     }
@@ -46,7 +41,7 @@ pub async fn start(
         station.mode.as_ref(),
         port,
         local_session,
-        explicit_profile,
+        startup.explicit_profile,
     )
         .hash(&mut hash);
     let message = format!("link-{:016x}", hash.finish());
@@ -54,25 +49,7 @@ pub async fn start(
         shutdown(&socket).await?;
     }
     if mode != Mode::Foreground {
-        // Spawn a plain foreground server. Replaying "restart" would stop it twice.
-        let mut cmd = Command::new(std::env::current_exe()?);
-        cmd.args(["ui", "process", "start", "--foreground", "--port"])
-            .arg(port.to_string());
-        if path == Path::new(EXAMPLE) {
-            cmd.arg("--example");
-        } else {
-            cmd.arg("--config").arg(path);
-        }
-        cmd.arg("--mode").arg(station.mode.as_ref());
-        if no_key {
-            cmd.arg("--no-key");
-        }
-        if let Some(profile) = explicit_profile {
-            cmd.arg("--profile").arg(profile);
-        }
-        for (key, value) in &station.vars {
-            cmd.arg("--set").arg(format!("{key}={value}"));
-        }
+        let cmd = startup.foreground_command(path, &station, port)?;
         let link = crate::cli::background::Background::new(&socket, mode == Mode::Daemon)
             .start(
                 cmd,
@@ -98,6 +75,7 @@ pub async fn start(
         link.push_str(&token);
     }
     let app = App {
+        reconcile: |app| Box::pin(crate::kernel::publication::reconcile(app)),
         host,
         auth: format!("Bearer {token}"),
         station: Arc::new(Mutex::new(station)),
@@ -106,14 +84,9 @@ pub async fn start(
         ),
         publication: Default::default(),
     };
-    crate::kernel::publication::reconcile(&app).await?;
+    (app.reconcile)(&app).await?;
     let mut refresh = tokio::time::interval(Duration::from_secs(1));
-    let mut routes = router(
-        app.clone(),
-        local_session,
-        include_bytes!(concat!(env!("OUT_DIR"), "/app.js")).to_vec(),
-        include_bytes!(concat!(env!("OUT_DIR"), "/app.css")).to_vec(),
-    );
+    let mut routes = router(app.clone(), local_session);
     let browser = Arc::new(std::sync::Mutex::new(crate::browser::BrowserAccess::new(
         socket.with_extension(format!("{}.browsers", listener.local_addr()?.port())),
         format!("http://{}", app.host),
@@ -134,7 +107,7 @@ pub async fn start(
         tokio::select! {
             _ = refresh.tick() => {
                 // CLI overrides may change while the panel is running.
-                let _ = crate::kernel::publication::reconcile(&app).await;
+                let _ = (app.reconcile)(&app).await;
             }
             result = &mut server => return Ok(result?),
             accepted = control.accept() => {

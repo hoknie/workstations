@@ -1,6 +1,8 @@
 use super::{access::Access, report::Report, session::Session};
+use crate::cases::workspaces::WorkspaceCommand;
 use anyhow::{Context, Result, bail, ensure};
 use infrastructure::peer::PeerSnapshot;
+
 use infrastructure::{
     environment::{ContextEnv, Vars, expand},
     providers::application_state::ApplicationState,
@@ -13,12 +15,14 @@ use workspaces::{Workspace, fields, storage::selection::SelectionStore, strings,
 
 pub(crate) fn execute_locked(
     station: &mut ApplicationState,
-    profile: &str,
-    requested: Op,
-    names: &[String],
-    task: Option<&str>,
+    WorkspaceCommand {
+        profile,
+        operation: requested,
+        names,
+        task,
+        log_offset,
+    }: WorkspaceCommand<'_>,
     access: Access<'_>,
-    log_offset: u16,
 ) -> Result<Value> {
     let (binding, peer, startable) = match access {
         Access::Local(binding) => (binding, None, None),
@@ -56,7 +60,7 @@ pub(crate) fn execute_locked(
         let name = base.get(&names[0])?.name.clone();
         selection.bind(profile, name, binding);
     }
-    let mut ws = Workspace::selected(doc, profile, station.mode, &selection)?;
+    let mut ws = selection.resolve_workspace(doc, profile, station.mode)?;
     if !observing && let Some(startable) = startable {
         // An operator may use an existing prerequisite without permission to start it.
         // Compose must never start unapproved dependencies on the operator's behalf.
@@ -201,7 +205,7 @@ pub(crate) fn execute_locked(
             !station.preview && r.permits_remote(base.doc, action.permission()),
             Diagnostic::operation_denied(action.as_ref()).at(name)
         );
-        let result = infrastructure::peer::operate(&base, r, action.permission(), log_offset)?;
+        let result = base.operate_peer(r, action.permission(), log_offset)?;
         if action == Op::Logs {
             return Ok(result);
         }

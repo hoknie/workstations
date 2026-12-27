@@ -1,28 +1,8 @@
+use crate::AuthorizationTarget;
 use crate::{Action, Decision, GrantKey};
 use serde_json::Value;
 
-fn matches_selector(rule: &Value, key: GrantKey, value: &str) -> bool {
-    rule.get(key.as_ref())
-        .is_none_or(|pattern| pattern == "*" || pattern == value)
-}
-
-fn applies(rule: &Value, workspace: &str, profile: &str, resource: &str) -> bool {
-    matches_selector(rule, GrantKey::Workspace, workspace)
-        && matches_selector(rule, GrantKey::Profile, profile)
-        && matches_selector(rule, GrantKey::Resource, resource)
-}
-
-fn includes(actions: &Value, action: &str) -> bool {
-    actions.as_array().is_some_and(|values| {
-        values.iter().filter_map(Value::as_str).any(|id| {
-            id == action
-                || id
-                    .parse::<Action>()
-                    .is_ok_and(|permission| permission.covers(action))
-        })
-    })
-}
-
+use crate::AuthorizationRule;
 pub fn valid_grants(grants: &Value) -> bool {
     grants.as_array().is_some_and(|rules| {
         rules.iter().all(|rule| {
@@ -56,39 +36,37 @@ pub fn valid_grants(grants: &Value) -> bool {
 }
 
 pub fn decide(
-    rules: &[Value],
-    workspace: &str,
-    profile: &str,
-    resource: &str,
+    rules: &[AuthorizationRule],
+    target: AuthorizationTarget<'_>,
     action: &str,
 ) -> Decision {
     let mut result = Decision::default();
-    for rule in rules
-        .iter()
-        .filter(|r| applies(r, workspace, profile, resource))
-    {
-        let source = rule["source"].as_str().unwrap_or("policy");
-        if includes(&rule[GrantKey::Allow.as_ref()], action) {
-            result.allowed_by.push(source.into());
+    for rule in rules.iter().filter(|rule| rule.applies(target)) {
+        if rule.allow.iter().any(|grant| grant.covers(action)) {
+            result.allowed_by.push(rule.source.clone());
         }
-        if includes(&rule[GrantKey::Deny.as_ref()], action) {
-            result.denied_by.push(source.into());
+        if rule.deny.iter().any(|grant| grant.covers(action)) {
+            result.denied_by.push(rule.source.clone());
         }
     }
     result
 }
 
-// A workspace can be discoverable while only one of its services is readable.
-// Caller still needs to check every concrete resource before projecting status.
-pub fn visible(rules: &[Value], workspace: &str) -> bool {
-    rules.iter().any(|r| {
-        matches_selector(r, GrantKey::Workspace, workspace)
-            && includes(&r[GrantKey::Allow.as_ref()], Action::View.as_ref())
+// Discoverability requires a separate check for every resource in the projection.
+pub fn visible(rules: &[AuthorizationRule], workspace: &str) -> bool {
+    rules.iter().any(|rule| {
+        rule.matches_workspace(workspace)
+            && rule
+                .allow
+                .iter()
+                .any(|permission| permission.covers(Action::View.as_ref()))
             && decide(
                 rules,
-                workspace,
-                r[GrantKey::Profile.as_ref()].as_str().unwrap_or(""),
-                r[GrantKey::Resource.as_ref()].as_str().unwrap_or(""),
+                AuthorizationTarget {
+                    workspace,
+                    profile: rule.profile.as_deref().unwrap_or(""),
+                    resource: rule.resource.as_deref().unwrap_or(""),
+                },
                 Action::View.as_ref(),
             )
             .allowed()
@@ -104,15 +82,78 @@ mod tests {
         let rules = [
             json!({"allow":["view","restart","action:*"],"workspace":"a","profile":"dev","resource":"api"}),
             json!({"deny":["action:reset","restart"],"source":"yaml"}),
-        ];
+        ].map(|value|AuthorizationRule::decode(&value).unwrap());
         assert!(visible(&rules, "a"));
         assert!(!visible(&rules, "b"));
-        assert!(!decide(&rules, "a", "dev", "", "view").allowed());
-        assert!(!decide(&rules, "a", "prod", "api", "view").allowed());
-        assert!(!decide(&rules, "a", "dev", "i:api", "view").allowed());
-        assert!(decide(&rules, "a", "dev", "api", "action:build").allowed());
-        assert!(!decide(&rules, "a", "dev", "api", "action:reset").allowed());
-        let d = decide(&rules, "a", "dev", "api", "restart");
+        assert!(
+            !decide(
+                &rules,
+                AuthorizationTarget {
+                    workspace: "a",
+                    profile: "dev",
+                    resource: ""
+                },
+                "view"
+            )
+            .allowed()
+        );
+        assert!(
+            !decide(
+                &rules,
+                AuthorizationTarget {
+                    workspace: "a",
+                    profile: "prod",
+                    resource: "api"
+                },
+                "view"
+            )
+            .allowed()
+        );
+        assert!(
+            !decide(
+                &rules,
+                AuthorizationTarget {
+                    workspace: "a",
+                    profile: "dev",
+                    resource: "i:api"
+                },
+                "view"
+            )
+            .allowed()
+        );
+        assert!(
+            decide(
+                &rules,
+                AuthorizationTarget {
+                    workspace: "a",
+                    profile: "dev",
+                    resource: "api"
+                },
+                "action:build"
+            )
+            .allowed()
+        );
+        assert!(
+            !decide(
+                &rules,
+                AuthorizationTarget {
+                    workspace: "a",
+                    profile: "dev",
+                    resource: "api"
+                },
+                "action:reset"
+            )
+            .allowed()
+        );
+        let d = decide(
+            &rules,
+            AuthorizationTarget {
+                workspace: "a",
+                profile: "dev",
+                resource: "api",
+            },
+            "restart",
+        );
         assert!(!d.allowed());
         assert_eq!(d.denied_by, ["yaml"]);
     }

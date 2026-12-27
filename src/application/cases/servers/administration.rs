@@ -1,10 +1,12 @@
 use super::ServerAction;
+use crate::cases::servers::TokenOptions;
 use anyhow::{Result, bail, ensure};
 use infrastructure::{
     providers::application_state::ApplicationState,
-    storage::server::{AccessToken, Grants, ServerSettings},
+    storage::server::{AccessToken, ServerSettings},
 };
 use serde_json::{Value, json};
+
 use workspaces::{ControlMethod, Operation as Op};
 
 use workspaces::{Diagnostic, storage::selection::SelectionStore};
@@ -14,9 +16,7 @@ use super::authorization::{digest, enabled, external_key, issue, now, policy};
 pub fn admin(
     station: &ApplicationState,
     task: ServerAction,
-    name: Option<&str>,
-    grants: Option<Grants>,
-    ttl_seconds: Option<u64>,
+    options: TokenOptions<'_>,
 ) -> Result<Value> {
     ensure!(!station.preview, Diagnostic::admin_preview());
     let _lock = if task == ServerAction::Status {
@@ -29,20 +29,14 @@ pub fn admin(
     let external = external_key().is_some();
     let mut token = None;
     let time = now()?;
-    if let Some(ttl) = ttl_seconds {
-        ensure!(
-            matches!(task, ServerAction::Generate | ServerAction::Issue)
-                && (1..=31_536_000).contains(&ttl),
-            Diagnostic::invalid_admin_request()
-        );
-    }
-    let expires_at = ttl_seconds.map(|ttl| time + ttl);
-    let ws = workspaces::Workspace::selected(
-        &station.config,
-        &station.profile,
-        station.mode,
-        &station.store.load()?,
-    )?;
+    let expires_at = options.expires_at(task, time)?;
+    let name = options.name;
+    let grants = options.grants;
+    let ws =
+        station
+            .store
+            .load()?
+            .resolve_workspace(&station.config, &station.profile, station.mode)?;
     let resources = ws
         .resources
         .values()

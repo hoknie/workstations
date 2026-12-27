@@ -1,27 +1,28 @@
+use super::LogOptions;
+
 use super::session::Session;
 use anyhow::{Result, ensure};
 use infrastructure::{
     environment::{ContextEnv, Vars},
-    peer::{self, PeerSnapshot},
+    peer::PeerSnapshot,
     providers::application_state::ApplicationState,
 };
 use std::{
     io::{self, Write},
     thread,
-    time::Duration,
 };
 use workspaces::Operation as Op;
-use workspaces::{Diagnostic, Resource, Workspace, storage::selection::SelectionStore, text};
 
-pub fn logs(
-    station: &ApplicationState,
-    name: Option<&str>,
-    tail: usize,
-    follow: bool,
-) -> Result<()> {
+use workspaces::{Diagnostic, Resource, storage::selection::SelectionStore};
+
+pub fn logs(station: &ApplicationState, name: Option<&str>, options: LogOptions) -> Result<()> {
+    let LogOptions { tail, follow } = options;
     ensure!(!station.preview, Diagnostic::preview_read_only());
     let doc = &station.config;
-    let ws = Workspace::selected(doc, &station.profile, station.mode, &station.store.load()?)?;
+    let ws = station
+        .store
+        .load()?
+        .resolve_workspace(doc, &station.profile, station.mode)?;
     let readable = |r: &Resource| {
         if r.placement.remote {
             r.permits_remote(doc, Op::Logs)
@@ -63,7 +64,7 @@ pub fn logs(
                     Ok(())
                 };
                 let result = if r.placement.remote {
-                    remote_logs(&session.env, r, tail, follow, print)
+                    options.remote_logs(&session.env, r, print)
                 } else {
                     session
                         .runtime(r)
@@ -82,56 +83,4 @@ pub fn logs(
         }
         Ok(())
     })
-}
-
-// Peers expose paginated snapshots only. Read backwards to the last seen boundary.
-fn remote_logs(
-    env: &ContextEnv<'_>,
-    r: &Resource,
-    tail: usize,
-    follow: bool,
-    print: impl Fn(&str) -> Result<()>,
-) -> Result<()> {
-    let mut previous = Vec::<String>::new();
-    let mut first = true;
-    loop {
-        let mut latest = Vec::new();
-        let mut offset = 0u16;
-        loop {
-            let page = peer::operate(env, r, Op::Logs, offset)?;
-            latest.extend(text(&page["output"]).lines().rev().map(String::from));
-            if (first && latest.len() >= tail)
-                || (!first
-                    && (previous.is_empty()
-                        || latest.windows(previous.len()).any(|w| w == previous)))
-                || page["has_more"] != true
-            {
-                break;
-            }
-            let Some(next) = offset.checked_add(100) else {
-                break;
-            };
-            offset = next;
-        }
-        let count = if first {
-            tail.min(latest.len())
-        } else if previous.is_empty() {
-            latest.len()
-        } else {
-            latest
-                .windows(previous.len())
-                .position(|w| w == previous)
-                .unwrap_or(latest.len())
-        };
-        for line in latest[..count].iter().rev() {
-            print(line)?;
-        }
-        if !follow {
-            return Ok(());
-        }
-        latest.truncate(8);
-        previous = latest;
-        first = false;
-        thread::sleep(Duration::from_secs(1));
-    }
 }

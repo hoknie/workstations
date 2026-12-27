@@ -1,4 +1,6 @@
 use super::registration;
+
+use crate::portal::types::startup::PortalStartup;
 use crate::portal::{Portal, backup, operations, registry, server, tls};
 use anyhow::{Context, Result, ensure};
 use infrastructure::portal::RecordKind;
@@ -11,7 +13,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::{TcpListener, UnixListener, UnixStream},
+    net::{UnixListener, UnixStream},
     time::{sleep, timeout},
 };
 use workspaces::text;
@@ -84,30 +86,17 @@ pub(super) fn lock(home: &Path) -> Result<fs::File> {
     file.try_lock().context("portal already running")?;
     Ok(file)
 }
-pub(super) async fn foreground(
-    home: PathBuf,
-    path: PathBuf,
-    cfg: Value,
-    team: bool,
-    port: u16,
-) -> Result<()> {
-    let _lock = lock(&home)?;
-    let host = cfg["host"]
-        .as_str()
-        .unwrap_or("127.0.0.1")
-        .parse::<std::net::IpAddr>()?;
-    ensure!(
-        team || host.is_loopback()
-            && cfg.get("trusted_proxy").is_none()
-            && cfg.get("public_url").is_none(),
-        "personal portal requires loopback"
-    );
-    let listener = TcpListener::bind((host, port)).await?;
-    let origin = origin(&cfg, listener.local_addr()?)?;
-    let p = Portal::new(home.clone(), path, cfg, team, origin).await?;
+pub(super) async fn foreground(startup: PortalStartup, port: u16) -> Result<()> {
+    let _lock = lock(&startup.home)?;
+    let listener = startup.bind(port).await?;
+    let host = listener.local_addr()?.ip();
+    let origin = origin(&startup.cfg, listener.local_addr()?)?;
+    let p = Portal::new(startup, origin).await?;
+    let home = p.configuration.home.clone();
+    let team = p.configuration.team;
     let tls = tls::acceptor(&p)?;
     ensure!(
-        host.is_loopback() || tls.is_some() || p.cfg["trusted_proxy"].is_string(),
+        host.is_loopback() || tls.is_some() || p.configuration.cfg["trusted_proxy"].is_string(),
         "TLS required"
     );
     operations::recover(&p).await?;
@@ -117,14 +106,17 @@ pub(super) async fn foreground(
         None
     } else {
         use sha2::{Digest, Sha256};
-        let scope = Sha256::digest(p.path.as_os_str().as_encoded_bytes());
+        let scope = Sha256::digest(p.configuration.path.as_os_str().as_encoded_bytes());
         let file = home.join(format!(
             "browser-{scope:x}-{}.json",
             listener.local_addr()?.port()
         ));
-        let access = std::sync::Arc::new(std::sync::Mutex::new(
-            crate::browser::BrowserAccess::new(file, p.origin.clone(), p.token.clone()),
-        ));
+        let access =
+            std::sync::Arc::new(std::sync::Mutex::new(crate::browser::BrowserAccess::new(
+                file,
+                p.configuration.origin.clone(),
+                p.configuration.token.clone(),
+            )));
         routes = routes.merge(crate::browser::routes(access.clone()));
         Some(access)
     };
@@ -133,11 +125,11 @@ pub(super) async fn foreground(
         fs::remove_file(&file)?
     }
     let unix = UnixListener::bind(&file)?;
-    let url = format!("{}/", p.origin);
+    let url = format!("{}/", p.configuration.origin);
     let link = if team {
         url.clone()
     } else {
-        format!("{url}#token={}", p.token)
+        format!("{url}#token={}", p.configuration.token)
     };
     if let Some(access) = &browser
         && crate::browser::interactive()
@@ -148,7 +140,9 @@ pub(super) async fn foreground(
     }
     if team
         && p.db.list(RecordKind::Users).await?.is_empty()
-        && p.cfg["users"].as_array().is_none_or(|v| v.is_empty())
+        && p.configuration.cfg["users"]
+            .as_array()
+            .is_none_or(|v| v.is_empty())
         && p.db.get(RecordKind::Meta, "bootstrapped").await?.is_none()
     {
         let setup = crate::portal::access::bootstrap(&p).await?;
@@ -161,7 +155,7 @@ pub(super) async fn foreground(
         }
     }
     tokio::spawn(backup::scheduled(p.clone()));
-    let mut serve = Box::pin(tls::serve(listener, p.clone(), routes, tls));
+    let mut serve = Box::pin(p.serve_http(listener, tls, routes));
     let result = loop {
         tokio::select! {
             result = &mut serve => break result,
@@ -186,7 +180,7 @@ pub(super) async fn foreground(
                         if p.db.list(RecordKind::Operation).await?.iter().any(|v| text(&v["status"]) == portal_domain::OperationStatus::Running.as_ref()) {
                             super::PortalReply::Busy.as_ref()
                         } else {
-                            p.shutdown.notify_one();
+                            p.lifecycle.shutdown.notify_one();
                             super::PortalReply::Stopping.as_ref()
                         }
                     }

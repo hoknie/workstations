@@ -23,7 +23,7 @@ export function ConfirmationDialog({
       {children}
       {requiredName != null && (
         <label className="uiField confirmationField">
-          {t("portal.typeNameToConfirm", { name: requiredName })}
+          {t("common.typeNameToConfirm", { name: requiredName })}
           <input
             autoComplete="off"
             value={value}

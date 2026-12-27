@@ -1,65 +1,15 @@
-use super::{
-    Actor,
-    credentials::{duration, hash, random},
-    directory::{configured, key, list, strings},
-    effective::effective,
-};
+pub(super) use super::policies::overview::{overview, rows};
+use super::{Actor, directory::strings, effective::effective};
 use super::{admin_action::AdminAction, admin_kind::AdminKind};
-use crate::portal::PortalError;
+
+use crate::portal::Portal;
+use crate::portal::access::policies::directory_view::DirectoryView;
 use crate::portal::audit_event::AuditEvent;
 use crate::portal::audit_outcome::AuditOutcome;
-use crate::portal::{Portal, now};
 use anyhow::{Context, Result, ensure};
-use authorization::{Action, BuiltinRole, valid_grants};
-use infrastructure::portal::RecordKind;
+use authorization::valid_grants;
+
 use serde_json::{Value, json};
-use strum::VariantArray;
-use uuid::Uuid;
-
-pub(super) async fn rows(
-    p: &Portal,
-    cfg: &Value,
-    kind: AdminKind,
-    only: Option<&str>,
-) -> Result<Vec<Value>> {
-    let mut data = list(p, cfg, kind).await?;
-    if let Some(subject) = only {
-        data.retain(|r| r["user"] == subject);
-    }
-    for row in &mut data {
-        let touch = if matches!(kind, AdminKind::Sessions | AdminKind::Tokens) {
-            p.db.get(RecordKind::Touch, key(row)?).await?
-        } else {
-            None
-        };
-        if let Some(map) = row.as_object_mut() {
-            map.remove("digest");
-            map.remove("parent");
-            if kind == AdminKind::Sessions {
-                map.remove("groups");
-            }
-            if let Some(value) = touch {
-                map.insert("last_used".into(), value["last_used"].clone());
-            }
-        }
-    }
-    Ok(data)
-}
-
-pub(super) async fn overview(p: &Portal, actor: &Actor) -> Result<Value> {
-    ensure!(actor.admin, "access denied");
-    let mut result = json!({"actions": Action::assignable()});
-    let cfg = p.settings()?;
-    for &kind in AdminKind::VARIANTS {
-        if kind.permitted(actor) {
-            result[kind.as_ref()] = json!(rows(p, &cfg, kind, None).await?);
-        }
-    }
-    if p.team && AdminKind::Tokens.permitted(actor) {
-        result["enrollments"] = crate::portal::engine::enrollment::pending(p).await?;
-    }
-    Ok(result)
-}
 
 fn validate(value: &Value) -> Result<()> {
     for key in ["roles", "groups", "external"] {
@@ -79,7 +29,7 @@ fn validate(value: &Value) -> Result<()> {
     Ok(())
 }
 
-fn scrub(value: &Value) -> Result<Value> {
+pub(super) fn scrub(value: &Value) -> Result<Value> {
     validate(value)?;
     ensure!(
         value.get("disabled").is_none_or(Value::is_boolean),
@@ -94,141 +44,6 @@ fn scrub(value: &Value) -> Result<Value> {
         }
     }
     Ok(item)
-}
-
-async fn change(
-    p: &Portal,
-    actor: &Actor,
-    kind: AdminKind,
-    action: AdminAction,
-    value: &Value,
-) -> Result<Value> {
-    ensure!(actor.recent(), PortalError::SignInAgain);
-    let _guard = p.edit.lock().await;
-    // Re-resolve after waiting for another administrator's edit to finish.
-    let checked;
-    let actor = if let Some(session) = &actor.session {
-        checked = super::session::current(p, session).await?;
-        ensure!(
-            kind.permitted(&checked) && checked.recent(),
-            "access denied"
-        );
-        &checked
-    } else {
-        ensure!(actor.local, "session required");
-        actor
-    };
-    let cfg = p.settings()?;
-    let id = if matches!(kind, AdminKind::Tokens | AdminKind::Invitations)
-        && action == AdminAction::Save
-    {
-        Uuid::new_v4().to_string()
-    } else {
-        key(value)?.to_owned()
-    };
-    ensure!(
-        configured(&cfg, kind, &id).is_none()
-            && (kind != AdminKind::Roles || id.parse::<BuiltinRole>().is_err()),
-        "managed by configuration"
-    );
-    let previous = p.db.get(kind, &id).await?;
-    if !actor.owner {
-        for entry in previous.iter().chain([value]) {
-            super::delegation::authorize(p, &cfg, actor, entry).await?;
-        }
-    }
-    if action == AdminAction::Remove {
-        if kind == AdminKind::Users {
-            // Keep a tombstone so auto-join cannot re-admit an explicitly removed subject.
-            p.db.put(
-                RecordKind::RemovedUsers,
-                &id,
-                &json!({"issuer":cfg["oidc"]["issuer"]}),
-            )
-            .await?;
-        }
-        p.db.remove(kind, &id).await?;
-        if kind == AdminKind::Users {
-            super::session::revoke_for_user(p, &id).await?;
-        } else if matches!(kind, AdminKind::Sessions | AdminKind::Tokens) {
-            for s in p.db.list(RecordKind::Sessions).await? {
-                if kind == AdminKind::Sessions && s["parent"] == id {
-                    p.db.remove(RecordKind::Sessions, key(&s)?).await?;
-                }
-            }
-            p.db.remove(RecordKind::Touch, &id).await?;
-        }
-        return Ok(json!({}));
-    }
-    ensure!(
-        kind != AdminKind::Sessions
-            && (action == AdminAction::Save
-                || (kind == AdminKind::Tokens && action == AdminAction::Rotate)),
-        "unknown action"
-    );
-    let mut item = if action == AdminAction::Rotate {
-        previous.context("unknown token")?
-    } else {
-        scrub(value)?
-    };
-    item["id"] = json!(id);
-    let mut result = json!({"id":id});
-    match kind {
-        AdminKind::Roles => ensure!(valid_grants(&item["grants"]), "missing grants"),
-        AdminKind::Users => item["issuer"] = cfg["oidc"]["issuer"].clone(),
-        AdminKind::Invitations => {
-            ensure!(
-                value["email"].as_str().is_some_and(|s| s.contains('@')),
-                "invalid email"
-            );
-            let secret = random();
-            item["digest"] = json!(hash(&secret));
-            item["issuer"] = cfg["oidc"]["issuer"].clone();
-            item["email"] = value["email"].clone();
-            item["expires"] = json!(now() + duration(&cfg, "invitation", 604800));
-            result["link"] = json!(format!("{}/#invite={secret}", p.origin));
-        }
-        AdminKind::Tokens => {
-            if action == AdminAction::Save {
-                let account = value["account"].as_str().unwrap_or(&id);
-                ensure!(
-                    !account.is_empty()
-                        && account.len() <= 128
-                        && account
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)),
-                    "invalid account"
-                );
-                ensure!(
-                    account == id || actor.owner,
-                    "owner required for named accounts"
-                );
-                item["account"] = json!(account);
-            }
-            let secret = random();
-            item["digest"] = json!(hash(&secret));
-            item["service"] = json!(true);
-            let expiry = value["expires"].as_i64().unwrap_or(now() + 30 * 86400);
-            ensure!(
-                expiry > now() && expiry <= now() + 365 * 86400,
-                "invalid expiration"
-            );
-            item["expires"] = json!(expiry);
-            result["secret"] = json!(format!("svc.{id}.{secret}"));
-        }
-        _ => {}
-    }
-    p.db.put(kind, &id, &item).await?;
-    if kind == AdminKind::Users {
-        p.db.remove(RecordKind::RemovedUsers, &id).await?;
-        if item["disabled"] == true {
-            super::session::revoke_for_user(p, &id).await?;
-        }
-    }
-    if p.team && AdminKind::Tokens.permitted(actor) {
-        result["enrollments"] = crate::portal::engine::enrollment::pending(p).await?;
-    }
-    Ok(result)
 }
 
 pub(crate) async fn manage(p: &Portal, actor: &Actor, input: &Value) -> Result<Value> {
@@ -253,10 +68,20 @@ pub(crate) async fn manage(p: &Portal, actor: &Actor, input: &Value) -> Result<V
         anyhow::bail!("access denied")
     }
     if action == AdminAction::List {
-        return Ok(json!(rows(p, &p.settings()?, kind, None).await?));
+        return Ok(json!(
+            rows(
+                DirectoryView {
+                    portal: p,
+                    settings: &p.settings().await?
+                },
+                kind,
+                None
+            )
+            .await?
+        ));
     }
     if action == AdminAction::Effective && kind == AdminKind::Users {
-        return effective(p, &p.settings()?, v).await;
+        return effective(p, &p.settings().await?, v).await;
     }
     ensure!(
         matches!(
@@ -268,7 +93,7 @@ pub(crate) async fn manage(p: &Portal, actor: &Actor, input: &Value) -> Result<V
     let target = format!("{kind}/{}", v["id"].as_str().unwrap_or("new"));
     p.audit(actor, action.as_ref(), &target, AuditOutcome::Pending)
         .await?;
-    let result = change(p, actor, kind, action, v).await;
+    let result = p.change_access(actor, kind, action, v).await;
     p.audit(
         actor,
         action.as_ref(),

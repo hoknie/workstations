@@ -84,18 +84,19 @@ pub fn load(path: &Path) -> Result<Value> {
         merge(&mut data, patch);
         source.overlay(locations);
     }
-    validate((data, source))
+    validate(data, source)
 }
 
 pub fn example() -> Result<Value> {
     let path = Path::new("config/config.example.yaml");
-    validate(crate::includes::parse(
-        path,
-        include_bytes!("../../../config/config.example.yaml"),
-    )?)
+    {
+        let (data, source) =
+            crate::includes::parse(path, include_bytes!("../../../config/config.example.yaml"))?;
+        validate(data, source)
+    }
 }
 
-pub(super) fn validate((data, source): (Value, crate::source::Source)) -> Result<Value> {
+pub(super) fn validate(data: Value, source: crate::source::Source) -> Result<Value> {
     let errors = crate::schema_errors::describe(VALIDATOR.iter_errors(&data), &source);
     if !errors.is_empty() {
         bail!("{}", errors.join("\n  "))
@@ -112,12 +113,16 @@ mod tests {
     fn bundled_workspaces_resolve_all_profiles() -> Result<()> {
         // Read only the checked-in YAML. A developer's local override must not affect CI.
         let path = Path::new("config/config.yaml");
-        let sample = validate(crate::includes::parse(
-            path,
-            include_bytes!("../../../config/config.yaml"),
-        )?)?;
+        let sample = {
+            let (data, source) =
+                crate::includes::parse(path, include_bytes!("../../../config/config.yaml"))?;
+            validate(data, source)
+        }?;
         let starter = Path::new(LOCAL);
-        let starter = validate(crate::includes::parse(starter, STARTER)?)?;
+        let starter = {
+            let (data, source) = crate::includes::parse(starter, STARTER)?;
+            validate(data, source)
+        }?;
         for doc in [sample, example()?, starter] {
             workspaces::validate(&doc)?;
             workspaces::Workspace::resolve(

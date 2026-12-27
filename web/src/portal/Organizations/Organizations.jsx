@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
-import { PortalError } from "#portal/PortalError";
+import { FeedError } from "#features/portal/FeedError";
+import { PortalError } from "#features/portal/PortalError";
 
 import { Confirmation } from "#ui/Confirmation";
 import { CopyValue } from "#ui/CopyValue";
@@ -44,6 +45,9 @@ export function Organizations({ ctx }) {
   return (
     <div className="uiStack">
       <Confirmation request={confirmation} />
+      {ctx.errors.organizations && (
+        <FeedError error={ctx.errors.organizations} retry={refresh} />
+      )}
       {error && !target && (
         <PortalError error={error} reauthenticate={ctx.reauthenticate} />
       )}

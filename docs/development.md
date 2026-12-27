@@ -22,7 +22,9 @@ Cargo embeds the dashboard. Rebuild after edits and restart the panel.
 ## Choose a check
 
 Run `just check` before submission. It covers formatting, Clippy, Rust
-libraries, dashboard checks, tests, release scripts and documentation.
+libraries, Rust architecture, dashboard checks, release scripts and documentation.
+The Portal integration tests run on loopback in a separate step after the
+library tests. They cover OIDC, agents and the Medium workload without Docker.
 CI and releases run the Chromium golden set. Run `just nightly-check` locally
 for the [full suite](../.github/workflows/nightly.yml) scheduled at 02:17 UTC.
 
@@ -35,7 +37,8 @@ files. Each run builds its own binary. Failed browser runs keep reports in
 | --- | --- |
 | `just portal-check` | Portal domain, application and browser model tests |
 | `just portal-browser-check` | Chromium with temporary Portal workspaces |
-| `just portal-integration-check` | Loopback OIDC, agents, Medium workload, TLS and disposable Docker PostgreSQL |
+| `just portal-integration-check` | Portal loopback tests and the full Portal system check |
+| `just portal-system-check` | TLS and disposable Docker PostgreSQL |
 | `just api-check` | CLI, HTTP and WebSocket fixtures |
 | `just installer-check` | Offline installation and upgrades |
 | `just golden-check` | Fast Chromium tests marked `@golden` |
@@ -44,6 +47,10 @@ files. Each run builds its own binary. Failed browser runs keep reports in
 Install Chromium once with `npm --prefix web exec -- playwright install --only-shell chromium`.
 Limit parallelism with `PLAYWRIGHT_WORKERS=4 just browser-check`.
 Live Docker, SSH and project services require separate environments.
+
+## Check Rust architecture
+
+Run `cargo test --locked --lib architecture::` for the syntax and dependency tests. The standard CI job includes them in `just check`. The checks cover Rust file sizes, signatures, field counts, directory sizes, module roots, domain imports and application dependency cycles. Use up to three inputs for free and associated functions and four for methods, excluding the receiver. Do not pack arguments into tuples or artificial containers. Split the work or use a domain type with named fields. The syntax check rejects tuple parameters, including references, optional tuples and local type aliases. Collections of records and tuple results remain valid. The flat dashboard request keeps its existing wire shape.
 
 ## Check documentation after moving files
 

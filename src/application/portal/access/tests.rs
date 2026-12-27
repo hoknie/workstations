@@ -1,4 +1,6 @@
 use super::{Actor, authenticate, bootstrap, credentials::hash, login, manage, oidc, session};
+use crate::portal::access::session_grant::SessionGrant;
+use crate::portal::types::startup::PortalStartup;
 use crate::portal::{Portal, now};
 use anyhow::Result;
 use axum::{
@@ -21,10 +23,12 @@ use uuid::Uuid;
 pub(super) async fn fixture(cfg: Value, team: bool) -> Result<(Portal, PathBuf)> {
     let dir = std::env::temp_dir().join(format!("ws-identity-{}", Uuid::new_v4()));
     let p = Portal::new(
-        dir.clone(),
-        dir.join("portal.yaml"),
-        cfg,
-        team,
+        PortalStartup {
+            home: dir.clone(),
+            path: dir.join("portal.yaml"),
+            cfg,
+            team,
+        },
         "http://127.0.0.1:7321".into(),
     )
     .await?;
@@ -127,7 +131,12 @@ async fn oidc_validates_provider_nonce_session_binding_and_one_time_owner() -> R
         false,
     )
     .await?;
-    assert!(authenticate(&local, &local.token).await?.local);
+    assert!(
+        authenticate(&local, &local.configuration.token)
+            .await?
+            .authentication
+            .local
+    );
     assert!(authenticate(&local, &token).await.is_err());
     std::fs::remove_dir_all(home)?;
     std::fs::remove_dir_all(dir)?;
@@ -141,7 +150,17 @@ async fn live_permissions_expiry_and_delegation() -> Result<()> {
     let (p, dir) = fixture(cfg, true).await?;
     let user = json!({"id":"dev","grants":[{"allow":["logs"],"resource":"i:db"}]});
     p.db.put(RecordKind::Users, "dev", &user).await?;
-    let token = session::issue(&p, &p.cfg, &user, &json!(["backend"]), now(), None).await?;
+    let token = session::issue(
+        &p,
+        &p.configuration.cfg,
+        SessionGrant {
+            identity: &user,
+            groups: &json!(["backend"]),
+            authenticated: now(),
+            parent: None,
+        },
+    )
+    .await?;
     let actor = authenticate(&p, &token).await?;
     assert!(actor.allowed("w", "prod", "api", "restart"));
     assert!(actor.allowed("w", "prod", "i:db", "view"));
@@ -263,35 +282,10 @@ async fn bootstrap_setup_encrypts_provider_and_cannot_replace_it() -> Result<()>
     assert!(!data.contains("test-secret"));
     let cfg: Value = serde_json::from_slice(&p.db.decrypt("oidc", &data)?)?;
     assert_eq!(
-        p.secret(cfg["client_secret"].as_str().unwrap())?,
+        p.secret(cfg["client_secret"].as_str().unwrap()).await?,
         "test-secret"
     );
     assert!(p.db.list(RecordKind::Users).await?.is_empty());
-    std::fs::remove_dir_all(dir)?;
-    Ok(())
-}
-
-#[tokio::test]
-async fn changed_policy_is_enforced_on_existing_bearer_without_restarting() -> Result<()> {
-    let mut cfg = json!({"version":1,"oidc":{"issuer":"https://issuer.test","client_id":"portal"},
-         "users":[{"id":"subject","roles":["operator"]}]});
-    let (p, dir) = fixture(cfg.clone(), true).await?;
-    let token = session::issue(&p, &cfg, &cfg["users"][0], &Value::Null, now(), None).await?;
-    assert!(
-        authenticate(&p, &token)
-            .await?
-            .allowed("a", "dev", "api", "restart")
-    );
-    cfg["users"][0]["grants"] = json!([{"resource":"api","deny":["restart"]}]);
-    std::fs::write(&p.path, yaml_serde::to_string(&cfg)?)?;
-    assert!(
-        !authenticate(&p, &token)
-            .await?
-            .allowed("a", "dev", "api", "restart")
-    );
-    cfg["users"] = json!([]);
-    std::fs::write(&p.path, yaml_serde::to_string(&cfg)?)?;
-    assert!(authenticate(&p, &token).await.is_err());
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }

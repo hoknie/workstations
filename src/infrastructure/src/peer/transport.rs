@@ -1,3 +1,4 @@
+use super::request::PeerRequest;
 use crate::environment::{ContextEnv, expand};
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -6,33 +7,12 @@ use std::{
     process::{Command, Stdio},
 };
 use workspaces::Diagnostic;
-use workspaces::{Resource, text};
-
-pub fn operate(
-    env: &ContextEnv<'_>,
-    r: &Resource,
-    action: workspaces::Operation,
-    offset: u16,
-) -> Result<Value> {
-    let data = fetch(env, &r.placement.scope, Some((&r.name, action, offset)))?;
-    if action == workspaces::Operation::Logs {
-        ensure!(
-            data["output"].is_string() && data["has_more"].is_boolean(),
-            Diagnostic::peer_unavailable()
-        );
-        Ok(
-            serde_json::json!({"output":data["output"],"has_more":data["has_more"],"boundary":data["boundary"]}),
-        )
-    } else {
-        ensure!(data["ok"] == true, Diagnostic::peer_unavailable());
-        Ok(data)
-    }
-}
+use workspaces::text;
 
 pub(super) fn fetch(
     env: &ContextEnv<'_>,
     scope: &str,
-    request: Option<(&str, workspaces::Operation, u16)>,
+    request: Option<PeerRequest<'_>>,
 ) -> Result<Value> {
     let vars = env.global()?;
     let location = &env.doc["scopes"]["registry"][scope];
@@ -60,8 +40,8 @@ pub(super) fn fetch(
         ensure!(cert.is_file(), Diagnostic::peer_ca_missing());
         curl.arg("--cacert").arg(cert);
     }
-    if let Some((resource, action, log_offset)) = request {
-        let body = serde_json::json!({"resource":resource,"action":action,"instance":instance,"log_offset":log_offset});
+    if let Some(request) = request {
+        let body = request.payload(&instance);
         curl.args([
             "--header",
             "Content-Type: application/json",
@@ -77,7 +57,7 @@ pub(super) fn fetch(
             "--proto",
             "=https",
             "--max-time",
-            if request.is_some_and(|(_, action, _)| action != workspaces::Operation::Logs) {
+            if request.is_some_and(|request| request.action != workspaces::Operation::Logs) {
                 "300"
             } else {
                 "6"

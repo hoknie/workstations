@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -68,4 +69,17 @@ test("translations, identifiers, technical names and raw output remain valid", a
  `),
     [],
   );
+});
+
+test("shared UI controls use common labels or accept feature text from callers", () => {
+  const root = new URL("../src/ui/", import.meta.url);
+  for (const path of readdirSync(root, { recursive: true })) {
+    if (!path.endsWith(".jsx")) continue;
+    const source = readFileSync(new URL(path, root), "utf8");
+    assert.doesNotMatch(
+      source,
+      /\bt\(["'](?:portal|sharing|resources)\./,
+      path,
+    );
+  }
 });

@@ -95,7 +95,10 @@ test("catalogs cover UI messages and preserve interpolation fields", () => {
 
 test("all server codes have dashboard translations and matching parameters", () => {
   const source = readFileSync(
-    new URL("../../src/libs/workspaces/src/dto/diagnostic.rs", import.meta.url),
+    new URL(
+      "../../src/libs/workspaces/src/transfers/diagnostic.rs",
+      import.meta.url,
+    ),
     "utf8",
   );
   const codes = [...source.matchAll(/^\s+(\w+)\(([^)]*)\) => "/gm)];

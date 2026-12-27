@@ -155,3 +155,17 @@ pub(super) fn display(data: &Value, op: Op, format: StatusFormat) -> Result<()> 
     );
     Ok(())
 }
+
+pub(super) fn result(mut data: Value, op: Op, format: StatusFormat) -> Result<()> {
+    if let Some(object) = data.as_object_mut() {
+        object.remove("summary");
+    }
+    if let Some(rows) = data.get_mut("services").and_then(|v| v.as_array_mut()) {
+        for row in rows {
+            if let Some(object) = row.as_object_mut() {
+                object.remove("diagnostic");
+            }
+        }
+    }
+    display(&data, op, format)
+}

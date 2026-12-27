@@ -41,7 +41,7 @@ publishes only on localhost. Use outbound agents for projects outside the contai
 Set `approval: [restart, stop]` on a workspace to require a different reviewer.
 High-risk actions require a recent login and the workspace name. Bulk actions
 exclude high-criticality workspaces. Only one job runs per workspace. Queueing
-is explicit. Pending jobs expire after 15 minutes by default. If the server
+is explicit. The server accepts up to 128 active tickets per workspace and 1024 across the Portal, including tickets waiting for approval. A full queue returns the workspace busy response. Pending jobs expire after 15 minutes by default. If the server
 restarts, check unknown outcomes before submitting another operation.
 
 ## Change settings

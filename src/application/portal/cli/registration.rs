@@ -4,6 +4,7 @@ use anyhow::{Context, Result, ensure};
 use infrastructure::portal::RecordKind;
 use infrastructure::providers::application_state::ApplicationState;
 use serde_json::{Value, json};
+
 use workspaces::text;
 
 pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Result<Value> {
@@ -39,7 +40,7 @@ pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Resul
         let name = m.name.unwrap_or_else(|| url.clone());
         return organizations::save(p, &json!({"name":name,"url":url})).await;
     }
-    let mut data = json!({"name":m.name,"owner":m.owner,"environment":m.environment,"description":m.description,"url":m.url,"path":m.path,"token":m.token});
+    let mut data = json!({"name":m.name,"owner":m.metadata.owner,"environment":m.metadata.environment,"description":m.metadata.description,"url":m.url,"path":m.path,"token":m.token});
     if m.action == super::RegistryAction::Update {
         ensure!(
             p.db.get(RecordKind::Workspace, &target).await?.is_some(),
@@ -49,10 +50,10 @@ pub(super) async fn registry_command(p: &Portal, m: Manage, team: bool) -> Resul
     } else if !target.is_empty() {
         data["path"] = json!(target)
     }
-    registry::save(p, &a, &data, true).await
+    p.save_workspace(&a, &data, true).await
 }
 pub(super) async fn manage(p: &Portal, kind: access::AdminKind, o: Object) -> Result<Value> {
-    ensure!(p.team, "use --team on the organization host");
+    ensure!(p.configuration.team, "use --team on the organization host");
     let value = match o.value {
         Some(v) if o.action == crate::portal::access::AdminAction::Save => {
             serde_json::from_str::<Value>(&v)?
@@ -77,8 +78,12 @@ pub(crate) async fn from_dashboard(station: &ApplicationState, register: bool) -
         return Ok(json!({"available":false}));
     };
     if register {
-        let path = station.paths.config.canonicalize()?;
-        let loaded = ApplicationState::load(&path, None, station.mode, Default::default())?;
+        let path = tokio::fs::canonicalize(&station.paths.config).await?;
+        let mode = station.mode;
+        let source = path.clone();
+        let loaded =
+            infrastructure::portal::blocking(move || ApplicationState::load(&source, None, mode))
+                .await?;
         ensure!(
             loaded.paths.state == station.paths.state,
             "use CLI to add a non-default workspace"
@@ -96,7 +101,7 @@ pub(crate) async fn from_dashboard(station: &ApplicationState, register: bool) -
     Ok(json!({"available":true,"url":link,"registered":register}))
 }
 pub(super) async fn register(p: &Portal, path: &str) -> Result<()> {
-    let canonical = std::path::Path::new(path).canonicalize()?;
+    let canonical = tokio::fs::canonicalize(path).await?;
     if registry::entries(p)
         .await?
         .iter()
@@ -104,6 +109,7 @@ pub(super) async fn register(p: &Portal, path: &str) -> Result<()> {
     {
         return Ok(());
     }
-    registry::save(p, &Actor::root(), &json!({"path":canonical}), true).await?;
+    p.save_workspace(&Actor::root(), &json!({"path":canonical}), true)
+        .await?;
     Ok(())
 }

@@ -1,6 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useConfirmation(context, blocked, timeout) {
+export function useConfirmation(
+  context,
+  blocked,
+  timeout,
+  { cancelOnBack = true } = {},
+) {
   const [question, setQuestion] = useState(null);
   const resolver = useRef(null);
 
@@ -29,13 +34,13 @@ export function useConfirmation(context, blocked, timeout) {
   useLayoutEffect(() => {
     setQuestion(null);
     const cancel = () => answer(false);
-    window.addEventListener("popstate", cancel);
+    if (cancelOnBack) window.addEventListener("popstate", cancel);
     return () => {
       window.removeEventListener("popstate", cancel);
       resolver.current?.(false);
       resolver.current = null;
     };
-  }, [context, blocked]);
+  }, [context, blocked, cancelOnBack]);
 
   return { ask, question, answer };
 }

@@ -12,7 +12,7 @@ pub struct Input<A = workspaces::Operation> {
     pub names: Vec<String>,
     pub profile: Option<String>,
     pub next_profile: Option<String>,
-    pub binding: Option<workspaces::dto::selection::Binding>,
+    pub binding: Option<workspaces::transfers::selection::Binding>,
     #[serde(default)]
     pub log_offset: u16,
     pub task: Option<String>,

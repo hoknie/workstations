@@ -57,8 +57,8 @@ async fn request(builder: RequestBuilder) -> Result<Value> {
 }
 
 pub(super) async fn begin(p: &Portal, input: &Value) -> Result<(String, String)> {
-    ensure!(p.team, "organization login required");
-    let cfg = &p.settings()?["oidc"];
+    ensure!(p.configuration.team, "organization login required");
+    let cfg = &p.settings().await?["oidc"];
     let issuer = cfg["issuer"].as_str().context("missing issuer")?;
     let client_id = cfg["client_id"]
         .as_str()
@@ -69,7 +69,7 @@ pub(super) async fn begin(p: &Portal, input: &Value) -> Result<(String, String)>
     let browser = random();
     let nonce = random();
     let verifier = random();
-    let redirect = format!("{}/api/portal/callback", p.origin);
+    let redirect = format!("{}/api/portal/callback", p.configuration.origin);
     login
         .query_pairs_mut()
         .append_pair("response_type", "code")
@@ -155,7 +155,7 @@ fn verify(raw: &str, keys: &Value, flow: &Value) -> Result<Value> {
 }
 
 pub(super) async fn exchange(p: &Portal, flow: &Value, code: &str) -> Result<Value> {
-    let cfg = &p.settings()?["oidc"];
+    let cfg = &p.settings().await?["oidc"];
     ensure!(
         cfg["issuer"] == flow["issuer"] && cfg["client_id"] == flow["client_id"],
         "login settings changed"
@@ -180,7 +180,7 @@ pub(super) async fn exchange(p: &Portal, flow: &Value, code: &str) -> Result<Val
         ),
     ];
     if let Some(reference) = cfg["client_secret"].as_str() {
-        req = req.basic_auth(id, Some(p.secret(reference)?));
+        req = req.basic_auth(id, Some(p.secret(reference).await?));
     } else {
         form.push(("client_id", id));
     }

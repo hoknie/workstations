@@ -1,4 +1,5 @@
 use super::{credentials::hash, session, tests::fixture};
+use crate::portal::access::session_grant::SessionGrant;
 use crate::portal::{now, server};
 use anyhow::Result;
 use futures_util::{SinkExt, StreamExt};
@@ -23,7 +24,7 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
     .await?;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let host = listener.local_addr()?;
-    p.origin = format!("http://{host}");
+    p.configuration.origin = format!("http://{host}");
     let mut tokens = vec![];
     let mut source = String::from(
         "version: 1\nscopes: {default: local, registry: {local: {type: local}}}\nservices:\n",
@@ -37,7 +38,19 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
         let id = format!("user{i}");
         let user = json!({"id":id,"roles":[if i==0{"owner"}else{"viewer"}]});
         p.db.put(RecordKind::Users, &id, &user).await?;
-        tokens.push(session::issue(&p, &p.cfg, &user, &Value::Null, now(), None).await?);
+        tokens.push(
+            session::issue(
+                &p,
+                &p.configuration.cfg,
+                SessionGrant {
+                    identity: &user,
+                    groups: &Value::Null,
+                    authenticated: now(),
+                    parent: None,
+                },
+            )
+            .await?,
+        );
         let path = dir.join(format!("w{i}.yaml"));
         fs::write(&path, &source)?;
         let name = format!("w{i}");
@@ -54,7 +67,9 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
     let mut sockets = vec![];
     for token in tokens.iter().take(50) {
         let mut request = format!("ws://{host}/ws/portal").into_client_request()?;
-        request.headers_mut().insert("origin", p.origin.parse()?);
+        request
+            .headers_mut()
+            .insert("origin", p.configuration.origin.parse()?);
         let (mut stream, _) = connect_async(request).await?;
         stream
             .send(Message::Text(json!({"token":token}).to_string().into()))
@@ -69,10 +84,10 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
         );
         sockets.push(stream);
     }
-    assert_eq!(p.events.receiver_count(), 50);
+    assert_eq!(p.lifecycle.events.receiver_count(), 50);
     let mut requests = tokio::task::JoinSet::new();
     for (i, t) in tokens.iter().enumerate() {
-        let url = format!("{}/api/portal/workspaces", p.origin);
+        let url = format!("{}/api/portal/workspaces", p.configuration.origin);
         let client = p.client.clone();
         let token = t.clone();
         requests.spawn(async move {
@@ -104,7 +119,7 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
         "Medium: 100 members, 100 workspaces, 2000 resources, 50 sockets, elapsed {:?}",
         start.elapsed()
     );
-    let metrics = format!("{}/metrics", p.origin);
+    let metrics = format!("{}/metrics", p.configuration.origin);
     assert_eq!(p.client.get(&metrics).send().await?.status(), 403);
     assert_eq!(
         p.client
@@ -126,7 +141,7 @@ async fn medium_catalog_sessions_and_live_revocation() -> Result<()> {
         403
     );
     p.db.remove(RecordKind::Sessions, &hash(&tokens[0])).await?;
-    p.events.send(())?;
+    p.lifecycle.events.send(())?;
     tokio::time::timeout(Duration::from_secs(5), async {
         while let Some(Ok(message)) = sockets[0].next().await {
             if message.to_text().unwrap().contains("expired") {

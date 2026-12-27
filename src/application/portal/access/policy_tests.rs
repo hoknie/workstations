@@ -1,6 +1,8 @@
 use super::{
     Actor, authenticate, authenticate_passive, credentials::hash, manage, session, tests::fixture,
 };
+use crate::portal::access::policies::directory_view::DirectoryView;
+use crate::portal::access::session_grant::SessionGrant;
 use crate::portal::now;
 use anyhow::Result;
 use infrastructure::portal::RecordKind;
@@ -12,7 +14,17 @@ async fn polling_preserves_idle_deadline_and_unprofiled_peers_respect_every_deny
     let (p, dir) = fixture(cfg, true).await?;
     let user = json!({"id":"member","roles":["operator"],"grants":[{"workspace":"w","profile":"prod","resource":"api","deny":["restart"]}]});
     p.db.put(RecordKind::Users, "member", &user).await?;
-    let token = session::issue(&p, &p.cfg, &user, &Value::Null, now(), None).await?;
+    let token = session::issue(
+        &p,
+        &p.configuration.cfg,
+        SessionGrant {
+            identity: &user,
+            groups: &Value::Null,
+            authenticated: now(),
+            parent: None,
+        },
+    )
+    .await?;
     let id = hash(&token);
     let last = now() - 7100;
     p.db.put(RecordKind::Touch, &id, &json!({"last_used":last}))
@@ -40,7 +52,17 @@ async fn administrators_cannot_delegate_owner_powers_or_bypass_revocation() -> R
     let (p, dir) = fixture(cfg, true).await?;
     let user = json!({"id":"admin","roles":["admin"]});
     p.db.put(RecordKind::Users, "admin", &user).await?;
-    let token = session::issue(&p, &p.cfg, &user, &Value::Null, now(), None).await?;
+    let token = session::issue(
+        &p,
+        &p.configuration.cfg,
+        SessionGrant {
+            identity: &user,
+            groups: &Value::Null,
+            authenticated: now(),
+            parent: None,
+        },
+    )
+    .await?;
     let a = authenticate(&p, &token).await?;
     let save = json!({"kind":"users","action":"save","value":{"id":"new","roles":["viewer"]}});
     manage(&p, &a, &save).await?;
@@ -81,21 +103,35 @@ async fn pairing_uses_only_granted_entries_and_clears_cache_on_revocation() -> R
             )
             .await?;
     }
-    let token = session::issue(&team, &team.cfg, &user, &Value::Null, now(), None).await?;
+    let token = session::issue(
+        &team,
+        &team.configuration.cfg,
+        SessionGrant {
+            identity: &user,
+            groups: &Value::Null,
+            authenticated: now(),
+            parent: None,
+        },
+    )
+    .await?;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    team.origin = format!("http://{}", listener.local_addr()?);
+    team.configuration.origin = format!("http://{}", listener.local_addr()?);
     let app = server::router(team.clone());
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let ticket = team
         .client
-        .post(format!("{}/api/portal/pair", team.origin))
+        .post(format!("{}/api/portal/pair", team.configuration.origin))
         .bearer_auth(&token)
         .send()
         .await?
         .error_for_status()?
         .json::<Value>()
         .await?;
-    let org = organizations::save(&personal, &json!({"name":"Team","url":team.origin})).await?;
+    let org = organizations::save(
+        &personal,
+        &json!({"name":"Team","url":team.configuration.origin}),
+    )
+    .await?;
     let id = org["id"].as_str().unwrap();
     let wrong = organizations::session(&personal, id, Some(" join.test.value "))
         .await
@@ -139,7 +175,11 @@ async fn pairing_uses_only_granted_entries_and_clears_cache_on_revocation() -> R
     assert!(rows.is_empty());
     assert!(personal.db.list(RecordKind::OrgCatalog).await?.is_empty());
     assert!(personal.db.list(RecordKind::OrgSession).await?.is_empty());
-    assert!(authenticate(&personal, &personal.token).await.is_ok());
+    assert!(
+        authenticate(&personal, &personal.configuration.token)
+            .await
+            .is_ok()
+    );
     task.abort();
     std::fs::remove_dir_all(dir)?;
     std::fs::remove_dir_all(local)?;
@@ -158,7 +198,15 @@ async fn documented_group_can_restart_only_the_sandbox_api() -> Result<()> {
     let settings: Value = yaml_serde::from_str(snippet)?;
     let (p, dir) = fixture(settings, true).await?;
     let user = json!({"id":"member"});
-    let a = super::directory::resolve(&p, &p.cfg, &user, &json!(["engineering"])).await?;
+    let a = super::directory::resolve(
+        DirectoryView {
+            portal: &p,
+            settings: &p.configuration.cfg,
+        },
+        &user,
+        &json!(["engineering"]),
+    )
+    .await?;
     for op in ["view", "logs", "restart"] {
         assert!(a.allowed("sandbox", "dev", "api", op));
         assert_eq!(a.allowed("sandbox", "dev", "i:db", op), op == "view");
@@ -172,7 +220,7 @@ async fn documented_group_can_restart_only_the_sandbox_api() -> Result<()> {
 async fn stale_admin_gets_a_login_challenge_only_for_permitted_sensitive_requests() -> Result<()> {
     use crate::portal::api;
     use axum::{
-        body::{Bytes, to_bytes},
+        body::{Body, to_bytes},
         extract::{Path, State},
         http::{HeaderMap, Method, StatusCode, header},
     };
@@ -181,7 +229,17 @@ async fn stale_admin_gets_a_login_challenge_only_for_permitted_sensitive_request
     for role in ["admin", "viewer"] {
         let user = json!({"id":role,"roles":[role]});
         p.db.put(RecordKind::Users, role, &user).await?;
-        let token = session::issue(&p, &p.cfg, &user, &Value::Null, now() - 901, None).await?;
+        let token = session::issue(
+            &p,
+            &p.configuration.cfg,
+            SessionGrant {
+                identity: &user,
+                groups: &Value::Null,
+                authenticated: now() - 901,
+                parent: None,
+            },
+        )
+        .await?;
         let mut headers = HeaderMap::new();
         headers.insert(header::AUTHORIZATION, format!("Bearer {token}").parse()?);
         for (method, path) in [
@@ -192,14 +250,10 @@ async fn stale_admin_gets_a_login_challenge_only_for_permitted_sensitive_request
             (Method::GET, "backups"),
         ] {
             let list = path == "backups" && method == Method::GET;
-            let response = api::handle(
-                State(p.clone()),
-                Path(path.to_owned()),
-                method,
-                headers.clone(),
-                Bytes::new(),
-            )
-            .await;
+            let mut incoming = axum::extract::Request::new(Body::empty());
+            *incoming.method_mut() = method;
+            *incoming.headers_mut() = headers.clone();
+            let response = api::handle(State(p.clone()), Path(path.to_owned()), incoming).await;
             if role == "admin" && list {
                 assert_eq!(response.status(), StatusCode::OK);
                 continue;

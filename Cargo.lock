@@ -1088,6 +1088,7 @@ dependencies = [
  "serde_json",
  "sqlx",
  "strum",
+ "tokio",
  "uuid",
  "workspaces",
 ]
@@ -3349,6 +3350,7 @@ dependencies = [
  "jsonwebtoken",
  "nix",
  "portal-domain",
+ "proc-macro2",
  "regex",
  "reqwest",
  "ring",
@@ -3359,6 +3361,7 @@ dependencies = [
  "shlex",
  "strum",
  "subtle",
+ "syn 2.0.119",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

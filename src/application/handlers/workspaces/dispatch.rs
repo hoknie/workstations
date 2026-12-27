@@ -1,6 +1,8 @@
 use crate::cases::servers::ServerAction;
+use crate::cases::servers::TokenOptions;
+use crate::cases::workspaces::WorkspaceCommand;
+use crate::handlers::App;
 use crate::handlers::request::{PortalTask, workspace::Input};
-use crate::kernel::router::App;
 use anyhow::{Context, Result, ensure};
 use infrastructure::{progress, providers::application_state::ApplicationState};
 use serde_json::Value;
@@ -15,7 +17,7 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
         Some(id) => id,
         None => station.profile.clone(),
     };
-    let mut data = if input.action == Op::Switch {
+    let data = if input.action == Op::Switch {
         let next = input
             .next_profile
             .context(Diagnostic::missing_destination())?;
@@ -27,56 +29,17 @@ fn run(station: &mut ApplicationState, input: Input) -> Result<Value> {
     } else {
         crate::cases::workspaces::execute(
             station,
-            &profile,
-            if input.force && input.action == Op::Stop {
-                Op::ForceStop
-            } else if input.no_deps {
-                if input.action == Op::Restart {
-                    Op::RestartOnly
-                } else {
-                    Op::UpOnly
-                }
-            } else {
-                input.action
+            WorkspaceCommand {
+                profile: &profile,
+                operation: WorkspaceCommand::operation(input.action, input.force, input.no_deps)?,
+                names: &input.names,
+                task: input.task.as_deref(),
+                log_offset: input.log_offset,
             },
-            &input.names,
-            input.task.as_deref(),
             input.binding,
-            input.log_offset,
         )?
     };
-    if let Some(rows) = data.get_mut("services").and_then(|v| v.as_array_mut()) {
-        for row in rows {
-            if let Some(object) = row.as_object_mut()
-                && let Some(detail) = object.remove("diagnostic")
-            {
-                object.insert("detail".into(), detail);
-            }
-        }
-    }
-    if let Some(summary) = data.get_mut("summary").and_then(|v| v.as_array_mut()) {
-        // Bound command output in summaries.
-        let mut remaining = 24000usize;
-        for entry in summary.iter_mut().rev() {
-            if let Some(raw) = entry["output"].as_str() {
-                let start = raw
-                    .char_indices()
-                    .rev()
-                    .nth(remaining)
-                    .map_or(0, |(i, c)| i + c.len_utf8());
-                remaining = remaining.saturating_sub(raw[start..].chars().count());
-                entry["output"] = Value::String(raw[start..].into());
-            }
-        }
-        data.as_object_mut().unwrap().remove("output");
-    }
-    if input.action != Op::Logs
-        && let Some(s) = data["output"].as_str()
-    {
-        let start = s.char_indices().rev().nth(23999).map_or(0, |(i, _)| i);
-        data["output"] = Value::String(s[start..].into());
-    }
-    Ok(data)
+    Ok(super::projection::project(data, input.action))
 }
 
 // Readers take a snapshot of the configuration. Never wait for a build or a
@@ -174,9 +137,11 @@ pub(in crate::handlers) async fn dispatch(
                     } else {
                         task
                     },
-                    input.token_name.as_deref(),
-                    input.grants,
-                    input.ttl_seconds,
+                    TokenOptions {
+                        name: input.token_name.as_deref(),
+                        grants: input.grants,
+                        ttl_seconds: input.ttl_seconds,
+                    },
                 )?;
                 if task != ServerAction::Status {
                     // Notify even if the requesting socket closes before reconciliation.
@@ -191,7 +156,7 @@ pub(in crate::handlers) async fn dispatch(
                 Ok::<_, anyhow::Error>(status)
             })
             .await??;
-            if let Err(error) = crate::kernel::publication::reconcile(&app).await {
+            if let Err(error) = (app.reconcile)(&app).await {
                 result["listen_error"] = serde_json::json!(Diagnostic::from_error(&error));
             }
             return Ok(result);

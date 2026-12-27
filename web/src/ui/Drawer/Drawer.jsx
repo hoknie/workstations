@@ -32,7 +32,9 @@ export function Drawer({ title, close, children, wide, centered, fill }) {
         .join(" ")}
       aria-label={title}
       onCancel={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        close();
       }}
       onPointerDown={(event) => {
         backdrop.current = outside(event);

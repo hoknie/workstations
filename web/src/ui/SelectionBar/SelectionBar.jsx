@@ -20,8 +20,8 @@ export function SelectionBar({ count, clear, children }) {
       <button
         type="button"
         className="icon"
-        aria-label={t("resources.clearSelection")}
-        title={t("portal.clear")}
+        aria-label={t("common.clearSelection")}
+        title={t("common.clear")}
         onClick={clear}
       >
         <X />

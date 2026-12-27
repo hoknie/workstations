@@ -1,4 +1,6 @@
 use super::serve;
+use crate::cases::workspaces::WorkspaceCommand;
+use crate::cli::serve::Startup;
 use workspaces::Operation as Op;
 
 use crate::cases::workspaces::execute;
@@ -6,18 +8,12 @@ use anyhow::{Result, ensure};
 use clap::CommandFactory;
 use infrastructure::providers::application_state::{ApplicationState, EXAMPLE};
 use std::path::PathBuf;
-use workspaces::{Workspace, dto::selection::Binding, fields};
+use workspaces::{Workspace, fields, transfers::selection::Binding};
 
 use super::{
-    arguments::Cli,
-    binding_command::BindingCommand,
-    command::Command,
-    config_command::ConfigCommand,
-    dashboard::Dashboard,
-    output::{display, paint},
-    process::Process,
-    profile_command::ProfileCommand,
-    status_format::StatusFormat,
+    arguments::Cli, binding_command::BindingCommand, command::Command,
+    config_command::ConfigCommand, dashboard::Dashboard, output::paint, process::Process,
+    profile_command::ProfileCommand, status_format::StatusFormat,
 };
 
 pub async fn run() -> Result<()> {
@@ -166,18 +162,14 @@ pub async fn run() -> Result<()> {
         }
         _ => cli.workspace.profile.clone(),
     };
-    let mut station = ApplicationState::load(
-        &path,
-        selected,
-        cli.workspace.mode,
-        cli.workspace.vars.into_iter().collect(),
-    )?;
+    let mut station = ApplicationState::load(&path, selected, cli.workspace.mode)?;
+    station.vars = cli.workspace.vars.into_iter().collect();
     let profile = station.profile.clone();
     let mut binding = None;
     let mut task = None;
     let (op, names) = match command {
         Command::Server(action) => {
-            return super::admin::administer(&station, &path, action.into(), cli.json).await;
+            return super::admin::administer(&station, action.into(), cli.json).await;
         }
         Command::Config(ConfigCommand::Render { format }) => return format.print(&station.config),
         Command::Config(ConfigCommand::Check) => {
@@ -208,11 +200,13 @@ pub async fn run() -> Result<()> {
             return serve::start(
                 &path,
                 station,
-                port,
-                mode,
-                no_key,
-                matches!(action, Dashboard::Process(Process::Restart)),
-                cli.workspace.profile.as_deref(),
+                Startup {
+                    port_override: port,
+                    mode,
+                    no_key,
+                    restart: matches!(action, Dashboard::Process(Process::Restart)),
+                    explicit_profile: cli.workspace.profile.as_deref(),
+                },
             )
             .await;
         }
@@ -239,16 +233,13 @@ pub async fn run() -> Result<()> {
             binding = Some(Binding { scope, control });
             (Op::Bind, vec![resource])
         }
-        Command::Up { resources, no_deps } => {
-            (if no_deps { Op::UpOnly } else { Op::Up }, resources)
-        }
+        Command::Up { resources, no_deps } => (
+            WorkspaceCommand::operation(Op::Up, false, no_deps)?,
+            resources,
+        ),
         Command::Stop { resources } => (Op::Stop, resources),
         Command::Restart { resources, no_deps } => (
-            if no_deps {
-                Op::RestartOnly
-            } else {
-                Op::Restart
-            },
+            WorkspaceCommand::operation(Op::Restart, false, no_deps)?,
             resources,
         ),
         Command::Down => (Op::Down, vec![]),
@@ -262,8 +253,10 @@ pub async fn run() -> Result<()> {
             return crate::cases::workspaces::logs(
                 &station,
                 resource.as_deref(),
-                tail.unwrap_or(50),
-                stream,
+                crate::cases::workspaces::LogOptions {
+                    tail: tail.unwrap_or(50),
+                    follow: stream,
+                },
             );
         }
         Command::Action { resource, task: id } => {
@@ -274,24 +267,16 @@ pub async fn run() -> Result<()> {
             return super::initialize::initialize(&station, &path, schema);
         }
     };
-    let mut data = execute(
+    let data = execute(
         &mut station,
-        &profile,
-        op,
-        &names,
-        task.as_deref(),
+        WorkspaceCommand {
+            profile: &profile,
+            operation: op,
+            names: &names,
+            task: task.as_deref(),
+            log_offset: 0,
+        },
         binding,
-        0,
     )?;
-    if let Some(object) = data.as_object_mut() {
-        object.remove("summary");
-    }
-    if let Some(rows) = data.get_mut("services").and_then(|v| v.as_array_mut()) {
-        for row in rows {
-            if let Some(object) = row.as_object_mut() {
-                object.remove("diagnostic");
-            }
-        }
-    }
-    display(&data, op, format)
+    super::output::result(data, op, format)
 }

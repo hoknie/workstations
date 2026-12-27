@@ -54,5 +54,5 @@ pub fn validate_workspace_text(path: &Path, bytes: &[u8]) -> Result<Value> {
         workspaces::merge(&mut doc, patch);
         source.overlay(locations)
     }
-    crate::settings::validate((doc, source))
+    crate::settings::validate(doc, source)
 }

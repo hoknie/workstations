@@ -7,6 +7,7 @@ use std::{
     path::Path,
 };
 use workspaces::Diagnostic;
+
 use workspaces::{Workspace, storage::selection::SelectionStore};
 
 pub const EXAMPLE: &str = "<built-in>/config.example.yaml";
@@ -22,12 +23,7 @@ pub struct ApplicationState {
 }
 
 impl ApplicationState {
-    pub fn load(
-        path: &Path,
-        profile: Option<String>,
-        mode: workspaces::RunMode,
-        vars: Vars,
-    ) -> Result<Self> {
+    pub fn load(path: &Path, profile: Option<String>, mode: workspaces::RunMode) -> Result<Self> {
         let (path, config) = if path == Path::new(EXAMPLE) {
             (path.to_owned(), config::example()?)
         } else {
@@ -69,7 +65,7 @@ impl ApplicationState {
                 root: path.parent().unwrap().into(),
                 state,
             },
-            vars,
+            vars: Vars::new(),
             mode,
             preview,
             profile,

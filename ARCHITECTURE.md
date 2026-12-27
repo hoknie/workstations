@@ -10,12 +10,12 @@ Workstation resolves a versioned YAML description into a set of resources for ea
 |---|---|
 | Which workspace does the CLI open? | [Command line](src/application/cli/run.rs) |
 | Which requests may change a resource? | [Axum API](src/application/kernel/router.rs) and [application cases](src/application/cases/workspaces/execution.rs) |
-| How do profiles affect dependencies? | [Domain model](src/libs/workspaces/src/entity/workspace.rs) |
+| How do profiles affect dependencies? | [Domain model](src/libs/workspaces/src/entities/workspace.rs) |
 | Which variables reach a child process? | [Environment](src/infrastructure/src/environment/context.rs) |
 | How does a service stop? | [Runtime](src/infrastructure/src/runtime/lifecycle.rs) |
 | Where does a dashboard subscription start? | [WebSocket adapter](src/application/handlers/socket.rs) and [operation hub](src/application/handlers/live/hub.rs) |
-| How does Portal reach a workspace? | [Portal registry](src/application/portal/registry.rs) and [execution engine](src/application/portal/engine/) |
-| Who starts and supervises a server? | [Background lifecycle](src/application/cli/background.rs) and [supervision](src/infrastructure/src/supervision/) |
+| How does Portal reach a workspace? | [Portal registry](src/application/portal/records/registry.rs) and [execution engine](src/application/portal/engine/) |
+| Who starts and supervises a server? | [Background lifecycle](src/application/lifecycle/background.rs) and [supervision](src/infrastructure/src/supervision/) |
 | Why did a queued Portal operation fail? | [Admission](src/application/portal/operations/admission.rs) and [runner](src/application/portal/operations/runner.rs) |
 | What survives a Portal disconnect? | [Offline view](web/src/portal/OfflinePortal/) and [snapshot projection](web/src/model/portal.mjs) |
 | What can I test without Docker? | [CLI tests](tests/workstation/) |
@@ -36,15 +36,18 @@ The root [Cargo manifest](Cargo.toml) defines the Rust 2024 workspace, shared de
 src/
   application/             Root package
     main.rs, lib.rs        Tokio entry point and library facade
-    cli/                   Clap commands, output and server lifecycle
+    cli/                   Clap commands, output and dashboard startup
+    lifecycle/             Shared process, browser and supervision commands
     browser/               Local browser pairing and session routes
     kernel/                Axum router, request guards and publication
     handlers/              HTTP and WebSocket adapters, live operations
     cases/                 Workspace execution and server administration
     portal/
-      cli/, server.rs      Portal commands and listener setup
-      api.rs, access/      Request routing, authentication and grants
-      registry.rs          Workspace entries visible to each caller
+      cli/, transport/     Portal commands and listener setup
+      access/              Authentication and grants
+      records/             Workspace registry and history projections
+      types/               Settings, lifecycle, caller and agent handles
+      scheduling/          Bounded queues and workspace notifications
       operations/          Admission, approval, queue and results
       engine/              Local, direct peer and outbound agent execution
   config/src/              YAML loader, schema validation and source locations
@@ -99,12 +102,14 @@ flowchart LR
 
 [main.rs](src/application/main.rs) routes the internal [log capture](src/infrastructure/src/log_capture.rs) invocation directly to the capture loop. Other invocations start the CLI under Tokio. [lib.rs](src/application/lib.rs) defines the application modules and exposes the library facade. Within a module, `mod.rs` declares the implementation files and re-exports the public entry points. For example, [workspace cases](src/application/cases/workspaces/mod.rs) expose `execute` and `switch_profile` while keeping preparation, permissions and report construction internal.
 
+The kernel supplies a publication callback when constructing [dashboard state](src/application/handlers/app.rs). Handlers call this port after administrative changes. Both transports use [workspace commands](src/application/cases/workspaces/types/workspace_command.rs) for operation flags. Portal and dashboard startup share [lifecycle commands](src/application/lifecycle/).
+
 The [workspaces crate](src/libs/workspaces/src/) separates three concerns.
 
 | Module | Responsibility | Example |
 | --- | --- | --- |
-| `entity/` | Resolved resources, relationships and behavior | [Workspace](src/libs/workspaces/src/entity/workspace.rs) orders dependencies. |
-| `dto/` | Values exchanged across boundaries | [Selection](src/libs/workspaces/src/dto/selection.rs) carries profile and binding choices. |
+| `entities/` | Resolved resources, relationships and behavior | [Workspace](src/libs/workspaces/src/entities/workspace.rs) orders dependencies. |
+| `transfers/` | Values exchanged across boundaries | [Selection](src/libs/workspaces/src/transfers/selection.rs) carries profile and binding choices. |
 | `storage/` | Contracts for reading and saving domain state | [SelectionStore](src/libs/workspaces/src/storage/selection.rs) has a [local implementation](src/infrastructure/src/storage/selection.rs). |
 
 [ApplicationState](src/infrastructure/src/providers/application_state.rs) assembles the validated document, paths, variables, mode, profile and selection store. The domain builds a typed graph from these inputs. Method-specific settings remain validated JSON until the relevant adapter consumes them.
@@ -118,7 +123,7 @@ The [workspaces crate](src/libs/workspaces/src/) separates three concerns.
 | `app/` | Dashboard shell, navigation and browser login |
 | `pages/` | Resource list, details, map, environments and administration |
 | `portal/` | Multi-workspace navigation, inventory, activity and access management |
-| `features/` | Resource controls, logs, operation progress and activity history |
+| `features/` | Resource controls, logs, operation progress, activity history and [Portal workflows](web/src/features/portal/) |
 | `ui/` | Shared controls, dialogs, navigation and layout primitives |
 | `hooks/` | React state, subscriptions, storage and request orchestration |
 | `model/` | Domain values, data transformations and display rules |
@@ -168,7 +173,7 @@ The dashboard authenticates in the first `/ws` frame. Status and log requests es
 
 ### Background servers
 
-The dashboard and both Portal modes share a [background lifecycle](src/application/cli/background.rs). A private Unix socket identifies the instance, reports readiness and handles shutdown. Optional [supervision](src/infrastructure/src/supervision/) runs the same foreground command under launchd or systemd. The [lifecycle tests](tests/dashboard/supervision.rs) distinguish configuration from process state. `daemon enable` configures recovery for future starts. It leaves a stopped server stopped. Start, stop and restart preserve that setting. `daemon disable` stops the daemon and removes the setting. Stopping the UI leaves workspace services running.
+The dashboard and both Portal modes share a [background lifecycle](src/application/lifecycle/background.rs). A private Unix socket identifies the instance, reports readiness and handles shutdown. Optional [supervision](src/infrastructure/src/supervision/) runs the same foreground command under launchd or systemd. The [lifecycle tests](tests/dashboard/supervision.rs) distinguish configuration from process state. `daemon enable` configures recovery for future starts. It leaves a stopped server stopped. Start, stop and restart preserve that setting. `daemon disable` stops the daemon and removes the setting. Stopping the UI leaves workspace services running.
 
 ### Peer access
 
@@ -182,7 +187,7 @@ A resource belongs to services or infrastructure. A service uses its ID and infr
 
 Manual bindings take priority over profile overrides, followed by profile scope and workspace defaults. A remote scope never falls back to a local command. A local resource can select a foreground process, a Compose service set or a one-shot command. The resolver checks references, method restrictions, cycles and container targets. A depth-first traversal produces a deduplicated order. Required edges propagate from the requested roots. An unavailable optional branch may be skipped.
 
-[Placement](src/libs/workspaces/src/entity/placement.rs) describes where and how a resource runs. [Resource](src/libs/workspaces/src/entity/resource.rs) decides which operations that placement permits. The [workspace](src/libs/workspaces/src/entity/workspace.rs) resolves the selected graph and computes required dependencies and execution order.
+[Placement](src/libs/workspaces/src/entities/placement.rs) describes where and how a resource runs. [Resource](src/libs/workspaces/src/entities/resource.rs) decides which operations that placement permits. The [workspace](src/libs/workspaces/src/entities/workspace.rs) resolves the selected graph and computes required dependencies and execution order.
 
 ## 6. Operational patterns
 
@@ -217,13 +222,13 @@ An explicit profile overrides the saved selection, which overrides the configure
 
 ## 8. Configuration evolution
 
-The manager accepts version 1. The [schema](assets/workspace.schema.json) defines the document shape. [Domain validation](src/libs/workspaces/src/entity/validation.rs) checks relationships between resources. The [starter](assets/workspace.yaml) and [read-only example](config/config.example.yaml) serve different purposes. The [editor schema module](src/config/src/editor_schema.rs) checks and updates YAML Language Server directives without reserializing the document.
+The manager accepts version 1. The [schema](assets/workspace.schema.json) defines the document shape. [Domain validation](src/libs/workspaces/src/entities/validation.rs) checks relationships between resources. The [starter](assets/workspace.yaml) and [read-only example](config/config.example.yaml) serve different purposes. The [editor schema module](src/config/src/editor_schema.rs) checks and updates YAML Language Server directives without reserializing the document.
 
 ## 9. Quality and delivery
 
 [Cargo](Cargo.toml) runs [assets/build.rs](assets/build.rs) to bundle both React clients and embed their JavaScript and CSS in the binary. The binary also contains the HTML shells and example configuration.
 
-[CLI fixtures](tests/workstation/) exercise temporary workspaces. [Dashboard tests](tests/dashboard/) cover the HTTP and WebSocket boundaries. [Browser scenarios](web/tests/browser/) exercise the embedded clients. The [standard checks](justfile) include [Rust layout tests](web/tooling/architecture.test.mjs), library tests, documentation checks and web tests. [CI](.github/workflows/ci.yml) runs golden scenarios separately. The [nightly workflow](.github/workflows/nightly.yml) adds integration and Portal suites. The [development guide](docs/development.md) covers builds, checks and releases.
+[CLI fixtures](tests/workstation/) exercise temporary workspaces. [Dashboard tests](tests/dashboard/) cover the HTTP and WebSocket boundaries. [Browser scenarios](web/tests/browser/) exercise the embedded clients. The [standard checks](justfile) include [Rust syntax and dependency tests](src/application/architecture/suite.rs), [layout tests](web/tooling/architecture.test.mjs), library tests, documentation checks and web tests. [CI](.github/workflows/ci.yml) runs golden scenarios separately. The [nightly workflow](.github/workflows/nightly.yml) adds integration and Portal suites. The [development guide](docs/development.md) covers builds, checks and releases.
 
 ## 10. Compatibility and limits
 
@@ -239,11 +244,11 @@ A separate crate makes sense when Cargo should enforce a new dependency boundary
 
 ### Add a resource
 
-A configured resource starts in [workspace YAML](docs/configuration/README.md). For a new control method, the relevant boundaries are the schema, [control method](src/libs/workspaces/src/entity/control_method.rs), placement validation and the corresponding runtime adapter.
+A configured resource starts in [workspace YAML](docs/configuration/README.md). For a new control method, the relevant boundaries are the schema, [control method](src/libs/workspaces/src/entities/control_method.rs), placement validation and the corresponding runtime adapter.
 
 ### Add an operation
 
-Trace an existing [operation](src/libs/workspaces/src/entity/operation.rs) through resource permissions, the workspace case and its CLI and socket callers. Portal and peers make separate access decisions before dispatch.
+Trace an existing [operation](src/libs/workspaces/src/entities/operation.rs) through resource permissions, the workspace case and its CLI and socket callers. Portal and peers make separate access decisions before dispatch.
 
 ### Diagnose a startup failure
 
@@ -257,25 +262,29 @@ The YAML schema, CLI arguments and socket messages have separate consumers. [Doc
 
 A saved binding changes placement for one resource in one profile. `bindings_changed` invalidates cached placement without sending resource data. List and map filters affect only the view.
 
-Runtime inspection and [variable disclosure](docs/usage/dashboard.md#inspect-launch-variables) are one-shot requests for one resource in the active profile. The workspace case rejects preview and peer resources. Portal also [checks grants](src/application/portal/engine/commands.rs) for the target. Revealing a named value requires recent authentication and both `variables` and `reveal` permissions. The [launch metadata case](src/application/cases/workspaces/launch.rs) separates variable names and sources from values. Revealed values stay out of activity history and peer snapshots.
+Runtime inspection and [variable disclosure](docs/usage/dashboard.md#inspect-launch-variables) are one-shot requests for one resource in the active profile. The workspace case rejects preview and peer resources. Portal also [checks grants](src/application/portal/engine/policies/commands.rs) for the target. Revealing a named value requires recent authentication and both `variables` and `reveal` permissions. The [launch metadata case](src/application/cases/workspaces/launch.rs) separates variable names and sources from values. Revealed values stay out of activity history and peer snapshots.
 
 ## Portal
 
-`ws portal` dispatches before workspace discovery. [Personal and Team](docs/portal/README.md) use separate listeners, identities and state directories. Workspace IDs scope operations and subscriptions. [Authorization](src/libs/authorization/src/) gives explicit denials precedence. [Operation rules](src/libs/portal/src/) determine confirmation and approval.
+`ws portal` dispatches before workspace discovery. [Personal and Team](docs/portal/README.md) use separate listeners, identities and state directories. The [HTTP handler](src/application/portal/transport/api.rs) authenticates requests before [routing](src/application/portal/transport/routing.rs). Workspace IDs scope operations and subscriptions. [Authorization](src/libs/authorization/src/) gives explicit denials precedence. [Operation rules](src/libs/portal/src/) determine confirmation and approval.
 
 ### Identity and execution
 
 Personal shares the dashboard's browser pairing mechanism. Team can authenticate through [OIDC](src/application/portal/access/oidc.rs). For local development, HTTP is accepted only on `127.0.0.1` or `[::1]`. HTTP provider endpoints must match the issuer origin, including the port.
 
 1. [Admission](src/application/portal/operations/admission.rs) resolves the caller's registry entry and validates the request. The actor, workspace and request ID identify a submission. A retry with the same payload returns the existing record. Reusing the ID with a different payload produces a conflict.
-2. The [engine](src/application/portal/engine/dispatch.rs) checks the selection before admission. A failed preflight records a denial. A busy workspace rejects new work unless the caller requests queuing. Accepted operations start pending or awaiting approval.
-3. The [runner](src/application/portal/operations/runner.rs) authenticates the caller again when the operation reaches its turn. It reloads the registry entry and checks its revision before dispatch. A changed entry prevents execution.
-4. The [local engine](src/application/portal/engine/local.rs) takes the workspace lock for writes and checks the current profile and revision before calling the shared cases. Direct API peers enforce their own grants. A reverse connection carries structured commands to an outbound agent for one registered workspace. Personal resumes that agent only for its original path and mode.
+2. The [engine](src/application/portal/engine/execution/dispatch.rs) checks the selection before admission. A failed preflight records a denial. A busy workspace rejects new work unless the caller requests queuing. Accepted operations start pending or awaiting approval.
+3. The [scheduler](src/application/portal/scheduling/scheduler.rs) orders active tickets by workspace. A channel signals queue changes and each ticket has an expiry deadline. The [runner](src/application/portal/operations/runner.rs) authenticates the caller again when the operation reaches its turn. It reloads the registry entry and checks its revision before dispatch. A changed entry fails the pending ticket before execution. The runner checks eligibility again under the scheduler lock before recording a start. Loss of a dispatched command result yields an unknown outcome.
+4. The [local engine](src/application/portal/engine/execution/local.rs) takes the workspace lock for writes and checks the current profile and revision before calling the shared cases. Direct API peers enforce their own grants. A reverse connection carries structured commands to an outbound agent for one registered workspace. Personal resumes that agent only for its original path and mode.
 
-[Portal storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL. Authenticated encryption binds records to their kind and ID. The in-memory scheduler assumes one active server per database. Pending commands are never replayed after a restart. See [Portal operations](docs/portal/operations.md).
+[Portal storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL. Authenticated encryption binds records to their kind and ID. The [blocking adapter](src/infrastructure/src/portal/blocking.rs) bounds synchronous settings and revision work. Downloads stream encrypted backups from disk. The in-memory scheduler assumes one active server per database. Pending commands are never replayed after a restart. See [Portal operations](docs/portal/operations.md).
 
 ### Browser state and offline access
 
 The optional offline view has two independent data sources. The [shell cache](web/src/api/portalShell.mjs) stores the public HTML, JavaScript and CSS. The [service worker](web/portal-worker.js) tries the network first and falls back to those files on network errors or server failures. API calls and requests with an Authorization header bypass the cache.
 
-[usePortal](web/src/hooks/usePortal.mjs) saves a [limited summary](web/src/model/portal.mjs) when offline access is enabled and the applicable cache lifetime is positive. It includes workspace and profile identity, service names, titles, state, health, kind and dependencies. Endpoints, credentials and launch values stay out of the summary. The [offline view](web/src/portal/OfflinePortal/) displays saved state without issuing operations.
+[Portal](web/src/portal/Portal/) composes the active page and [drawer](web/src/portal/PortalDrawers/). Each drawer instance owns its form and requests. [Draft guards](web/src/hooks/useDraftGuard.mjs) coordinate dismissal and navigation with the shared confirmation dialog. The [configuration editor](web/src/hooks/usePortalConfig.mjs) reloads the saved revision before allowing further edits.
+
+[usePortal](web/src/hooks/usePortal.mjs) combines [preferences](web/src/hooks/usePortalPreferences.mjs) and [polling](web/src/hooks/usePortalPolling.mjs). [Portal feeds](web/src/api/portalFeeds.mjs) keep operations, organizations and notifications separate so a transient error can leave the last successful result visible with a retry action.
+
+The [snapshot store](web/src/hooks/portalSnapshots.mjs) saves a [limited summary](web/src/model/portal.mjs) when offline access is enabled and the applicable cache lifetime is positive. It includes workspace and profile identity, service names, titles, state, health, kind and dependencies. Endpoints, credentials and launch values stay out of the summary. The [offline view](web/src/portal/OfflinePortal/) displays saved state without issuing operations.
