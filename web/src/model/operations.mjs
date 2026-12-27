@@ -40,6 +40,13 @@ export const SocketEvent = Object.freeze({
   Disconnected: "disconnected",
 });
 
+export const WaitKind = Object.freeze({
+  Dependencies: "dependencies",
+  Consumers: "consumers",
+  Slot: "slot",
+  Blocked: "blocked",
+});
+
 export const JobStage = Object.freeze({
   Log: "log",
   Hook: "hook",

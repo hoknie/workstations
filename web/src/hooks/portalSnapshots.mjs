@@ -25,15 +25,8 @@ export function portalSnapshots({ me, prefsRef, read, signal, update }) {
       previous.ttl === cacheLifetime(me, e)
     )
       return previous;
-    let value;
-    if (cacheAllowed(e)) {
-      const cached = readSaved(cacheKey(e), null);
-      if (stillFresh(e, cached) && Array.isArray(cached.data?.services))
-        value = { ...cached, offline: true };
-      else save(cacheKey(e), null);
-    }
     const record = {
-      value,
+      value: undefined,
       user: e.organization_user,
       ttl: cacheLifetime(me, e),
     };
@@ -81,6 +74,9 @@ export function portalSnapshots({ me, prefsRef, read, signal, update }) {
       if ([401, 403, 404].includes(e.status)) {
         save(cacheKey(entry), null);
         record.value = null;
+      } else if (!record.value && cacheAllowed(entry)) {
+        const cached = readSaved(cacheKey(entry), null);
+        if (Array.isArray(cached?.data?.services)) record.value = cached;
       }
       if (!stillFresh(entry, record.value)) {
         record.value = null;

@@ -36,7 +36,7 @@ import "./App.css";
 
 const currentLanguage = () => locale;
 
-export function App({ token, portal }) {
+export function App({ token, portal, waits }) {
   const language = useSyncExternalStore(
     subscribeLanguage,
     currentLanguage,
@@ -50,7 +50,7 @@ export function App({ token, portal }) {
     portal ? null : sessionStorage.getItem("ws.resumeJob"),
   );
   const selection = useFilters();
-  const workspace = useWorkspace(token, selection, portal);
+  const workspace = { ...useWorkspace(token, selection, portal), waits };
   const {
     data,
     error,

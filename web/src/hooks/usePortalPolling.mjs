@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { portalSnapshots } from "#hooks/portalSnapshots";
 
+import { JobStatus } from "#model/operations";
+
 import { refreshSocket } from "#api/portal";
 import { portalFeeds } from "#api/portalFeeds";
 
@@ -10,6 +12,7 @@ export function usePortalPolling({
   api,
   token,
   active,
+  showProgress,
   prefsRef,
   initialize,
   bump,
@@ -22,6 +25,45 @@ export function usePortalPolling({
   const [busy, setBusy] = useState(false);
   const reload = useRef(() => {});
   const cfg = me.intervals || {};
+  const tracking = state?.operations.some(
+    (job) =>
+      (showProgress || (active && job.workspace === active)) &&
+      job.actor === me.id &&
+      [JobStatus.Pending, JobStatus.Running].includes(job.status),
+  );
+  useEffect(() => {
+    if (!tracking) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer;
+    async function progress() {
+      try {
+        const operations = await api("/operations", undefined, {
+          signal,
+          passive: true,
+        });
+        if (signal.aborted || !Array.isArray(operations)) return;
+        setState((old) => ({
+          ...old,
+          operations,
+          errors: { ...old.errors, operations: undefined },
+        }));
+      } catch (error) {
+        if (!signal.aborted)
+          setState((old) => ({
+            ...old,
+            errors: { ...old.errors, operations: error },
+          }));
+      } finally {
+        if (!signal.aborted) timer = setTimeout(progress, 1000);
+      }
+    }
+    progress();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [tracking, api]);
   const activeId = useRef(active);
   activeId.current = active;
   useEffect(() => {

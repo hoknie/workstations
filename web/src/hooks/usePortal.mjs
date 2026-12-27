@@ -6,6 +6,8 @@ import { usePortalPreferences } from "#hooks/usePortalPreferences";
 import { describeWorkspace } from "#model/portal";
 import { PortalPage } from "#model/portalTypes";
 
+import { emptyPage } from "#api/notificationPage";
+
 const empty = {
   errors: {},
   entries: [],
@@ -14,7 +16,7 @@ const empty = {
   notifications: [],
 };
 
-export function usePortal(api, me, token, route) {
+export function usePortal(api, me, token, route, showProgress) {
   const cacheCurrent = useRef(() => {});
   const bump = useRef(() => {});
   const cfg = me.intervals || {};
@@ -27,6 +29,7 @@ export function usePortal(api, me, token, route) {
     api,
     token,
     active,
+    showProgress,
     prefsRef,
     initialize,
     bump,
@@ -62,6 +65,7 @@ export function usePortal(api, me, token, route) {
     operations,
     organizations,
     notifications,
+    notificationPage: state?.notificationPage ?? emptyPage,
     refresh,
     prefs,
     preferences,

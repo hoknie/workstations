@@ -40,15 +40,22 @@ publishes only on localhost. Use outbound agents for projects outside the contai
 
 Set `approval: [restart, stop]` on a workspace to require a different reviewer.
 High-risk actions require a recent login and the workspace name. Bulk actions
-exclude high-criticality workspaces. Only one job runs per workspace. Queueing
-is explicit. The server accepts up to 128 active tickets per workspace and 1024 across the Portal, including tickets waiting for approval. A full queue returns the workspace busy response. Pending jobs expire after 15 minutes by default. If the server
-restarts, check unknown outcomes before submitting another operation.
+exclude high-criticality workspaces.
+
+Open **Notifications** to track or cancel operations and view service logs.
+**Clear history** permanently deletes your notifications across all filters.
+
+Cancelling a local batch leaves later commands on released services intact.
+
+Portal accepts up to 128 active tickets per workspace and 1024 in total,
+including tickets awaiting approval. Pending jobs expire after 15 minutes
+by default. After a server restart, check unknown outcomes before retrying.
 
 ## Change settings
 
-Open **Administration > General** to change the organization name, refresh
-intervals or notifications. Use **Validate** before saving. Other server
-settings belong in the configuration file.
+Use **Administration > General** for the organization name, refresh intervals,
+notifications and the per-batch limit (`max_parallel_operations`, 1-32, default 8).
+Other server settings belong in the configuration file.
 
 Editing a local workspace requires `workspace_edit: true`,
 configuration and reveal grants. Grant this only to trusted host operators.

@@ -37,6 +37,7 @@ async fn fail(portal: &Portal, job: &Job, cause: Failure) -> Result<()> {
     row["status"] = json!(status);
     row["updated"] = json!(now());
     row["error"] = json!("Operation expired, changed or unavailable");
+    portal.lifecycle.progress.project(&mut row, true);
     portal.db.put(RecordKind::Operation, &job.key, &row).await?;
     scheduler.set(&job.workspace, job.order, status);
     drop(scheduler);
@@ -94,7 +95,7 @@ async fn process(portal: &Portal, job: &Job) -> Result<()> {
             .as_i64()
             .unwrap_or(900),
     );
-    let (actor, entry, mut record) = loop {
+    let (actor, entry, mut record, batch) = loop {
         let scheduler = portal.scheduler.lock().await;
         let Some(queue) = scheduler.get(&job.workspace) else {
             return Ok(());
@@ -138,11 +139,22 @@ async fn process(portal: &Portal, job: &Job) -> Result<()> {
             .db
             .put(RecordKind::Operation, &job.key, &record.row)
             .await?;
+        scheduler
+            .startup
+            .begin(&job.workspace, job.order, &record.row);
         scheduler.set(&job.workspace, job.order, record.status);
-        break (actor, entry, record);
+        let batch = scheduler
+            .get(&job.workspace)
+            .and_then(|q| q.batch(job.order));
+        break (actor, entry, record, batch);
     };
     let outcome = portal
-        .execute_workspace(&actor, &entry, &job.command)
+        .dispatch_workspace(
+            &actor,
+            &entry,
+            &job.command,
+            crate::portal::engine::Mode::Execute(batch),
+        )
         .await
         .map_err(|error| {
             error
@@ -157,7 +169,8 @@ async fn process(portal: &Portal, job: &Job) -> Result<()> {
         now(),
     );
     let status = record.status;
-    let row = record.row;
+    let mut row = record.row;
+    portal.lifecycle.progress.project(&mut row, true);
     portal.db.put(RecordKind::Operation, &job.key, &row).await?;
     scheduler.set(&job.workspace, job.order, status);
     drop(scheduler);

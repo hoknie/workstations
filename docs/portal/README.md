@@ -41,7 +41,7 @@ to register that project.
 | Find a service across projects | **Servers**. Expand a server and open the resource. |
 | See what happened after a restart | **Activity**. Check the result, cancel pending work or review approvals. |
 | Check the last known status offline | **Settings > Preferences**. Enable offline summaries. Check the timestamp before relying on a snapshot. |
-| Join my team | **Organizations**. Add the team's HTTPS address, open **Settings > Profile > Create pairing code** on the team Portal and paste the code here within two minutes. |
+| Join my team | In **Settings > Organization connections**, enter the team Portal HTTPS address and a code from its **Settings > Profile** page. Codes expire in two minutes. |
 
 Enable offline viewing while connected over HTTPS or localhost. After the first
 sync, reload the tab without a connection to see the Offline banner and

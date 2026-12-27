@@ -6,7 +6,11 @@ import { expect, test } from "playwright/test";
 
 import { expectCentered } from "./drawer.mjs";
 
-async function portalFixture(page, run, { docs = false } = {}) {
+async function portalFixture(
+  page,
+  run,
+  { docs = false, slowService = false } = {},
+) {
   const home = mkdtempSync("/tmp/ws-p-");
   const env = {
     ...process.env,
@@ -33,7 +37,10 @@ async function portalFixture(page, run, { docs = false } = {}) {
         file,
         "version: 1\nname: Shared\nscopes:\n  default: test\n  registry:\n    test: {type: local, name: Local, read_only: false}\nservices:\n  api: {name: " +
           name +
-          " service, tags: [shared], control: {local: {read_only: false, run: 'exec sleep 60'}}}\n",
+          " service, tags: [shared], control: {local: {read_only: false, run: 'exec sleep 60'}}}\n" +
+          (slowService && name === "Alpha"
+            ? "  web: {name: Slow, control: {local: {read_only: false, run: 'exec sleep 60', hooks: {before_start: [{command: 'sleep 20'}]}}}}\n"
+            : ""),
       );
       execFileSync(
         bin,
@@ -75,7 +82,7 @@ async function portalFixture(page, run, { docs = false } = {}) {
         encoding: "utf8",
         timeout: 10000,
       }).trim();
-    await run(choose, pairBrowser);
+    await run(choose, pairBrowser, home);
     expect(errors).toEqual([]);
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
@@ -179,6 +186,242 @@ test("Portal isolates matching workspace names, filters, deep links and expired 
     ).toBeNull();
   }));
 
+test("Portal shows notifications in groups of ten, unread by default", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    const json = Array.from({ length: 22 }, (_, index) => ({
+      id: String(index),
+      title: "Notice " + index,
+      message: "Update",
+      read: index === 0,
+      created: 1700000000 - index,
+    }));
+    const requests = [];
+    let read = false;
+    await page.route("**/api/portal/notifications/read-all", (route) => {
+      read = true;
+      return route.fulfill({ json: { updated: 21 } });
+    });
+    await page.route("**/api/portal/notifications/page/*/*", (route) => {
+      const [filter, start] = new URL(route.request().url()).pathname
+        .split("/")
+        .slice(-2);
+      requests.push([filter, Number(start)]);
+      const rows = json.filter((n) =>
+        filter === "unread"
+          ? !read && !n.read
+          : filter === "errors"
+            ? n.id === "18"
+            : true,
+      );
+      return route.fulfill({
+        json: {
+          items: rows.slice(Number(start), Number(start) + 10),
+          total: rows.length,
+          revision: read ? "second" : "first",
+          unread: read ? {} : { a: 21 },
+        },
+      });
+    });
+    await page.reload();
+    const bell = page.locator(".pt-bell");
+    await bell.click();
+    const cards = page.locator(".pt-notice");
+    const more = page.getByRole("button", { name: "Show more", exact: true });
+    await expect(cards).toHaveCount(10);
+    await expect(cards.first()).toContainText("Notice 1");
+    expect(requests.every(([, offset]) => offset === 0)).toBe(true);
+    await expect(bell.locator(".pt-unread")).toHaveText("21");
+    await expect(
+      page.getByRole("button", { name: "Mark all as read" }),
+    ).toBeEnabled();
+    await more.click();
+    await expect(cards).toHaveCount(20);
+    await more.click();
+    await expect(cards).toHaveCount(21);
+    await expect(cards.last()).toContainText("Notice 21");
+    await expect(more).toHaveCount(0);
+    expect(requests).toContainEqual(["unread", 10]);
+    expect(requests).toContainEqual(["unread", 20]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const drawer = page.getByRole("dialog");
+    await expect(
+      drawer.getByRole("button", { name: "Unread", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await drawer.getByRole("button", { name: "Errors", exact: true }).click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("Notice 18");
+    await drawer.getByRole("button", { name: "All", exact: true }).click();
+    await more.click();
+    await expect(cards).toHaveCount(20);
+    await drawer.getByRole("button", { name: "Mark all as read" }).click();
+    await expect(bell.locator(".pt-unread")).toHaveCount(0);
+    await expect(cards).toHaveCount(20);
+    await page.keyboard.press("Escape");
+    await bell.click();
+    await expect(cards).toHaveCount(0);
+    await expect(
+      drawer.getByRole("button", { name: "Unread", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await drawer.getByRole("button", { name: "All", exact: true }).click();
+    await expect(cards).toHaveCount(10);
+  }));
+
+test("Portal aligns settings and summarizes configuration revisions", async ({
+  page,
+}) =>
+  portalFixture(page, async (choose) => {
+    await choose("Administration");
+    await page.setViewportSize({ width: 652, height: 854 });
+    const field = page.getByRole("spinbutton", {
+      name: "Parallel operations per batch (1–32)",
+    });
+    await expect(field).toBeVisible();
+    const positions = await page
+      .locator(".configurationFields input")
+      .evaluateAll((inputs) =>
+        inputs.slice(0, 3).map((input) => input.getBoundingClientRect().top),
+      );
+    expect(positions).toEqual([positions[0], positions[0], positions[0]]);
+    await field.fill("2");
+    await field.blur();
+    await page.getByRole("button", { name: "Validate", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.locator(".sectionRailPicker select").selectOption("audit");
+    const change = page
+      .locator("details.uiDisclosure")
+      .filter({ hasText: /[a-f0-9]{9} → [a-f0-9]{9}/ });
+    const summary = change.locator("summary");
+    await expect(summary).toContainText("Edit configuration");
+    await expect(summary).toContainText("Local · Workstation Portal");
+    await summary.click();
+    await expect(change.locator("code")).toHaveText(
+      /config\.write · [a-f0-9]{64} -> [a-f0-9]{64}/,
+    );
+  }));
+
+test("Portal applies the saved parallel operations limit to the next batch", async ({
+  page,
+}) =>
+  portalFixture(page, async (choose, _, home) => {
+    await choose("Administration");
+    const field = page.getByRole("spinbutton", {
+      name: "Parallel operations per batch (1–32)",
+    });
+    await expect(field).toHaveAttribute("placeholder", "8");
+    await field.fill("1");
+    await field.blur();
+    await expect(
+      page.getByRole("textbox", { name: "Configuration" }),
+    ).toHaveValue(/max_parallel_operations: 1/);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Validate").click();
+    await button("Save").click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(field).toHaveValue("1");
+    // Concurrent hooks would contend for the same directory and fail.
+    writeFileSync(
+      join(home, "Alpha", "workspace.yaml"),
+      "version: 1\nname: Shared\nscopes: {default: test, registry: {test: {type: local, name: Local, read_only: false}}}\nservices:\n" +
+        ["api", "worker", "web"]
+          .map(
+            (name) => `  ${name}:
+    name: ${name === "api" ? "Backend" : name}
+    ${name === "web" ? "dependencies: [api]" : ""}
+    control:
+      local:
+        read_only: false
+        run: 'exec sleep 60'
+        hooks:
+          before_start: [{command: 'mkdir exclusive && sleep ${name === "api" ? 5 : 0.5} && rmdir exclusive'}]
+          before_stop: [{command: 'sleep ${name === "web" ? 4 : 0}'}]
+`,
+          )
+          .join(""),
+    );
+    await choose("Workspaces");
+    await page.locator(".pt-open").filter({ hasText: "Alpha" }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button("Start stack (3)").click();
+    const reason = (name) =>
+      page.locator(`[data-resource="${name}"] > .waitReason`);
+    await expect(reason("web")).toContainText(
+      "Waiting for dependencies · Backend",
+    );
+    await expect(reason("worker")).toContainText(
+      "Waiting for a slot · 1/1 in use",
+    );
+    await expect(reason("api")).toHaveCount(0);
+    await expect(page.locator("dialog")).toHaveCount(0);
+    await page.locator(".pt-bell").click();
+    const lines = page.locator(".operationNotice .noticeDetails .noticeLine");
+    await expect(lines.filter({ hasText: "web" })).toContainText(
+      "Waiting for dependencies · Backend",
+    );
+    await expect(lines.filter({ hasText: "worker" })).toContainText(
+      "Waiting for a slot · 1/1 in use",
+    );
+    await expect(page.locator(".noticeDetails .waitReason")).toHaveCount(0, {
+      timeout: 12000,
+    });
+    await page.keyboard.press("Escape");
+    await expect(button("Stop stack (3)")).toBeEnabled({ timeout: 10000 });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(".row > .waitReason")).toHaveCount(0);
+    await button("Stop stack (3)").click();
+    await expect(reason("api")).toContainText(
+      "Waiting for services to stop · web",
+    );
+    await page.locator(".pt-bell").click();
+    await expect(
+      lines
+        .filter({ hasText: "Backend" })
+        .filter({ hasText: "Waiting for services to stop · web" }),
+    ).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(button("Start stack (3)")).toBeEnabled({ timeout: 10000 });
+  }));
+
+test("Portal runs another command before the local batch finishes", async ({
+  page,
+}) =>
+  portalFixture(
+    page,
+    async () => {
+      await page.locator(".pt-open").filter({ hasText: "Alpha" }).click();
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      await button("Start stack (2)").click();
+      const slow = button("Start Slow").locator(".uiSpinner");
+      await expect(slow).toBeVisible();
+      await button("Stop Alpha service").click();
+      await expect(button("Start Alpha service")).toBeEnabled({
+        timeout: 8000,
+      });
+      await expect(slow).toBeVisible();
+      await button("Start Alpha service").click();
+      await expect(button("Stop Alpha service")).toBeEnabled({ timeout: 8000 });
+      await expect(slow).toBeVisible();
+      await page.locator(".pt-bell").click();
+      await page
+        .locator(".operationNotice")
+        .filter({ hasText: "1 / 2" })
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      await expect(
+        page.locator(".operationNotice").filter({ hasText: "Cancelled" }),
+      ).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(slow).toHaveCount(0);
+      await page.reload();
+      await expect(button("Stop Alpha service")).toBeEnabled();
+      await expect(button("Start Slow")).toBeEnabled();
+    },
+    { slowService: true },
+  ));
+
 test("Portal starts and stops an isolated process, validates configuration and renders mobile navigation", async ({
   page,
 }) =>
@@ -196,48 +439,67 @@ test("Portal starts and stops an isolated process, validates configuration and r
     await page.locator("button.target").first().click();
     await expectCentered(page);
     await close();
-    await start.click();
-    await expectCentered(page);
-    await expect(page.locator(".liveBar")).toHaveCount(0, { timeout: 10000 });
-    await close();
-    await expect(stop).toBeEnabled();
-    await stop.click();
-    await expect(page.getByRole("dialog")).toHaveCount(1);
-    await expect(
-      page.getByRole("button", { name: "Confirm", exact: true }),
-    ).toHaveCount(0);
-    await expect(page.locator(".liveBar")).toHaveCount(0, { timeout: 10000 });
-    await close();
-    await expect(start).toBeEnabled();
+    const restart = page.getByRole("button", { name: "Restart Alpha service" });
+    for (const [button, next] of [
+      [start, stop],
+      [restart, stop],
+      [stop, start],
+    ]) {
+      await button.click();
+      await expect(page.locator("dialog, .liveBar")).toHaveCount(0);
+      await expect(next).toBeEnabled({ timeout: 10000 });
+      await expect(page.locator("dialog, .liveBar")).toHaveCount(0);
+    }
     const bell = page.locator(".pt-bell");
     await bell.click();
     const mark = page.getByRole("button", { name: "Mark all as read" });
     const notices = page.locator(".pt-notice").filter({ hasText: "Succeeded" });
-    await expect(notices).toHaveCount(2);
+    await expect(notices).toHaveCount(3);
     await expectCentered(page);
-    await expect(notices.first()).toContainText("Alpha");
+    for (const action of ["Start", "Restart", "Stop"]) {
+      const notice = notices.filter({ hasText: "Alpha · " + action });
+      await expect(notice).toContainText("1 / 1");
+    }
     await mark.click();
     await expect(page.locator(".pt-notice i")).toHaveCount(0);
-    await expect(notices).toHaveCount(2);
+    await expect(notices).toHaveCount(0);
     await close();
     await page.reload();
     await bell.click();
-    await expect(notices).toHaveCount(2);
     await expect(mark).toBeDisabled();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "All", exact: true })
+      .click();
+    await expect(notices).toHaveCount(3);
+    await expect(bell.locator(".pt-unread")).toHaveCount(0);
+    const clear = page.getByRole("button", {
+      name: "Clear history",
+      exact: true,
+    });
+    await clear.click();
+    await page.keyboard.press("Escape");
+    await expect(notices).toHaveCount(3);
+    await clear.click();
+    await page
+      .getByRole("dialog", { name: "Clear history" })
+      .getByRole("button", { name: "Clear", exact: true })
+      .click();
+    await expect(
+      page.getByText("No notifications", { exact: true }),
+    ).toBeVisible();
     await close();
     await choose("Activity");
-    await page
+    const started = page
       .locator(".pt-row")
-      .filter({ hasText: "Start Alpha service" })
-      .click();
+      .getByText("Start Alpha service", { exact: true });
+    await started.click();
     await expectCentered(page);
     await close();
-    await expect(
-      page.locator(".pt-row").filter({ hasText: "Start Alpha service" }),
-    ).toHaveCount(1);
+    await expect(started).toHaveCount(1);
     await expect(
       page.locator(".pt-row").filter({ hasText: "Succeeded" }),
-    ).toHaveCount(2);
+    ).toHaveCount(3);
     await choose("Administration");
     await expect(
       page.getByRole("textbox", { name: "Configuration" }),
@@ -503,6 +765,9 @@ test("Portal keeps icons, anchors workspace actions and adapts settings to table
     const save = page.getByRole("button", { name: "Save", exact: true });
     for (const [field, invalid] of [
       ["afs", "afs: asf"],
+      ["max_parallel_operations", "max_parallel_operations: 0"],
+      ["max_parallel_operations", "max_parallel_operations: 33"],
+      ["max_parallel_operations", "max_parallel_operations: 1.5"],
       ["intervals.active", "intervals: {active: 0}"],
     ]) {
       await editor.fill("version: 1\n" + invalid);
@@ -861,6 +1126,63 @@ test("Personal offers the agent on local workspace cards and rejects invalid tok
     await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(dialog.getByRole("alert")).toContainText("join token");
+  }));
+
+test("Organization connections distinguish pairing from a connected account", async ({
+  page,
+}) =>
+  portalFixture(page, async () => {
+    await page.route("**/api/portal/organizations", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: "first",
+            name: "Design",
+            url: "https://design.example.org",
+            connected: false,
+          },
+          {
+            id: "second",
+            name: "Engineering",
+            url: "https://engineering.example.org",
+            connected: true,
+          },
+        ],
+      }),
+    );
+    await page.goto(new URL("/settings/organizations", page.url()).href);
+    await expect(
+      page.getByRole("heading", { name: "Organization connections" }),
+    ).toBeVisible();
+    const waiting = page
+      .locator(".organizationConnection")
+      .filter({ hasText: "Design" });
+    const connected = page
+      .locator(".organizationConnection")
+      .filter({ hasText: "Engineering" });
+    await expect(waiting.getByRole("status")).toHaveText("Awaiting code");
+    await expect(
+      waiting.getByRole("link", { name: "Open team profile" }),
+    ).toHaveAttribute("href", "https://design.example.org/settings/profile");
+    await expect(connected.getByRole("status")).toHaveText("Connected");
+    await expect(
+      connected.getByRole("button", { name: "Overview" }),
+    ).toBeVisible();
+    await expect(connected.getByPlaceholder("Pairing code")).toHaveCount(0);
+    for (const width of [1280, 652, 375]) {
+      await page.setViewportSize({ width, height: 854 });
+      for (const card of [waiting, connected]) {
+        expect(
+          await card.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
+    }
+    const url = page.getByLabel("Server URL");
+    await expect(url).toHaveCount(0);
+    await page.getByRole("button", { name: "Add organization" }).click();
+    await expect(url).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(url).toHaveCount(0);
   }));
 
 test("Portal keeps agent tokens out of organization pairing requests", async ({

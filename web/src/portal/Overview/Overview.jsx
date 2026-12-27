@@ -161,7 +161,7 @@ export function Overview({ ctx, entries }) {
             )}
             {!me.team && (
               <button onClick={() => route.go("/settings/organizations")}>
-                {t("portal.organizations")}
+                {t("portal.organizationConnections")}
               </button>
             )}
           </div>

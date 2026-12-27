@@ -4,6 +4,17 @@ import { OutputPhase } from "#model/appearance";
 import { liveLogs, prependLogs } from "#model/logs";
 import { Op } from "#model/operations";
 
+export function pendingLogs(names, target) {
+  return {
+    id: crypto.randomUUID(),
+    title: { key: "common.logs", target },
+    names,
+    action: Op.Logs,
+    phase: OutputPhase.Pending,
+    output: "",
+  };
+}
+
 export function useLogStream({
   open,
   result,
@@ -57,6 +68,7 @@ export function useLogStream({
   const logID = logName && result.id;
   useEffect(() => {
     if (!online || !logName) return;
+    let active = true;
     watcher.current = logID;
     const client = socket.current;
     client
@@ -64,12 +76,16 @@ export function useLogStream({
         { action: Op.Logs, names: [logName], profile: profile.current },
         logID,
       )
-      .then((data) => showLogs(logID, data))
+      .then((data) => {
+        if (active) showLogs(logID, data);
+      })
       .catch((e) => {
         // A new watch will resume this panel. Keep any loaded history.
-        if (!e.reconnecting) showLogs(logID, null, e.cause ?? e.message);
+        if (active && !e.reconnecting)
+          showLogs(logID, null, e.cause ?? e.message);
       });
     return () => {
+      active = false;
       watcher.current = null;
       client.request({ action: Op.Unwatch, names: [] }).catch(() => {});
     };

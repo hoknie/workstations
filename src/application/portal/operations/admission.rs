@@ -83,7 +83,29 @@ pub(crate) async fn submit(
         );
         return Ok(crate::portal::visibility::redact(actor, row));
     }
-    let order = match scheduler.reserve(id, input["queue"] == true) {
+    let approval = policy.approval_required(action)
+        || policy.approval_required(
+            text(&metadata["operation"])
+                .parse()
+                .context("invalid resolved operation")?,
+        );
+    let parallel = if input["batch_id"].is_string() && !approval {
+        portal
+            .lifecycle
+            .progress
+            .followup(id, input, &metadata, action)?
+    } else {
+        None
+    };
+    if let Some((_, names)) = &parallel {
+        ensure!(
+            scheduler
+                .get(id)
+                .is_some_and(|queue| queue.available(names)),
+            PortalError::Busy
+        );
+    }
+    let order = match scheduler.reserve(id, input["queue"] == true || parallel.is_some()) {
         Ok(order) => order,
         Err(error) => {
             drop(scheduler);
@@ -98,12 +120,7 @@ pub(crate) async fn submit(
             return Err(error);
         }
     };
-    let state = if policy.approval_required(action)
-        || policy.approval_required(
-            text(&metadata["operation"])
-                .parse()
-                .context("invalid resolved operation")?,
-        ) {
+    let state = if approval {
         Status::AwaitingApproval
     } else {
         Status::Pending
@@ -123,7 +140,11 @@ pub(crate) async fn submit(
     command["operation_id"] = json!(key);
 
     scheduler.set(id, order, state);
+    if let Some(selection) = parallel {
+        scheduler.queue_mut(id).attach(order, selection);
+    }
     drop(scheduler);
+    let _ = portal.lifecycle.events.send(());
     tokio::spawn(super::runner::run(
         portal.clone(),
         super::job::Job {

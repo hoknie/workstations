@@ -12,6 +12,7 @@ use workspaces::Resource;
 pub(in crate::cases::workspaces) struct Session<'a> {
     pub(in crate::cases::workspaces) env: ContextEnv<'a>,
     pub(in crate::cases::workspaces) station: &'a ApplicationState,
+    pub(in crate::cases::workspaces) parallelism: Option<std::num::NonZeroUsize>,
     pub(in crate::cases::workspaces) public: Vars,
 }
 

@@ -1,0 +1,20 @@
+.noticeFilters {
+  display: flex;
+  background: var(--surface-muted);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+}
+.noticeFilters button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-4);
+  justify-content: center;
+  text-align: center;
+}
+.noticeActions {
+  justify-content: space-between;
+}
+.noticeActions button {
+  font-size: var(--text-body);
+  padding-inline: var(--space-8);
+}

@@ -3,6 +3,22 @@ import { serverMessage, t } from "#i18n";
 import { cleanOutput } from "#model/logs";
 import { JobStage, Op } from "#model/operations";
 
+export function resourceSucceeded(action, stage) {
+  return (
+    stage === JobStage.Done ||
+    (stage === JobStage.Stopped && action === Op.Stop) ||
+    (stage === JobStage.Running &&
+      [Op.Up, Op.Start, Op.Restart].includes(action))
+  );
+}
+
+export function resourceFinished(action, stage) {
+  return (
+    resourceSucceeded(action, stage) ||
+    [JobStage.Failed, JobStage.Cancelled, JobStage.Skipped].includes(stage)
+  );
+}
+
 export const actions = {
   [Op.Up]: "state.starting",
   [Op.Restart]: "state.restarting",

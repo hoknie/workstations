@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Play, RotateCw } from "lucide-react";
 
 import { Drawer } from "#ui/Drawer";
+import { Spinner } from "#ui/Spinner";
 
 import { useValidChoice } from "#hooks/useValidChoice";
 
@@ -16,13 +17,19 @@ export function ResourceAction({
   workspace,
   action,
   targets,
-  batch = false,
+  scope,
+  busy,
+  inFlight,
+  followUp,
+  icon: Icon,
   selectedOnly = false,
   children,
   ...button
 }) {
-  const { data, disabled, run } = workspace;
+  const { data, run } = workspace;
+  const disabled = !!inFlight || (workspace.disabled && !followUp);
 
+  const batch = !!scope;
   const restart = action === Op.Restart;
   const names = targets.map((row) => row.name);
   const selected = new Set(names);
@@ -51,8 +58,15 @@ export function ResourceAction({
   const name = targets.map((row) => row.title || row.name).join(", ");
   function submit(noDeps) {
     setChoice(null);
+    if (followUp && action !== Op.Logs) {
+      followUp(targets[0], action, {
+        noDeps: (restart && !offerChoice) || selectedOnly || noDeps,
+      });
+      return;
+    }
     run(action, names, {
       batch,
+      scope,
       noDeps: selectedOnly || noDeps,
       confirmed: offerChoice,
     });
@@ -61,13 +75,15 @@ export function ResourceAction({
     <>
       <button
         {...button}
-        disabled={!names.length || (disabled && action !== Op.Logs)}
+        aria-busy={busy || undefined}
+        disabled={busy || !names.length || (disabled && action !== Op.Logs)}
         aria-haspopup={offerChoice ? "dialog" : undefined}
         onClick={() => {
           if (offerChoice) setChoice({ profile: data.profile, action, names });
           else submit();
         }}
       >
+        {busy ? <Spinner /> : <Icon />}
         {children}
       </button>
       {choice &&

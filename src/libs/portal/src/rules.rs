@@ -36,6 +36,25 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn explicit_batch_controls_skip_confirmation_but_implicit_stops_require_it() {
+        let entry = json!({"name":"Dev"});
+        for targets in [json!([]), json!(["api", "web"])] {
+            let request = json!({"action":"start","resources":targets});
+            assert!(validate_request(&entry, &request, false).is_ok());
+            let critical = json!({"name":"Live","criticality":"high"});
+            assert!(validate_request(&critical, &request, true).is_err());
+            for action in ["stop", "restart"] {
+                let request = json!({"action":action,"resources":targets});
+                assert_eq!(
+                    validate_request(&entry, &request, false).is_ok(),
+                    targets == json!(["api", "web"])
+                );
+                assert!(validate_request(&critical, &request, true).is_err());
+            }
+        }
+    }
+
+    #[test]
     fn critical_confirmation_requires_target_and_fresh_auth() {
         let e = json!({"name":"Live","criticality":"high","approval":["stop"]});
         let q = json!({"action":"stop","confirm":"Live"});

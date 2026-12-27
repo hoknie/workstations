@@ -33,6 +33,7 @@ mod policies;
 mod channels;
 
 mod execution;
+pub(in crate::portal) use execution::mode::Mode;
 
 mod connection;
 

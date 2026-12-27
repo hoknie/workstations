@@ -53,9 +53,8 @@ authorize access.
 ## Connect from behind a firewall
 
 1. In the team Portal, add a workspace and select **Outbound connection**.
-   Copy the single-use token. It expires after ten minutes. A `join.` token
-   registers an agent. For **Settings > Organizations**, use the pairing code
-   from **Settings > Profile** in the team Portal.
+   Copy the single-use `join.` token. It expires in ten minutes.
+   Account pairing codes cannot register agents.
 2. In Personal, open **Workspaces > ... > Connect workspace to Team**.
    Choose the team or enter its portal URL, paste the token and confirm.
    Only trust a server that may read logs and control the selected services.

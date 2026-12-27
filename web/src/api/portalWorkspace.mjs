@@ -1,7 +1,7 @@
 import { t } from "#i18n";
 
 import { View } from "#model/appearance";
-import { JobStatus, Op, SocketEvent } from "#model/operations";
+import { JobStage, JobStatus, Op, SocketEvent } from "#model/operations";
 import {
   actionName,
   openStatuses,
@@ -10,6 +10,8 @@ import {
   routeParts,
 } from "#model/portal";
 import { PortalPage, Risk } from "#model/portalTypes";
+
+import { portalLogs } from "./portalLogs.mjs";
 
 // This transport belongs to one viewer and one workspace for its entire lifetime.
 // It translates the dashboard's request contract without sharing a manager key.
@@ -21,6 +23,7 @@ export function workspaceTransport({
   refresh,
   ask,
   observe,
+  reportFailure,
 }) {
   const scope = portalKey(me, [entry.id, entry.organization_user]);
   const root = "/workspaces/" + encodeURIComponent(entry.id);
@@ -39,10 +42,29 @@ export function workspaceTransport({
   function connect(_, receive) {
     const controller = new AbortController();
     const { signal } = controller;
-    let watch, timer, profile, lastId;
+    let profile, lastId;
     const send = (event) => {
       if (!signal.aborted && current()) receive(event);
     };
+    const logs = portalLogs({
+      api,
+      workspace: entry.id,
+      interval: (me.intervals?.active || 2) * 1000,
+      send,
+    });
+    // Share a single snapshot across the batch and concurrent row commands.
+    let poll;
+    async function nextOperation(id) {
+      if (!poll) {
+        poll = new Promise((resolve) => setTimeout(resolve, 1000)).then(() => {
+          poll = null;
+          return api("/operations", undefined, { signal, passive: true });
+        });
+      }
+      const job = (await poll).find((o) => o.id === id);
+      if (!job) throw Error(t("state.unknown"));
+      return job;
+    }
     const request = async (payload, id = crypto.randomUUID()) => {
       if (signal.aborted || !current()) throw Error(t("state.cancelled"));
       let { action, names = [], ...fields } = payload;
@@ -56,10 +78,8 @@ export function workspaceTransport({
         profile = data.profile;
         return { ...data, portalScope: scope };
       }
-      if (action === Op.Unwatch) {
-        watch = null;
-        return {};
-      }
+      if (action === Op.Unwatch || action === Op.Logs)
+        return logs.request(payload, id);
       if (action === Op.Cancel)
         return api(
           "/operations/" +
@@ -69,9 +89,8 @@ export function workspaceTransport({
           { signal },
         );
       const resource = names.length === 1 ? names[0] : undefined;
-      if ([Op.Runtime, Op.Logs, Op.Variables, Op.Placement].includes(action)) {
+      if ([Op.Runtime, Op.Variables, Op.Placement].includes(action)) {
         const body = { ...fields, action, resource, names };
-        if (action === Op.Logs && !fields.log_offset) watch = { body, id };
         return api(root + "/query", body, { signal });
       }
       if (action === Op.Status) {
@@ -86,8 +105,9 @@ export function workspaceTransport({
         action === Op.ForceStop ||
         (action === Op.Action &&
           entry.actions?.[fields.task]?.risk === Risk.High) ||
-        names.length > 1 ||
-        (!names.length && [Op.Start, Op.Restart, Op.Stop].includes(action));
+        (names.length > 1 &&
+          ![Op.Start, Op.Stop, Op.Restart].includes(action)) ||
+        (!names.length && [Op.Restart, Op.Stop].includes(action));
       let confirm;
       if (high || ![Op.Start, Op.Stop, Op.Restart].includes(action)) {
         const answer = await ask({
@@ -105,10 +125,15 @@ export function workspaceTransport({
         action,
         resources: names,
         resource,
-        expected_profile: profile,
+        expected_profile: fields.batch_id ? fields.profile : profile,
         request_id: id,
         confirm,
       };
+      if (fields.batch_id) {
+        const accepted = await api(root + "/operations", body, { signal });
+        refresh();
+        return accepted;
+      }
       let job,
         queued = false;
       try {
@@ -143,7 +168,22 @@ export function workspaceTransport({
           profile,
         });
       refresh();
+      // Portal polls return snapshots. Forward only changes to the dashboard's event stream.
+      const stages = new Map();
       while (openStatuses.includes(job.status)) {
+        if ([Op.Start, Op.Restart, Op.Stop].includes(action) && job.progress) {
+          for (const resource of names) {
+            const stage = job.progress[resource];
+            if (
+              stage === stages.get(resource) ||
+              !Object.values(JobStage).includes(stage) ||
+              stage === JobStage.Log
+            )
+              continue;
+            stages.set(resource, stage);
+            send({ type: SocketEvent.Progress, id: job.id, resource, stage });
+          }
+        }
         if (
           job.status === JobStatus.AwaitingApproval ||
           (queued && job.status === JobStatus.Pending)
@@ -152,13 +192,7 @@ export function workspaceTransport({
             throw Error(actionName(job.status));
           return { output: actionName(job.status) };
         }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        const operations = await api("/operations", undefined, {
-          signal,
-          passive: true,
-        });
-        job = operations.find((o) => o.id === lastId);
-        if (!job) throw Error(t("state.unknown"));
+        job = await nextOperation(job.id);
       }
       refresh();
       if (job.status !== JobStatus.Succeeded)
@@ -175,36 +209,27 @@ export function workspaceTransport({
       profile = data.profile;
       send({ type: SocketEvent.Status, data: { ...data, portalScope: scope } });
     });
-    async function logs() {
-      const job = watch;
-      if (job) {
-        try {
-          const data = await api(root + "/query", job.body, {
-            signal,
-            passive: true,
-          });
-          if (watch === job) send({ type: SocketEvent.Logs, data, id: job.id });
-        } catch (e) {
-          if (watch === job)
-            send({ type: SocketEvent.Logs, error: e.message, id: job.id });
-        }
-      }
-      if (!signal.aborted)
-        timer = setTimeout(logs, (me.intervals?.active || 2) * 1000);
-    }
     queueMicrotask(() => send({ type: SocketEvent.Ready, activity: [] }));
-    logs();
     return {
       request,
+      async waitForOperation(job) {
+        while (
+          openStatuses.includes(job.status) &&
+          job.status !== JobStatus.AwaitingApproval
+        )
+          job = await nextOperation(job.id);
+        refresh();
+      },
       close() {
         controller.abort();
-        clearTimeout(timer);
+        logs.close();
         unsubscribe();
       },
     };
   }
   return {
     scope,
+    reportFailure,
     current,
     connect,
     readRoute,

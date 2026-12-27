@@ -84,11 +84,21 @@ export function notificationText(item, entries) {
   return { title: name || item.title, message };
 }
 
+export function auditOutcomeLabel(row) {
+  if (row.action === AuditEvent.ConfigWrite) {
+    const revisions = /^([a-f0-9]{64}) -> ([a-f0-9]{64})$/i.exec(row.outcome);
+    if (revisions)
+      return revisions[1].slice(0, 9) + " → " + revisions[2].slice(0, 9);
+  }
+  return actionName(row.outcome.split("/")[0]);
+}
+
 export function actionName(status) {
   const labels = {
     [Availability.Online]: "state.online",
     [Availability.Offline]: "state.offline",
     [Health.Unhealthy]: "state.unhealthy",
+    [AuditEvent.ConfigWrite]: "portal.editConfiguration",
     [AuditEvent.Login]: "portal.signedIn",
     [AuditEvent.Logout]: "portal.signedOut",
     [AuditOutcome.Accepted]: "portal.accepted",
@@ -209,7 +219,7 @@ export function sectionTitle(section) {
     [SettingsPage.Groups]: "common.groups",
     [SettingsPage.Invitations]: "portal.invitations",
     [SettingsPage.Sessions]: "portal.sessions",
-    [SettingsPage.Organizations]: "portal.organizations",
+    [SettingsPage.Organizations]: "portal.organizationConnections",
     [SettingsPage.System]: "portal.systemInformation",
     [SettingsPage.Backups]: "portal.backups",
     [SettingsPage.Config]: "portal.configuration",

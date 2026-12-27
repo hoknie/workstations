@@ -4,7 +4,7 @@ import { Badge } from "#ui/Badge";
 
 import { serverMessage, t } from "#i18n";
 
-import { Control, ResourceState } from "#model/resources";
+import { Control, Health, ResourceState } from "#model/resources";
 import { describe, status, tone } from "#model/status";
 
 export function ResourceBadge({ s }) {
@@ -16,6 +16,9 @@ export function ResourceBadge({ s }) {
   return (
     <Badge
       tone={tone(s)}
+      busy={
+        status(s) === Health.Starting || s.state === ResourceState.Restarting
+      }
       title={
         (missing && t("resources.composeHint")) ||
         serverMessage(s.detail) ||

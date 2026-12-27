@@ -12,6 +12,7 @@ import { useConfirmation } from "#hooks/useConfirmation";
 
 import { t } from "#i18n";
 
+import { resourceWaits } from "#model/operationNotices";
 import { date, pathFor, portalKey, readSaved } from "#model/portal";
 import { DrawerKind, PortalPage } from "#model/portalTypes";
 
@@ -40,6 +41,8 @@ export function Workspace({ ctx }) {
         me,
         api,
         refresh,
+        reportFailure: (failure) =>
+          ctx.reportFailure({ ...failure, workspace: entry.id }),
         go: route.go,
         observe(fn) {
           watcher.current = fn;
@@ -118,7 +121,15 @@ export function Workspace({ ctx }) {
           {t("portal.configuration")}
         </button>
       )}
-      <App key={transport.scope} portal={transport} />
+      <App
+        key={transport.scope}
+        portal={transport}
+        waits={
+          ctx.errors.operations
+            ? undefined
+            : resourceWaits(ctx.notices.active, entry)
+        }
+      />
       <Confirmation request={confirmation}>
         <strong>
           {question?.name} ·{" "}

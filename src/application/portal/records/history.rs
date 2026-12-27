@@ -8,8 +8,19 @@ use portal_domain::HistoryKind;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use workspaces::text;
-fn own_notification(actor: &Actor, row: &Value) -> bool {
+pub(super) fn own_notification(actor: &Actor, row: &Value) -> bool {
     row["actor"] == actor.id && actor.visible(text(&row["workspace"]))
+}
+
+pub async fn clear_notifications(portal: &Portal, actor: &Actor) -> Result<Value> {
+    let removed = portal
+        .db
+        .clear_notifications(|row| own_notification(actor, row))
+        .await?;
+    if removed > 0 {
+        let _ = portal.lifecycle.events.send(());
+    }
+    Ok(json!({"removed":removed}))
 }
 
 pub async fn mark_all(portal: &Portal, actor: &Actor) -> Result<Value> {
@@ -41,7 +52,12 @@ pub async fn list(portal: &Portal, actor: &Actor, kind: HistoryKind) -> Result<V
             {
                 continue;
             }
-            rows.push(visibility::redact(actor, row));
+            let mut row = visibility::redact(actor, row);
+            if portal_domain::active(&row["status"]) {
+                portal.lifecycle.progress.project(&mut row, false);
+                portal.lifecycle.progress.project_waits(actor, &mut row);
+            }
+            rows.push(row);
         } else if kind == HistoryKind::Audit || own_notification(actor, &row) {
             rows.push(row)
         }
@@ -50,14 +66,12 @@ pub async fn list(portal: &Portal, actor: &Actor, kind: HistoryKind) -> Result<V
     Ok(json!(rows))
 }
 pub async fn mark(portal: &Portal, actor: &Actor, id: &str) -> Result<Value> {
-    let mut row = portal
+    let row = portal
         .db
-        .get(RecordKind::Notifications, id)
+        .mark_notification_read(id, |row| own_notification(actor, row))
         .await?
-        .unwrap_or_default();
-    ensure!(own_notification(actor, &row), PortalError::Denied);
-    row["read"] = json!(true);
-    portal.db.put(RecordKind::Notifications, id, &row).await?;
+        .ok_or(PortalError::Denied)?;
+    let _ = portal.lifecycle.events.send(());
     Ok(row)
 }
 pub async fn prune(portal: &Portal) -> Result<()> {

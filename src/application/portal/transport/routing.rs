@@ -66,9 +66,12 @@ impl Caller<'_> {
             }
             (Method::GET, ["workspaces", id]) => {
                 let e = registry::entry(p, a, id).await?;
-                let result = p
+                let mut result = p
                     .execute_workspace(a, &e, &json!({"action":Op::Status}))
                     .await;
+                if let Ok(snapshot) = &mut result {
+                    p.scheduler.lock().await.startup.project(id, snapshot);
+                }
                 let state = match &result {
                     Ok(v)
                         if workspaces::items(&v["services"])
@@ -137,6 +140,12 @@ impl Caller<'_> {
                 organizations::merge(p, rows.as_array_mut().unwrap(), remote).await;
                 Ok(rows)
             }
+            (Method::GET, ["notifications", "page", filter, offset]) => {
+                let filter = filter.parse().map_err(|_| PortalError::NotFound)?;
+                let offset = offset.parse().map_err(|_| PortalError::NotFound)?;
+                p.notification_page(a, filter, offset).await
+            }
+            (Method::DELETE, ["notifications"]) => history::clear_notifications(p, a).await,
             (Method::POST, ["notifications", "read-all"]) => history::mark_all(p, a).await,
             (Method::POST, ["notifications", id]) => history::mark(p, a, id).await,
             (Method::GET, ["preferences"]) => Ok(p

@@ -2,7 +2,37 @@
 
 ## Unreleased
 
-No notable changes.
+### Features
+
+- Added daemon support (e928fc8)
+
+### Other changes
+
+- ci - Fix rust build (c4a9ee6)
+- tests - Added benches (ad7a820)
+- Refactoring (1451b9f)
+
+## v0.2.0
+
+### Features
+
+- Updated ui (61b48a0)
+- Updated ui kit and cli commands structure (6f582d9)
+- Normalized cli commands and update ui (5e82aa6)
+- Enum use (26a0cd4)
+- Added portal (dce258e)
+- Updated ux/ui and fixed cli for tokens (cc323cc)
+
+### Other changes
+
+- ci - Fix release (abcebdf)
+- docs - Added roadmap (838de64)
+
+## v0.1.7
+
+### Features
+
+- Updated filters (079ca61)
 
 ## v0.1.6
 

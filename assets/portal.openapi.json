@@ -377,6 +377,62 @@
             "description": "Request refused"
           }
         }
+      },
+      "delete": {
+        "summary": "Clear the current user's visible notification history across all filters",
+        "responses": {
+          "200": {
+            "description": "Number of deleted notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "removed": { "type": "integer" } }
+                }
+              }
+            }
+          },
+          "default": { "description": "Request refused" }
+        }
+      }
+    },
+    "/api/portal/notifications/page/{filter}/{offset}": {
+      "get": {
+        "summary": "List up to 10 visible notifications, newest first",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filter",
+            "required": true,
+            "schema": { "type": "string", "enum": ["all", "unread", "errors"] }
+          },
+          {
+            "in": "path",
+            "name": "offset",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered page and total, unfiltered unread counts by workspace and the visible history revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items", "total", "unread", "revision"],
+                  "properties": {
+                    "items": { "type": "array", "maxItems": 10, "items": { "type": "object" } },
+                    "total": { "type": "integer" },
+                    "unread": { "type": "object", "additionalProperties": { "type": "integer" } },
+                    "revision": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "description": "Request refused" }
+        }
       }
     },
     "/api/portal/notifications/read-all": {
@@ -1175,6 +1231,31 @@
             "items": {
               "type": "string"
             }
+          },
+          "waits": {
+            "description": "Live local waits by selected resource. Only visible prerequisites and consumers are named.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["kind"],
+              "properties": {
+                "kind": {
+                  "enum": ["dependencies", "consumers", "slot", "blocked"]
+                },
+                "resources": {
+                  "type": "array",
+                  "items": {"type": "string"}
+                },
+                "limit": {"type": "integer", "minimum": 1}
+              }
+            }
+          },
+          "progress": {
+            "description": "Latest local stage by requested resource. Excludes logs and diagnostic messages.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1219,6 +1300,10 @@
           },
           "expected_profile": {
             "type": "string"
+          },
+          "batch_id": {
+            "type": "string",
+            "description": "Active local batch ID for an independent command on a completed target."
           },
           "queue": {
             "type": "boolean"

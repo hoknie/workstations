@@ -1,0 +1,17 @@
+.waitReason {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  color: var(--warning);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.waitReason.blocked {
+  color: var(--danger);
+}
+.waitReason svg {
+  align-self: flex-start;
+  flex: none;
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}

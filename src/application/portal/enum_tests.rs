@@ -39,6 +39,7 @@ fn dashboard_and_manager_share_wire_values() {
     let web: Catalog = serde_json::from_slice(&output.stdout).unwrap();
     check::<workspaces::Operation>(&web, "Op", &[]);
     check::<workspaces::SocketEvent>(&web, "SocketEvent", &["disconnected"]);
+    check::<infrastructure::progress::WaitKind>(&web, "WaitKind", &[]);
     check::<workspaces::Stage>(&web, "JobStage", &["skipped"]);
     check::<workspaces::ResourceState>(&web, "ResourceState", &[]);
     check::<workspaces::ControlMethod>(&web, "Control", &[workspaces::ControlMethod::API]);
@@ -47,6 +48,7 @@ fn dashboard_and_manager_share_wire_values() {
     check::<workspaces::ScopeType>(&web, "ScopeType", &[]);
     check::<workspaces::Health>(&web, "Health", &[]);
     check::<workspaces::Readiness>(&web, "Readiness", &[]);
+    check::<portal_domain::NotificationFilter>(&web, "NotificationFilter", &[]);
     check::<portal_domain::OperationStatus>(&web, "JobStatus", &[]);
     check::<super::audit_event::AuditEvent>(&web, "AuditEvent", &[]);
     check::<super::audit_outcome::AuditOutcome>(&web, "AuditOutcome", &["rejected"]);

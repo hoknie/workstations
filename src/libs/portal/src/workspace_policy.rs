@@ -23,8 +23,9 @@ impl<'a> WorkspacePolicy<'a> {
     }
     pub fn high_risk(&self, request: &OperationRequest<'_>) -> bool {
         self.critical
-            || request.targets > 1
-            || (request.targets == 0 && request.action.is_stack())
+            || (!request.action.is_stack() && request.targets > 1)
+            || (request.targets == 0
+                && matches!(request.action, Operation::Stop | Operation::Restart))
             || request.action == Operation::ForceStop
             || request.force
             || request.action == Operation::Action && self.task_critical

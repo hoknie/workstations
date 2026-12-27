@@ -5,6 +5,7 @@ mod fixture;
 mod includes;
 mod lifecycle;
 mod network;
+mod parallel;
 mod profiles;
 mod status;
 mod validation;

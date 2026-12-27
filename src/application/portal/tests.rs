@@ -151,3 +151,53 @@ async fn notifications_are_scoped_and_grouped() -> Result<()> {
     fs::remove_dir_all(p.configuration.home)?;
     Ok(())
 }
+
+#[tokio::test]
+async fn notification_pages_filter_before_slicing_and_clear_only_visible_history() -> Result<()> {
+    use portal_domain::{NotificationFilter as Filter, OperationStatus as Status};
+    let p = fixture().await?;
+    let a = Actor::root();
+    let mut other = a.clone();
+    other.id = "other".into();
+    p.notify(&other.id, "one", "private", Status::Failed.as_ref())
+        .await?;
+    assert_eq!(history::clear_notifications(&p, &a).await?["removed"], 0);
+    for n in 0..41 {
+        let status = if n % 2 == 0 {
+            Status::Failed
+        } else {
+            Status::Succeeded
+        };
+        p.notify(&a.id, "one", &n.to_string(), status.as_ref())
+            .await?;
+    }
+    let first = p.notification_page(&a, Filter::All, 0).await?;
+    assert_eq!(first["total"], 41);
+    assert_eq!(first["unread"]["one"], 41);
+    assert_eq!(first["items"].as_array().unwrap().len(), 10);
+    let mut seen = std::collections::HashSet::new();
+    for offset in [0, 10, 20] {
+        let page = p.notification_page(&a, Filter::Errors, offset).await?;
+        assert_eq!(page["total"], 21);
+        assert_eq!(page["revision"], first["revision"]);
+        for row in page["items"].as_array().unwrap() {
+            assert_eq!(row["message"], "one: failed");
+            assert!(seen.insert(text(&row["id"]).to_owned()));
+        }
+    }
+    assert_eq!(seen.len(), 21);
+    let id = text(&first["items"][0]["id"]);
+    history::mark(&p, &a, id).await?;
+    let page = p.notification_page(&a, Filter::Unread, 0).await?;
+    assert_eq!(page["total"], 40);
+    assert_ne!(page["revision"], first["revision"]);
+    assert_eq!(history::clear_notifications(&p, &a).await?["removed"], 41);
+    assert!(history::mark(&p, &a, id).await.is_err());
+    assert_eq!(p.notification_page(&a, Filter::All, 0).await?["total"], 0);
+    assert_eq!(
+        p.notification_page(&other, Filter::All, 0).await?["total"],
+        1
+    );
+    fs::remove_dir_all(p.configuration.home)?;
+    Ok(())
+}

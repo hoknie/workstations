@@ -15,6 +15,7 @@ const Phase = Object.freeze({
 const workspaceFields = ["name", "default_profile", "ui.port"];
 const portalFields = [
   "organization",
+  "max_parallel_operations",
   "intervals.active",
   "intervals.background",
   "intervals.offline",

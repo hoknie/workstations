@@ -43,8 +43,7 @@ Select a group and a resource filter in either order to see their intersection.
 Multiple choices within each category match any of the selected options.
 
 Select one entry under **Groups**. The header switches from stack controls to
-**Start group**, **Restart group** and **Stop group**. Review the target list
-before confirming. Search, environment and status filters only change the list
+**Start group**, **Restart group** and **Stop group**. Search, environment and status filters only change the list
 below. Use the row checkboxes to act on a subset.
 
 All three sets of controls use the same rules. **Start** acts only on
@@ -55,6 +54,9 @@ when its count is zero.
 
 Each count respects the permissions of the active profile. Remote API resources
 require individual commands. Clear the group filter to return to stack controls.
+
+Independent services run in parallel. Portal administrators can
+[adjust the limit](../portal/operations.md#change-settings).
 
 If required dependencies outside the selection are not ready, **Start** lists
 them once in the confirmation dialog. **Start without dependencies** keeps the

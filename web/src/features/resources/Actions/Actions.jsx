@@ -5,15 +5,43 @@ import { ResourceAction } from "#features/resources/ResourceAction";
 
 import { t } from "#i18n";
 
-import { Op } from "#model/operations";
+import { resourceFinished } from "#model/operation";
+import { JobStage, Op } from "#model/operations";
 import { labels, running } from "#model/status";
 import { can } from "#model/workspace";
 
 import "./Actions.css";
 
 export function Actions({ s, workspace, full = false }) {
-  const restart = running(s);
-  function action(key, Symbol) {
+  const { job, activeJob } = workspace;
+  const targeted =
+    activeJob &&
+    job.names?.includes(s.name) &&
+    [Op.Up, Op.Restart, Op.Stop].includes(job.action);
+  const stage = targeted ? job.resources.get(s.name)?.stage : undefined;
+  const finished = targeted && resourceFinished(job.action, stage);
+  const inFlight = workspace.resourceCommands?.actions.get(s.name);
+  const followUp =
+    finished &&
+    job.scope &&
+    job.background &&
+    workspace.online &&
+    !workspace.error &&
+    job.profile === workspace.data?.profile
+      ? workspace.resourceCommands.submit
+      : undefined;
+  const pending = inFlight || (targeted && !finished ? job.action : null);
+  // The workspace snapshot can lag behind the service's final progress event.
+  const current =
+    finished && workspace.resourceCommands?.completed.get(s.name) !== job.id;
+  const restart = pending
+    ? pending !== Op.Up
+    : current && stage === JobStage.Running
+      ? true
+      : current && stage === JobStage.Stopped
+        ? false
+        : running(s);
+  function action(key, Icon) {
     if (!can(s, key)) return null;
     const title = t(labels[key]) + " " + (s.title || s.name);
     const compact = !full;
@@ -22,12 +50,15 @@ export function Actions({ s, workspace, full = false }) {
         key={key}
         workspace={workspace}
         action={key}
+        busy={pending === key}
+        inFlight={inFlight}
+        followUp={followUp}
+        icon={Icon}
         targets={[s]}
         className={(compact ? "icon " : "") + key}
         title={title}
         aria-label={title}
       >
-        <Symbol />
         {!compact && t(labels[key])}
       </ResourceAction>
     );

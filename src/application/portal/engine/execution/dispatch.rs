@@ -1,6 +1,7 @@
 use super::super::cancellation::Cancellation;
 use super::super::{connections, local};
 
+use super::{mode::Mode, tracked::Tracked};
 use crate::portal::{Actor, Portal};
 
 use anyhow::{Context, Result, ensure};
@@ -21,7 +22,8 @@ impl Portal {
         entry: &Value,
         request: &Value,
     ) -> Result<Value> {
-        self.dispatch_workspace(actor, entry, request, true).await
+        self.dispatch_workspace(actor, entry, request, Mode::Validate)
+            .await
     }
     pub(in crate::portal) async fn execute_workspace(
         &self,
@@ -29,15 +31,17 @@ impl Portal {
         entry: &Value,
         request: &Value,
     ) -> Result<Value> {
-        self.dispatch_workspace(actor, entry, request, false).await
+        self.dispatch_workspace(actor, entry, request, Mode::Execute(None))
+            .await
     }
-    async fn dispatch_workspace(
+    pub(in crate::portal) async fn dispatch_workspace(
         &self,
         actor: &Actor,
         entry: &Value,
         request: &Value,
-        validate_only: bool,
+        mode: Mode,
     ) -> Result<Value> {
+        let validate_only = matches!(mode, Mode::Validate);
         let id = entry["id"].as_str().context("missing workspace")?;
         ensure!(!id.is_empty() && actor.visible(id), "access denied");
         let action = text(&request["action"])
@@ -64,11 +68,18 @@ impl Portal {
             actor.project_workspace(id, &mut data, false)?;
             return Ok(data);
         }
-        let command = actor.authorize_command(id, request, &data)?;
-        if validate_only {
+        let mut command = actor.authorize_command(id, request, &data)?;
+        let Mode::Execute(batch) = mode else {
             return Ok(
                 json!({"profile":command["profile"],"revision":command["revision"], "resources":command["resources"],"operation":command["operation"]}),
             );
+        };
+        // Only Portal settings may set the execution limit, never the browser request.
+        if action.is_stack() || action == Op::Action {
+            let settings = self.effective().await?;
+            if let Some(limit) = settings.get("max_parallel_operations") {
+                command["max_parallel_operations"] = limit.clone();
+            }
         }
         let oid = request["operation_id"]
             .as_str()
@@ -88,6 +99,7 @@ impl Portal {
         } else {
             let entry = entry.clone();
             let payload = command.clone();
+            let tracker = self.lifecycle.progress.clone();
             tokio::task::spawn_blocking(move || {
                 let token = Arc::new(AtomicBool::new(false));
                 let stop = token.clone();
@@ -97,7 +109,31 @@ impl Portal {
                         true
                     })
                 });
-                progress::with(token, |_, _, _| {}, || local::perform(&entry, &payload))
+                let live = tracker.clone();
+                let operation = oid.clone();
+                progress::with(
+                    token,
+                    move |name, stage, _| {
+                        if let Some(id) = oid.as_deref() {
+                            tracker.record(id, name, stage);
+                        }
+                    },
+                    || {
+                        if let Some(key) = operation.clone() {
+                            let waits = live.clone();
+                            progress::observe_wait(move |name, wait| waits.wait(&key, name, wait));
+                        }
+                        local::perform_tracked(
+                            &entry,
+                            &payload,
+                            operation.as_deref().map(|id| Tracked {
+                                id,
+                                tracker: &live,
+                                batch,
+                            }),
+                        )
+                    },
+                )
             })
             .await??
         };

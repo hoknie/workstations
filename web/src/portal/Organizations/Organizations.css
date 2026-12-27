@@ -1,0 +1,50 @@
+.organizationConnection {
+  background: var(--surface-subtle);
+  box-shadow: none;
+}
+.organizationHeader > svg {
+  color: var(--accent);
+  background: var(--pale);
+  border-radius: var(--radius-tile);
+  padding: var(--space-10);
+  width: var(--select-height);
+  height: var(--select-height);
+}
+.organizationIdentity {
+  flex: 1 1 12em;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.organizationIdentity strong {
+  font-size: var(--text-medium);
+}
+.organizationIdentity a,
+.organizationGuide a,
+.organizationHint,
+.organizationGuide p {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.organizationIdentity a,
+.organizationHint,
+.organizationGuide p {
+  color: var(--sub);
+  margin: 0;
+}
+.organizationConnection a svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+}
+.organizationGuide {
+  display: grid;
+  gap: var(--space-4);
+}
+.organizationActions {
+  padding-top: var(--space-12);
+  border-top: var(--border);
+}
+.organizationActions .icon {
+  margin-left: auto;
+}

@@ -158,6 +158,13 @@
       "minimum": 0,
       "maximum": 31536000
     },
+    "max_parallel_operations": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32,
+      "default": 8,
+      "description": "Maximum concurrent resource steps per Portal operation."
+    },
     "queue_ttl": {
       "type": "integer",
       "minimum": 0,

@@ -8,6 +8,7 @@ mod launch;
 mod logs;
 pub use logs::logs;
 mod operations;
+mod parallel;
 mod permissions;
 mod preparation;
 mod publication;

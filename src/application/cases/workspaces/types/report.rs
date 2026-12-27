@@ -19,6 +19,11 @@ impl Report {
         self.summary.push(json!({"resource":name,"output":output}));
     }
 
+    pub(in crate::cases::workspaces) fn append(&mut self, other: Self) {
+        self.lines.extend(other.lines);
+        self.summary.extend(other.summary);
+    }
+
     pub(in crate::cases::workspaces) fn finish(self) -> Value {
         json!({"output":self.lines.join("\n"), "summary":self.summary})
     }

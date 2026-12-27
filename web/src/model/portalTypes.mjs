@@ -90,6 +90,12 @@ export const Availability = Object.freeze({
   Problems: "problems",
 });
 
+export const NotificationFilter = Object.freeze({
+  All: "all",
+  Unread: "unread",
+  Errors: "errors",
+});
+
 export const AuditFormat = Object.freeze({
   Csv: "csv",
   Json: "json",

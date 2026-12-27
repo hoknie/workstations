@@ -1,0 +1,16 @@
+.uiSpinner {
+  animation: uiSpin 0.85s linear infinite;
+}
+button:disabled .uiSpinner {
+  color: var(--accent);
+}
+@keyframes uiSpin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uiSpinner {
+    animation: none;
+  }
+}

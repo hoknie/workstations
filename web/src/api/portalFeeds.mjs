@@ -1,10 +1,17 @@
 import { t } from "#i18n";
 
 import { notificationText } from "#model/portal";
+import { NotificationFilter } from "#model/portalTypes";
+
+import { emptyPage, notificationPage } from "./notificationPage.mjs";
 
 export function portalFeeds() {
   let unread;
-  let previous = { operations: [], organizations: [], notifications: [] };
+  let previous = {
+    operations: [],
+    organizations: [],
+    notificationPage: emptyPage,
+  };
   function publish(notifications, items, prefs) {
     const alerts = notifications.filter((n) => !n.read);
     if (
@@ -40,17 +47,20 @@ export function portalFeeds() {
         return [401, 403, 404].includes(error.status) ? [] : previous[key];
       }
     }
-    const [entries, operations, organizations, notifications] =
-      await Promise.all([
-        read("/workspaces"),
-        feed("operations"),
-        team ? [] : feed("organizations"),
-        feed("notifications"),
-      ]);
+    const [entries, operations, organizations, page] = await Promise.all([
+      read("/workspaces"),
+      feed("operations"),
+      team ? [] : feed("organizations"),
+      notificationPage(read, NotificationFilter.All).catch((error) => {
+        errors.notifications = error;
+        return [401, 403, 404].includes(error.status)
+          ? emptyPage
+          : previous.notificationPage;
+      }),
+    ]);
     if (signal.aborted) return;
-    if (!errors.notifications)
-      publish(notifications, entries, prefsRef.current);
-    previous = { operations, organizations, notifications };
-    return { entries, ...previous, errors };
+    if (!errors.notifications) publish(page.items, entries, prefsRef.current);
+    previous = { operations, organizations, notificationPage: page };
+    return { entries, ...previous, notifications: page.items, errors };
   };
 }

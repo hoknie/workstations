@@ -112,7 +112,9 @@ export function Output({
         )}
       </div>
       {logs && phase === OutputPhase.Done && !disabled && (
-        <small>{t("logs.liveHint")}</small>
+        <small>
+          {storageKey ? t("logs.portalLiveHint") : t("logs.liveHint")}
+        </small>
       )}
       {logs && phase === OutputPhase.Done && (
         <div className="logFilters">

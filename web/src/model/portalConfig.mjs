@@ -2,6 +2,8 @@ import { isMap } from "yaml";
 
 import { t } from "#i18n";
 
+export const parallelOperations = Object.freeze({ default: 8, max: 32 });
+
 // Explain a rejected document without echoing settings values or server internals.
 export function portalConfigIssue(doc, fields) {
   if (!isMap(doc.contents) || doc.get("version") !== 1)
@@ -17,6 +19,15 @@ export function portalConfigIssue(doc, fields) {
   }
   if (doc.has("organization") && typeof doc.get("organization") !== "string")
     return t("portal.enterTheOrganizationNameAsText");
+  const limit = doc.get("max_parallel_operations");
+  if (
+    doc.has("max_parallel_operations") &&
+    (!Number.isInteger(limit) || limit < 1 || limit > parallelOperations.max)
+  )
+    return t("portal.parallelOperationsInvalid", {
+      field: "max_parallel_operations",
+      max: parallelOperations.max,
+    });
   for (const name of ["intervals", "notifications"]) {
     if (doc.has(name) && !isMap(doc.get(name, true)))
       return t("portal.configFieldType", { field: name });

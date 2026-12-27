@@ -2,6 +2,9 @@ import { resolve } from "node:path";
 import { buildSync } from "esbuild";
 import { expect, test } from "playwright/test";
 
+import { checkNoticeLogs } from "./portal-notice-logs.mjs";
+import { checkBatch, checkCompactBatch, checkStart } from "./portal-start.mjs";
+
 // Use the real Portal and dashboard components with controlled HTTP timing.
 // No process, credentials or current workspace is needed.
 const root = resolve(import.meta.dirname, "../..");
@@ -47,6 +50,12 @@ async function open(page, path, handle) {
     if (response) return route.fulfill(response);
     const defaults = {
       "/preferences": {},
+      "/notifications/page/all/0": {
+        items: [],
+        total: 0,
+        unread: {},
+        revision: "empty",
+      },
       "/workspaces": [{ name: "Alpha", id: "a", kind: "local" }],
       "/workspaces/a": { services: [] },
       "/operations": [
@@ -71,12 +80,43 @@ const button = (container, name) =>
   container.getByRole("button", { name, exact: true });
 const failed = { status: 503, json: { error: "Temporary failure" } };
 
+for (const width of [390, 652, 1440]) {
+  test(
+    "Compact batch scrolls services independently at " + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 854 });
+      await checkCompactBatch(page, open);
+    },
+  );
+}
+
 for (const width of [390, 1440]) {
   test.describe("Portal recovery " + width, () => {
     test.use({
       viewport: { width, height: 844 },
       colorScheme: width === 390 ? "dark" : "light",
     });
+
+    test("failed notification opens only authorized service logs", async ({
+      page,
+    }) => {
+      await checkNoticeLogs(page, open);
+    });
+
+    for (const start of ["Start stack (2)", "Start api"])
+      test(
+        start + " waits for live status and reports rejection in notifications",
+        async ({ page }) => checkStart(page, open, start),
+      );
+
+    for (const action of ["Start", "Stop", "Restart"]) {
+      test(
+        action + " batch clears each completed loader before the batch ends",
+        async ({ page }) => {
+          await checkBatch(page, open, action);
+        },
+      );
+    }
 
     test("save waits for the revision, retries reads only and protects a new draft on navigation", async ({
       page,

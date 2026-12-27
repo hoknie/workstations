@@ -111,6 +111,37 @@ impl Store {
             .map(|(id, v)| self.decode(kind, &id, &v))
             .collect()
     }
+    pub async fn mark_notification_read(
+        &self,
+        id: &str,
+        visible: impl Fn(&Value) -> bool,
+    ) -> Result<Option<Value>> {
+        let kind = RecordKind::Notifications.as_ref();
+        let Some(data): Option<String> =
+            sqlx::query_scalar("SELECT data FROM portal_records WHERE kind=$1 AND id=$2")
+                .bind(kind)
+                .bind(id)
+                .fetch_optional(&self.pool)
+                .await?
+        else {
+            return Ok(None);
+        };
+        let mut row = self.decode(kind, id, &data)?;
+        if !visible(&row) {
+            return Ok(None);
+        }
+        row["read"] = json!(true);
+        // A stale click must never recreate a cleared notification or replace a newer one.
+        let result =
+            sqlx::query("UPDATE portal_records SET data=$1 WHERE kind=$2 AND id=$3 AND data=$4")
+                .bind(self.encode(kind, id, &row)?)
+                .bind(kind)
+                .bind(id)
+                .bind(data)
+                .execute(&self.pool)
+                .await?;
+        Ok((result.rows_affected() == 1).then_some(row))
+    }
     pub async fn mark_notifications_read(&self, visible: impl Fn(&Value) -> bool) -> Result<u64> {
         let kind = RecordKind::Notifications.as_ref();
         let mut tx = self.pool.begin().await?;
@@ -140,6 +171,31 @@ impl Store {
         }
         tx.commit().await?;
         Ok(updated)
+    }
+    pub async fn clear_notifications(&self, visible: impl Fn(&Value) -> bool) -> Result<u64> {
+        let kind = RecordKind::Notifications.as_ref();
+        let mut tx = self.pool.begin().await?;
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id,data FROM portal_records WHERE kind=$1 ORDER BY id")
+                .bind(kind)
+                .fetch_all(&mut *tx)
+                .await?;
+        let mut removed = 0;
+        for (id, data) in rows {
+            if visible(&self.decode(kind, &id, &data)?) {
+                // Preserve a concurrent health update which reuses the notification ID.
+                removed +=
+                    sqlx::query("DELETE FROM portal_records WHERE kind=$1 AND id=$2 AND data=$3")
+                        .bind(kind)
+                        .bind(id)
+                        .bind(data)
+                        .execute(&mut *tx)
+                        .await?
+                        .rows_affected();
+            }
+        }
+        tx.commit().await?;
+        Ok(removed)
     }
     pub async fn snapshot(&self) -> Result<Vec<u8>> {
         let rows: Vec<(String, String, String)> =

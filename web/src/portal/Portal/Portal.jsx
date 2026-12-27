@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Bell,
+  BellRing,
   History,
   PanelLeft,
   PanelLeftClose,
@@ -28,6 +29,7 @@ import { usePortalSidebar } from "#hooks/usePortalSidebar";
 import { t } from "#i18n";
 
 import { SidebarMode } from "#model/appearance";
+import { operationNotices } from "#model/operationNotices";
 import { pathFor, sectionTitle } from "#model/portal";
 import { DrawerKind, PortalPage, Risk } from "#model/portalTypes";
 
@@ -36,7 +38,14 @@ import "./Portal.css";
 const shortcut = navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K";
 export function Portal({ api, me, token, logout, reauthenticate }) {
   const route = usePortalRoute();
-  const portal = usePortal(api, me, token, route);
+  const { drawer, show, close } = usePortalDrawer(route.path);
+  const portal = usePortal(
+    api,
+    me,
+    token,
+    route,
+    drawer?.type === DrawerKind.Notifications,
+  );
   const {
     notifications,
     refresh,
@@ -49,14 +58,19 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     entries,
   } = portal;
   const { go, path, page } = route;
-  const { drawer, show, close } = usePortalDrawer(path);
   const { mobile, setMobile, side, narrow, expanded, sidebar } =
     usePortalSidebar(prefs, preferences, path);
   const { open, favorite } = usePortalNavigation(portal);
   const [flash, status] = useState("");
-  const unread = notifications.filter(
-    (n) => !n.read && !prefs.muted?.includes(n.workspace),
-  ).length;
+  const [failures, setFailures] = useState([]);
+  function reportFailure(failure) {
+    setFailures((old) => [failure, ...old].slice(0, 20));
+  }
+  const unread = Object.entries(portal.notificationPage.unread).reduce(
+    (sum, [workspace, count]) =>
+      sum + (prefs.muted?.includes(workspace) ? 0 : count),
+    failures.filter((item) => !item.read).length,
+  );
   useEffect(() => {
     document.title =
       (current?.name || sectionTitle(page)) +
@@ -69,7 +83,21 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     const t = setTimeout(() => status(""), 5000);
     return () => clearTimeout(t);
   }, [flash]);
+  const notices = operationNotices(portal.operations, notifications, me.id);
   const ctx = {
+    notices,
+    reportFailure,
+    failures,
+    clearFailures: () =>
+      setFailures((old) => old.filter((item) => !failures.includes(item))),
+    readFailures: () =>
+      setFailures((old) =>
+        old.map((item) =>
+          failures.includes(item) ? { ...item, read: true } : item,
+        ),
+      ),
+    dismissFailure: (id) =>
+      setFailures((old) => old.filter((item) => item.id !== id)),
     ...portal,
     show,
     logout,
@@ -154,12 +182,30 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
             </button>
             <button
               className="icon pt-bell"
-              title={t("portal.notifications")}
-              aria-label={t("portal.notifications")}
+              title={
+                notices.active.length
+                  ? t("operations.operationProgress") +
+                    " · " +
+                    notices.active.length
+                  : t("portal.notifications")
+              }
+              aria-label={
+                unread
+                  ? t("portal.unreadCount", { count: unread })
+                  : t("portal.notifications")
+              }
               onClick={() => show({ type: DrawerKind.Notifications })}
             >
-              <Bell />
-              {unread > 0 && <i />}
+              {notices.active.length ? (
+                <BellRing className="pt-bell-active" />
+              ) : (
+                <Bell />
+              )}
+              {unread > 0 && (
+                <span className="pt-unread">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              )}
             </button>
             <AppearanceControls />
           </div>

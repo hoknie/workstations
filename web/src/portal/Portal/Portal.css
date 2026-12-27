@@ -119,11 +119,22 @@
 .pt-bell {
   position: relative;
 }
-.pt-bell i {
+.pt-bell-active {
+  color: var(--accent);
+}
+.pt-unread {
   position: absolute;
-  top: var(--space-3);
-  right: var(--space-4);
-  color: var(--danger);
+  top: calc(-1 * var(--space-4));
+  right: calc(-1 * var(--space-4));
+  background: var(--danger-solid);
+  color: var(--on-solid);
+  border-radius: var(--radius-pill);
+  padding-inline: var(--space-4);
+  min-width: var(--space-18);
+  line-height: var(--space-18);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  box-shadow: 0 0 0 var(--space-2) var(--surface);
 }
 .pt-toast {
   position: fixed;
@@ -338,9 +349,6 @@ div.pt-row > :last-child {
 }
 .pt-options .controls input {
   flex: 1 1 160px;
-}
-.pt-read-all {
-  align-self: flex-end;
 }
 .pt-notice:has(i) {
   background: var(--pale);

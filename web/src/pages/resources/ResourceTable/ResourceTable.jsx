@@ -4,6 +4,7 @@ import { Box, Info, Layers } from "lucide-react";
 import { Selection } from "#pages/resources/Selection";
 
 import { Stage } from "#features/operations/Stage";
+import { WaitReason } from "#features/operations/WaitReason";
 import { Actions } from "#features/resources/Actions";
 import { Address } from "#features/resources/Address";
 import { Dependencies } from "#features/resources/Dependencies";
@@ -105,7 +106,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                       </span>
                     </button>
                   </div>
-                  {activeJob && job.resources.has(s.name) ? (
+                  {activeJob && !job.background && job.resources.has(s.name) ? (
                     <Stage stage={job.resources.get(s.name).stage} />
                   ) : (
                     <ResourceBadge s={s} />
@@ -136,6 +137,7 @@ export function ResourceTable({ workspace, selection, visible, inspect }) {
                       <Info />
                     </button>
                   </div>
+                  <WaitReason wait={workspace.waits?.get(s.name)} />
                 </div>
               );
             })}

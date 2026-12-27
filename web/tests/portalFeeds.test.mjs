@@ -16,9 +16,12 @@ function fixture() {
   const poll = (team = false) =>
     load(
       async (path) => {
-        const result = rows[path.slice(1)];
+        const page = path === "/notifications/page/all/0";
+        const result = rows[page ? "notifications" : path.slice(1)];
         if (result instanceof Error) throw result;
-        return result;
+        return page
+          ? { items: result, total: result.length, unread: {}, revision: "v1" }
+          : result;
       },
       team,
       new AbortController().signal,

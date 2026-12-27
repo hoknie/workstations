@@ -9,3 +9,7 @@
   font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
+.badge .uiSpinner {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}

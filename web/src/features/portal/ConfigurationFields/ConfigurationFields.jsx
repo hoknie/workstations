@@ -2,8 +2,15 @@ import React from "react";
 
 import { t } from "#i18n";
 
+import { parallelOperations } from "#model/portalConfig";
+
+import "./ConfigurationFields.css";
+
 export function ConfigurationFields({ doc, keys, intervals, edit, fail }) {
   const labels = {
+    max_parallel_operations: t("portal.parallelOperations", {
+      max: parallelOperations.max,
+    }),
     organization: t("portal.organization"),
     name: t("common.name"),
     default_profile: t("portal.defaultProfile"),
@@ -15,24 +22,28 @@ export function ConfigurationFields({ doc, keys, intervals, edit, fail }) {
     "intervals.reconnect": t("portal.reconnectDelayS"),
   };
   return (
-    <div className="uiFields">
+    <div className="uiFields configurationFields">
       {keys.map((name) => {
         const segments = name.split(".");
+        const parallel = name === "max_parallel_operations";
         const old = doc.getIn(segments);
         return (
           <label key={name} className="uiField">
             {labels[name]}
             <input
               type={
-                name === "ui.port" || segments[0] === "intervals"
+                parallel || name === "ui.port" || segments[0] === "intervals"
                   ? "number"
                   : "text"
               }
               min="1"
+              max={parallel ? parallelOperations.max : undefined}
               placeholder={
-                segments[0] === "intervals"
-                  ? String(intervals?.[segments[1]] ?? "")
-                  : undefined
+                parallel
+                  ? String(parallelOperations.default)
+                  : segments[0] === "intervals"
+                    ? String(intervals?.[segments[1]] ?? "")
+                    : undefined
               }
               defaultValue={old ?? ""}
               key={String(old)}

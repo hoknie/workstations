@@ -47,6 +47,7 @@ pub fn logs(station: &ApplicationState, name: Option<&str>, options: LogOptions)
         peers: &peers,
     };
     let session = &Session {
+        parallelism: None,
         env,
         station,
         public: Vars::new(),

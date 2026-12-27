@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useConfirmation } from "#hooks/useConfirmation";
-import { useLogStream } from "#hooks/useLogStream";
+import { pendingLogs, useLogStream } from "#hooks/useLogStream";
 import { useNamedJob } from "#hooks/useNamedJob";
+import { useResourceCommands } from "#hooks/useResourceCommands";
 
 import { t } from "#i18n";
 
-import { OutputPhase } from "#model/appearance";
 import { cleanOutput } from "#model/logs";
 import { append, formatTitle, operation } from "#model/operation";
 import { Op, SocketEvent } from "#model/operations";
@@ -49,6 +49,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
   const [activity, setActivity] = useState([]);
   const [recovered, setRecovered] = useState(null);
   const selectionRequest = useRef(null);
+  const acceptedRequest = useRef(null);
   useEffect(() => {
     if (!job?.complete || !selectionRequest.current) return;
     if (selectionRequest.current !== job.requestId) return;
@@ -127,6 +128,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
               return {
                 ...resumed,
                 requestId: old.requestId,
+                scope: old.scope,
                 resources: new Map([...old.resources, ...resumed.resources]),
                 title: old.title,
               };
@@ -155,10 +157,17 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
           setError(event.error);
           break;
         case SocketEvent.Started:
+          acceptedRequest.current = event.requestId;
           flush();
           setJob((old) =>
             old?.submitting && old.id === event.requestId
-              ? { ...operation(event), title: old.title, requestId: old.id }
+              ? {
+                  ...operation(event),
+                  title: old.title,
+                  requestId: old.id,
+                  background: old.background,
+                  scope: old.scope,
+                }
               : operation(event),
           );
           break;
@@ -235,7 +244,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
   async function run(
     action,
     names = [],
-    { batch, task, nextProfile, force, noDeps, confirmed } = {},
+    { batch, scope, task, nextProfile, force, noDeps, confirmed } = {},
   ) {
     const targets = names.map((id) => ({
       id,
@@ -243,14 +252,7 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     }));
     const target = targets.map((row) => row.name).join(", ");
     if (action === Op.Logs) {
-      setResult({
-        id: crypto.randomUUID(),
-        title: { key: "common.logs", target },
-        names,
-        action,
-        phase: OutputPhase.Pending,
-        output: "",
-      });
+      setResult(pendingLogs(names, target));
       setPanel(OUTPUT);
       return;
     }
@@ -280,13 +282,17 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     busy.current = true;
     setPending(title);
     const id = crypto.randomUUID();
+    const background =
+      !!portal && [Op.Up, Op.Stop, Op.Restart].includes(action);
     selectionRequest.current = batch || action === Op.Down ? id : null;
     setJob({
       ...operation({ id, action, names, profile: profile.current }),
       title,
       submitting: true,
+      scope,
+      background,
     });
-    setPanel(JOB);
+    if (!background) setPanel(JOB);
     try {
       const data = await socket.current.request(
         {
@@ -314,6 +320,14 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     } catch (e) {
       // The server owns accepted operations. Resolve them from the next handshake.
       if (e.reconnecting) return;
+      if (background && acceptedRequest.current !== id && portal.current())
+        portal.reportFailure?.({
+          id,
+          title,
+          targets,
+          profile: data.profile,
+          error: e.cause ?? e.message,
+        });
       setJob((old) =>
         old?.id === id || old?.requestId === id
           ? { ...old, complete: true, error: e.cause ?? e.message }
@@ -353,6 +367,13 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
   );
   const scopeName = (id) => environmentName(data, id);
   return {
+    resourceCommands: useResourceCommands(
+      portal,
+      socket,
+      data?.profile,
+      refresh,
+      job?.id,
+    ),
     scopeName,
     confirmation,
     bindingRevision,

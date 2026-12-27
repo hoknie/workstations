@@ -24,10 +24,10 @@ pub(crate) fn execute_locked(
     }: WorkspaceCommand<'_>,
     access: Access<'_>,
 ) -> Result<Value> {
-    let (binding, peer, startable) = match access {
-        Access::Local(binding) => (binding, None, None),
-        Access::Peer(instance) => (None, Some(instance), None),
-        Access::Portal(binding, permitted) => (binding, None, Some(permitted)),
+    let (binding, peer, startable, parallelism) = match access {
+        Access::Local(binding) => (binding, None, None, None),
+        Access::Peer(instance) => (None, Some(instance), None, None),
+        Access::Portal(binding, permitted, limit) => (binding, None, Some(permitted), limit),
     };
     let observing = requested == Op::Observe;
     let action = if observing { Op::Status } else { requested };
@@ -246,6 +246,7 @@ pub(crate) fn execute_locked(
         ..base
     };
     let context = Session {
+        parallelism,
         env,
         station,
         public,

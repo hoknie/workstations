@@ -3,9 +3,15 @@ use sha2::{Digest, Sha256};
 pub(in crate::portal) fn hash(s: &str) -> String {
     format!("{:x}", Sha256::digest(s.as_bytes()))
 }
+pub(in crate::portal) const EDITABLE_FIELDS: [&str; 4] = [
+    "organization",
+    "intervals",
+    "notifications",
+    "max_parallel_operations",
+];
 pub(in crate::portal) fn editable(v: &Value) -> Value {
     let mut out = json!({"version":1});
-    for k in ["organization", "intervals", "notifications"] {
+    for k in EDITABLE_FIELDS {
         if !v[k].is_null() {
             out[k] = v[k].clone()
         }

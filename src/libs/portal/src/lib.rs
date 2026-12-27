@@ -12,6 +12,8 @@ pub use review_action::ReviewAction;
 pub use risk::Risk;
 mod availability;
 pub use availability::Availability;
+mod notification_filter;
+pub use notification_filter::NotificationFilter;
 mod history_kind;
 pub use history_kind::HistoryKind;
 mod portal_page;

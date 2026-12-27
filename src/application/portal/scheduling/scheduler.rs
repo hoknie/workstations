@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 #[derive(Default)]
 pub(crate) struct OperationScheduler {
+    pub(in crate::portal) startup: super::startup::Startup,
     sequence: u64,
     queues: HashMap<String, Queue>,
     active: usize,
@@ -26,7 +27,13 @@ impl OperationScheduler {
     pub(in crate::portal) fn get(&self, workspace: &str) -> Option<&Queue> {
         self.queues.get(workspace)
     }
+    pub(in crate::portal) fn queue_mut(&mut self, workspace: &str) -> &mut Queue {
+        self.queues.get_mut(workspace).expect("active ticket")
+    }
     pub fn set(&mut self, workspace: &str, order: u64, status: OperationStatus) {
+        if !status.active() {
+            self.startup.finish(workspace, order, status);
+        }
         let queue = self.queues.entry(workspace.to_owned()).or_default();
         let before = queue.len();
         queue.set(order, status);

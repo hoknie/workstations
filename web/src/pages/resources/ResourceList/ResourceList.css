@@ -103,7 +103,7 @@
 }
 @container resources (max-width:635px) {
   .intro .actionLong,
-  .intro button svg {
+  .intro button svg:where(:not(.uiSpinner)) {
     display: none;
   }
   .intro .actionShort {

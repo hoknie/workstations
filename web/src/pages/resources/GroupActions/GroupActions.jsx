@@ -43,23 +43,28 @@ export function GroupActions({
           (row.control !== Control.Command &&
             (action !== Op.Up || row.stack_start))),
     );
+    const { activeJob, job } = workspace;
+    const busy =
+      activeJob &&
+      job.scope === scope &&
+      job.action === action &&
+      job.names.some((name) => members.some((row) => row.name === name));
+    const count = busy ? job.names.length : targets.length;
     return (
       <ResourceAction
         aria-label={
-          (titles ? titles[action] : t(labels[action])) +
-          " (" +
-          targets.length +
-          ")"
+          (titles ? titles[action] : t(labels[action])) + " (" + count + ")"
         }
         key={action}
         workspace={workspace}
         action={action}
         targets={targets}
-        batch
+        scope={scope}
+        busy={busy}
+        icon={Icon}
         selectedOnly={action === Op.Restart}
         className={titles && action === Op.Up ? "primary" : undefined}
       >
-        <Icon />
         {titles ? (
           <>
             <span className="actionLong">{titles[action]}</span>
@@ -68,7 +73,7 @@ export function GroupActions({
         ) : (
           t(labels[action])
         )}{" "}
-        ({targets.length})
+        ({count})
       </ResourceAction>
     );
   });

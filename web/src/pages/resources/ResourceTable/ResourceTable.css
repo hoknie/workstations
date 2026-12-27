@@ -24,6 +24,16 @@ button.target > span {
   min-height: 72px;
   border-top: var(--border-width) solid var(--line-subtle);
 }
+.row > .waitReason {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-tag);
+  background: var(--warning-bg);
+}
+.row > .waitReason.blocked {
+  background: var(--danger-bg);
+}
 .row > * {
   min-width: 0;
 }

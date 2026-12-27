@@ -7,9 +7,13 @@ import { SearchField } from "#ui/SearchField";
 import { t } from "#i18n";
 
 import { Tone } from "#model/appearance";
-import { actionName, actorName, date } from "#model/portal";
-import { AuditTarget } from "#model/portalTypes";
-import { AuditFormat, AuditOutcome } from "#model/portalTypes";
+import { actionName, actorName, auditOutcomeLabel, date } from "#model/portal";
+import {
+  AuditEvent,
+  AuditFormat,
+  AuditOutcome,
+  AuditTarget,
+} from "#model/portalTypes";
 
 import { download } from "#api/portal";
 
@@ -18,13 +22,13 @@ export function Audit({ rows, entries }) {
   const [limit, show] = useState(40);
   const targets = new Map(entries.map((e) => [e.id, e.name]));
   const term = query.trim().toLowerCase();
-  const label = (r) =>
-    targets.get(r.target) ||
-    (r.target === AuditTarget.Oidc
-      ? "SSO"
-      : r.target === AuditTarget.Session
-        ? t("portal.session")
-        : r.target);
+  const label = (row) => {
+    if (!row.target && row.action === AuditEvent.ConfigWrite)
+      return t("portal.workstationPortal");
+    if (row.target === AuditTarget.Oidc) return "SSO";
+    if (row.target === AuditTarget.Session) return t("portal.session");
+    return targets.get(row.target) || row.target;
+  };
   const filtered = term
     ? rows.filter((r) =>
         [
@@ -34,7 +38,7 @@ export function Audit({ rows, entries }) {
           r.outcome,
           label(r),
           actionName(r.action),
-          actionName(r.outcome),
+          auditOutcomeLabel(r),
         ]
           .join(" ")
           .toLowerCase()
@@ -108,14 +112,20 @@ export function Audit({ rows, entries }) {
                 <span className="recordText">
                   <strong>{actionName(row.action)}</strong>
                   <small>
-                    {actorName(row.actor)} · {label(row)}
+                    {[actorName(row.actor), label(row)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </small>
                 </span>
-                <span className={"phase " + tone}>{actionName(outcome)}</span>
+                <span className={"phase " + tone}>
+                  {auditOutcomeLabel(row)}
+                </span>
                 <small>{date(row.created)}</small>
               </summary>
               <code>
-                {[row.actor, row.action, row.target, row.outcome].join(" · ")}
+                {[row.actor, row.action, row.target, row.outcome]
+                  .filter(Boolean)
+                  .join(" · ")}
               </code>
             </details>
           );

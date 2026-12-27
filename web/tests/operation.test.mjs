@@ -1,7 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { append, operation } from "#model/operation";
+import {
+  append,
+  operation,
+  resourceFinished,
+  resourceSucceeded,
+} from "#model/operation";
+import { resourceWaits } from "#model/operationNotices";
+
+test("resource waits are scoped to the active profile and workspace", () => {
+  const entry = {
+    id: "a",
+    data: { profile: "dev" },
+    services: [{ name: "db", title: "Database" }],
+  };
+  const job = {
+    workspace: "a",
+    profile: "dev",
+    action: "start",
+    status: "running",
+    resources: ["api"],
+    waits: { api: { kind: "dependencies", resources: ["db"] } },
+  };
+  assert.deepEqual(resourceWaits([job], entry).get("api").resources, [
+    "Database",
+  ]);
+  for (const patch of [
+    { workspace: "b" },
+    { profile: "test" },
+    { cancelling: true },
+    { status: "succeeded" },
+    { progress: { api: "running" } },
+    { waits: {} },
+  ])
+    assert.equal(resourceWaits([{ ...job, ...patch }], entry).size, 0);
+});
 
 test("replayed switches retain both profiles, progress and log history", () => {
   const job = operation({
@@ -51,4 +85,19 @@ test("long operations retain their first event and every subsequent log entry", 
   assert.equal(next.events[1].index, 0);
   assert.equal(next.events.at(-1).index, 400);
   assert.equal(next.resources.get("service").stage, "running");
+});
+
+test("resource completion depends on the action, not just the stage", () => {
+  for (const action of ["up", "start", "restart"]) {
+    assert.equal(resourceFinished(action, "stopped"), false);
+    assert.equal(resourceFinished(action, "running"), true);
+    assert.equal(resourceFinished(action, "waiting"), false);
+  }
+  assert.equal(resourceFinished("stop", "running"), false);
+  assert.equal(resourceFinished("stop", "stopped"), true);
+  assert.equal(resourceFinished("start", "done"), true);
+  for (const stage of ["cancelled", "skipped", "failed"]) {
+    assert.equal(resourceFinished("restart", stage), true);
+    assert.equal(resourceSucceeded("restart", stage), false);
+  }
 });

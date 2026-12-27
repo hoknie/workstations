@@ -55,6 +55,7 @@ impl Portal {
                 },
             },
             lifecycle: super::lifecycle::Lifecycle {
+                progress: Default::default(),
                 started: now(),
                 events: broadcast::channel(64).0,
                 edit: Default::default(),
@@ -86,7 +87,7 @@ impl Portal {
     pub async fn effective(&self) -> Result<Value> {
         let mut cfg = self.settings().await?;
         if let Some(v) = self.db.get(RecordKind::Settings, "overlay").await? {
-            for k in ["organization", "intervals", "notifications"] {
+            for k in super::records::configuration::EDITABLE_FIELDS {
                 if !v[k].is_null() {
                     cfg[k] = v[k].clone();
                 }

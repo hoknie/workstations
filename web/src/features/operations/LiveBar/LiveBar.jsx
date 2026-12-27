@@ -11,7 +11,7 @@ import { Op } from "#model/operations";
 import "./LiveBar.css";
 
 export function LiveBar({ job, open, cancel, online }) {
-  if (!job || job.complete) return null;
+  if (!job || job.background || job.complete) return null;
   const cancellable = [Op.Switch, Op.Up, Op.Restart, Op.Action].includes(
     job.action,
   );

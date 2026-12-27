@@ -197,7 +197,7 @@ The [loader](src/config/src/loader.rs) resolves each `!include` relative to its 
 
 ### 6.2. Access and execution
 
-Read-only is the default. Scope and control restrictions also apply to named actions. Restart requires both start and stop rights. Read-only dependencies are probed. Stop reverses dependency order and checks for running consumers outside the selection.
+Read-only is the default. Scope and control restrictions also apply to named actions. Restart requires both start and stop rights. Read-only dependencies are probed. The [scheduler](src/application/cases/workspaces/parallel/schedule.rs) runs independent steps in parallel. Stop reverses dependency order and checks for running consumers outside the selection.
 
 The [runtime](src/infrastructure/src/runtime/) tracks Unix process groups by leader PID and start time and verifies identity before signaling. Compose targets explicit projects, files and services. [SSH](src/infrastructure/src/ssh.rs) runs configured scripts remotely. Only trusted workspace configuration supplies shell commands. Browser requests select configured IDs and actions.
 
@@ -207,7 +207,7 @@ The [environment adapter](src/infrastructure/src/environment/context.rs) combine
 
 ### 6.4. Errors and concurrency
 
-Dashboard diagnostics carry a stable code, parameters and an optional cause. The CLI formats errors in English. Logs retain raw text. Blocking work runs outside the socket loop. Cancellation stops the current command group and unwinds newly started resources in reverse order. Existing Compose groups survive cancellation. Hook side effects cannot be rolled back.
+Dashboard diagnostics carry a stable code, parameters and an optional cause. The CLI formats errors in English. Logs retain raw text. Blocking work runs outside the socket loop. Cancellation stops active command groups and unwinds newly started resources in reverse dependency order. Existing Compose groups survive cancellation. Hook side effects cannot be rolled back.
 
 ## 7. Identity and state
 
@@ -275,7 +275,9 @@ Personal shares the dashboard's browser pairing mechanism. Team can authenticate
 1. [Admission](src/application/portal/operations/admission.rs) resolves the caller's registry entry and validates the request. The actor, workspace and request ID identify a submission. A retry with the same payload returns the existing record. Reusing the ID with a different payload produces a conflict.
 2. The [engine](src/application/portal/engine/execution/dispatch.rs) checks the selection before admission. A failed preflight records a denial. A busy workspace rejects new work unless the caller requests queuing. Accepted operations start pending or awaiting approval.
 3. The [scheduler](src/application/portal/scheduling/scheduler.rs) orders active tickets by workspace. A channel signals queue changes and each ticket has an expiry deadline. The [runner](src/application/portal/operations/runner.rs) authenticates the caller again when the operation reaches its turn. It reloads the registry entry and checks its revision before dispatch. A changed entry fails the pending ticket before execution. The runner checks eligibility again under the scheduler lock before recording a start. Loss of a dispatched command result yields an unknown outcome.
-4. The [local engine](src/application/portal/engine/execution/local.rs) takes the workspace lock for writes and checks the current profile and revision before calling the shared cases. Direct API peers enforce their own grants. A reverse connection carries structured commands to an outbound agent for one registered workspace. Personal resumes that agent only for its original path and mode.
+4. The [local engine](src/application/portal/engine/execution/local.rs) takes the workspace lock for writes and checks the current profile and revision before calling the shared cases. A [local batch](src/application/portal/scheduling/batch.rs) allows separately authorized commands on released targets. Direct API peers enforce their own grants. A reverse connection carries structured commands to an outbound agent for one registered workspace. Personal resumes that agent only for its original path and mode.
+
+The [progress observer](src/application/portal/scheduling/progress.rs) tracks live resource stages and waits for the [notification drawer](web/src/features/portal/Notifications/Notifications.jsx).
 
 [Portal storage](src/infrastructure/src/portal/) uses SQLx with SQLite or PostgreSQL. Authenticated encryption binds records to their kind and ID. The [blocking adapter](src/infrastructure/src/portal/blocking.rs) bounds synchronous settings and revision work. Downloads stream encrypted backups from disk. The in-memory scheduler assumes one active server per database. Pending commands are never replayed after a restart. See [Portal operations](docs/portal/operations.md).
 

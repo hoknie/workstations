@@ -63,6 +63,18 @@ impl Portal {
         row["updated"] = json!(now());
         self.db.put(RecordKind::Operation, id, &row).await?;
         scheduler.set(&workspace, order, text(&row["status"]).parse()?);
+        drop(scheduler);
+        if row["status"] == Status::Cancelled.as_ref() {
+            self.notify(
+                text(&row["actor"]),
+                &workspace,
+                id,
+                Status::Cancelled.as_ref(),
+            )
+            .await?;
+        } else {
+            let _ = self.lifecycle.events.send(());
+        }
         Ok(redact(actor, row))
     }
 }

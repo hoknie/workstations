@@ -17,14 +17,59 @@ thread_local! {
 
 pub fn with<T>(
     cancel: Arc<AtomicBool>,
-    emit: impl Fn(&str, Stage, Value) + Send + 'static,
+    emit: impl Fn(&str, Stage, Value) + Send + Sync + 'static,
     f: impl FnOnce() -> T,
 ) -> T {
     let _restore = super::observer_guard::ObserverGuard(CURRENT.replace(Some(Context {
         cancel,
-        emit: Box::new(emit),
+        cleanup: None,
+        wait: None,
+        emit: Arc::new(emit),
     })));
     f()
+}
+
+/// Carry the same cancellation token and progress sink to a scoped worker.
+pub fn inherit<T>(work: impl FnOnce() -> T) -> impl FnOnce() -> T {
+    let context = CURRENT.with_borrow(Clone::clone);
+    move || {
+        let _restore = super::observer_guard::ObserverGuard(CURRENT.replace(context));
+        work()
+    }
+}
+
+pub fn observe_wait(observer: impl Fn(&str, super::Wait) + Send + Sync + 'static) {
+    CURRENT.with_borrow_mut(|ctx| {
+        if let Some(c) = ctx {
+            c.wait = Some(Arc::new(observer));
+        }
+    });
+}
+pub fn tracks_waits() -> bool {
+    CURRENT.with_borrow(|ctx| ctx.as_ref().is_some_and(|c| c.wait.is_some()))
+}
+pub fn waiting(name: &str, wait: super::Wait) {
+    CURRENT.with_borrow(|ctx| {
+        if let Some(observer) = ctx.as_ref().and_then(|c| c.wait.as_ref()) {
+            observer(name, wait);
+        }
+    });
+}
+
+pub fn set_cleanup_filter(filter: impl Fn(&str) -> bool + Send + Sync + 'static) {
+    CURRENT.with_borrow_mut(|ctx| {
+        if let Some(c) = ctx {
+            c.cleanup = Some(Arc::new(filter));
+        }
+    });
+}
+
+pub fn owns_cleanup(name: &str) -> bool {
+    CURRENT.with_borrow(|ctx| {
+        ctx.as_ref()
+            .and_then(|c| c.cleanup.as_ref())
+            .is_none_or(|filter| filter(name))
+    })
 }
 
 pub fn cleanup<T>(f: impl FnOnce() -> T) -> T {
