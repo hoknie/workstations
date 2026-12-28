@@ -5,7 +5,8 @@ Use the CLI or built-in dashboard to check health, follow logs and switch profil
 
 ## Install
 
-On Apple Silicon or Linux (AMD64 or ARM64), install `ws` in `~/.local/bin`.
+On Apple Silicon or Linux (AMD64 or ARM64), run `brew install hoknie/formula/workstations`
+or install `ws` in `~/.local/bin` with the script below.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hoknie/workstations/main/scripts/install.sh | sh

@@ -1,0 +1,54 @@
+name: Publish Homebrew formula
+
+on:
+  workflow_call:
+    secrets:
+      HOMEBREW_TAP_SSH_KEY:
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-formula
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the latest stable formula
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          gh release download "$tag" --dir dist --pattern 'workstation-*.tar.gz' --pattern SHA256SUMS
+          node scripts/homebrew.mjs "$tag" dist > dist/workstations.rb
+          ruby -c dist/workstations.rb
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hoknie/homebrew-formula
+          path: tap
+          fetch-depth: 0
+          ssh-key: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
+      - name: Update only workstations
+        run: |
+          install -m 644 dist/workstations.rb tap/Formula/workstations.rb
+          cd tap
+          git add Formula/workstations.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "workstations ${TAG#v}"
+          for attempt in 1 2 3; do
+            if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" != "$TAG" ]]; then exit 0; fi
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
+          exit 1

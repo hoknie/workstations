@@ -220,3 +220,10 @@ jobs:
           if [[ "$current" == "$TAG" ]]; then
             docker buildx imagetools create -t "${IMAGE%:*}:latest" "$IMAGE"
           fi
+
+  publish-formula:
+    needs: publish
+    if: ${{ !github.event.release.prerelease }}
+    uses: ./.github/workflows/homebrew.yml
+    secrets:
+      HOMEBREW_TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
