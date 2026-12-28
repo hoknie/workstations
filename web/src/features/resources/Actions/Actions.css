@@ -14,3 +14,13 @@
 .buttons .locked {
   padding: var(--space-5);
 }
+@media (max-width: 780px) {
+  .buttons {
+    flex: 1;
+    justify-content: flex-end;
+  }
+}
+.buttons .logs,
+.buttons .terminalCommands:not(:has(+ .logs)) {
+  margin-inline-end: auto;
+}

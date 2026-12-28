@@ -1,4 +1,11 @@
 export default {
+  "common.previousPage": "Previous",
+  "common.nextPage": "Next",
+  "common.pageOf": "Page {page} of {total}",
+  "portal.breadcrumbs": "Breadcrumbs",
+  "resources.logCommand": "Logs command",
+  "resources.containerShell": "Container shell",
+  "resources.noShell": "No container shell available",
   "activity.disconnected":
     "The operation ended while disconnected. Check resource status.",
   "activity.empty":

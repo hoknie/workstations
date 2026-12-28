@@ -9,7 +9,9 @@ button.target > span {
 }
 .table {
   --badge-width: 115px;
-  --action-width: calc(4 * var(--control-xs) + 3 * var(--space-2));
+  --action-width: calc(
+    6 * var(--control-xs) + 5 * var(--space-2) + var(--space-10)
+  );
   margin-bottom: var(--space-20);
   overflow: hidden;
 }
@@ -207,7 +209,6 @@ button.target svg {
 }
 @media (max-width: 780px) {
   .row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
     min-height: 0;
     gap: var(--space-10);
     padding: var(--space-14);
@@ -218,23 +219,10 @@ button.target svg {
   .head span {
     display: none;
   }
-  .resource {
-    grid-column: 1/3;
-  }
-  .row .badge {
-    justify-self: end;
-    max-width: var(--badge-width);
-  }
   button.target,
   .connections {
     align-self: start;
   }
-  .end {
-    grid-column: 3;
-    grid-row: 2;
-  }
-}
-@media (max-width: 520px) {
   .row:not(.head) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -244,6 +232,8 @@ button.target svg {
     margin-right: calc(var(--badge-width) + var(--space-6));
   }
   .row .badge {
+    justify-self: end;
+    max-width: var(--badge-width);
     grid-column: 2;
     grid-row: 1;
   }
@@ -254,8 +244,8 @@ button.target svg {
   .row .end {
     grid-column: 1/-1;
     grid-row: auto;
-    border-top: var(--border-width) dashed var(--line);
-    padding-top: var(--space-5);
+    border-top: var(--border);
+    padding-top: var(--space-10);
     justify-content: space-between;
   }
   .end .icon {

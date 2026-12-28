@@ -114,3 +114,48 @@ fn grouped_and_legacy_portal_commands_accept_the_same_arguments() {
         }
     }
 }
+
+#[test]
+fn portal_help_and_config_are_independent_of_workspace_selection() {
+    for command in [
+        "portal",
+        "portal daemon",
+        "portal daemon start",
+        "portal daemon status",
+    ] {
+        let err = Cli::try_parse_from(
+            ["ws"]
+                .into_iter()
+                .chain(command.split_whitespace())
+                .chain(["--help"]),
+        )
+        .err()
+        .unwrap();
+        assert_eq!(err.kind(), ErrorKind::DisplayHelp);
+        let help = err.to_string();
+        assert!(help.contains("Portal YAML"));
+        for flag in [
+            "workspace.yaml",
+            "--example",
+            "--profile",
+            "--mode",
+            "--set",
+        ] {
+            assert!(!help.contains(flag), "{help}");
+        }
+    }
+    for command in [
+        "ws -c custom.yaml portal daemon start",
+        "ws portal daemon start -c custom.yaml",
+    ] {
+        let cli = Cli::try_parse_from(command.split_whitespace()).unwrap();
+        assert_eq!(
+            cli.workspace.config.unwrap(),
+            std::path::Path::new("custom.yaml")
+        );
+    }
+    let err = Cli::try_parse_from(["ws", "ui", "daemon", "start", "--help"])
+        .err()
+        .unwrap();
+    assert!(err.to_string().contains("workspace.yaml"));
+}

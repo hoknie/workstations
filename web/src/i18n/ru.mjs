@@ -1,4 +1,11 @@
 export default {
+  "common.previousPage": "Назад",
+  "common.nextPage": "Далее",
+  "common.pageOf": "Страница {page} из {total}",
+  "portal.breadcrumbs": "Путь навигации",
+  "resources.logCommand": "Команда логов",
+  "resources.containerShell": "Консоль контейнера",
+  "resources.noShell": "Нет доступной консоли контейнера",
   "activity.disconnected":
     "Операция завершилась во время разрыва связи. Проверьте состояние ресурсов.",
   "activity.empty":

@@ -1,0 +1,24 @@
+.terminalCommands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: inherit;
+  align-items: center;
+  max-width: 100%;
+}
+.terminalCommands:not(:last-child) {
+  border-inline-end: var(--border);
+  padding-inline-end: var(--space-10);
+  margin-inline-end: var(--space-2);
+}
+.buttons .terminalCommands {
+  flex-wrap: nowrap;
+  padding-inline-end: var(--space-6);
+}
+button.terminalCommand,
+.end button.terminalCommand {
+  color: var(--accent);
+  background: var(--pale);
+}
+button.terminalCommand:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 var(--border-width) var(--accent);
+}

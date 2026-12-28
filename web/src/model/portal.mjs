@@ -204,6 +204,7 @@ export function isApiEntry(entry) {
 }
 export function sectionTitle(section) {
   const labels = {
+    [PortalPage.Issues]: "portal.attentionNeeded",
     [PortalPage.Overview]: "common.overview",
     [PortalPage.Activity]: "portal.activity",
     [PortalPage.Favorites]: "portal.favorites",

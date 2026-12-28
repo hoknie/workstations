@@ -36,8 +36,7 @@
 .pt-nav button span,
 .pt-top strong,
 .pt-card-title strong,
-.pt-card-title small,
-.pt-crumb {
+.pt-card-title small {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -87,9 +86,6 @@
   font-size: var(--text-body);
   gap: var(--space-10);
 }
-.pt-crumb {
-  color: var(--sub);
-}
 .pt-tools {
   margin-left: auto;
   flex-shrink: 0;
@@ -101,6 +97,14 @@
   background-color: transparent;
   color: var(--sub);
   flex-shrink: 0;
+}
+@media (min-width: 1121px) {
+  .pt-search {
+    min-width: calc(5 * var(--control));
+  }
+  .pt-search kbd {
+    margin-left: auto;
+  }
 }
 .pt-search {
   color: var(--sub);
@@ -412,7 +416,6 @@ div.pt-row > :last-child {
   .pt-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .pt-crumb,
   .pt-search span,
   .pt-search kbd {
     display: none;

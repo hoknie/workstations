@@ -1,0 +1,9 @@
+.commandText {
+  white-space: pre-wrap;
+  line-height: var(--leading-relaxed);
+}
+/* Keep continuation marks and indentation out of the selected command. */
+.commandText > span + span::before {
+  content: "\\\A  ";
+  white-space: pre;
+}

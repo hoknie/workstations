@@ -1,6 +1,9 @@
+mod docker_commands;
+
 use super::Runtime;
-use crate::ssh::{quote, ssh};
+use crate::ssh::quote;
 use anyhow::{Result, ensure};
+use docker_commands::{docker_cli, valid_name};
 use nix::unistd::{Gid, Group};
 use serde_json::{Value, json};
 use std::process::Command;
@@ -77,23 +80,14 @@ impl Runtime<'_> {
         Ok(())
     }
 
-    fn terminal(&self, command: &str, interactive: bool) -> Result<String> {
-        if let Some((host, port)) = &self.env.ssh {
-            ssh(host, *port)?;
-            let tty = if interactive { "-t " } else { "" };
-            Ok(format!(
-                "ssh {tty}-p {port} {} {}",
-                quote(host),
-                quote(command)
-            ))
-        } else {
-            Ok(command.to_owned())
-        }
-    }
-
     fn container_details(&self, info: &mut Value) -> Result<()> {
         let rows = self.compose_rows()?;
         let mut containers = Vec::new();
+        let docker = docker_cli(
+            self.env.ssh.as_ref().map(|(target, _)| target.as_str()),
+            &self.env.docker,
+        )
+        .filter(|cli| self.redact(cli) == *cli);
         let services = &self.r.placement.control["services"];
         let ids: Vec<_> = rows
             .iter()
@@ -114,13 +108,13 @@ impl Runtime<'_> {
             let output = self.execute(args, false)?;
             for line in output.lines().filter(|s| !s.trim().is_empty()) {
                 let raw: Value = serde_json::from_str(line)?;
-                let Some(id) = raw["id"].as_str().filter(|s| {
+                if !raw["id"].as_str().is_some_and(|s| {
                     s.len() == 64
                         && s.bytes().all(|b| b.is_ascii_hexdigit())
                         && ids.iter().any(|prefix| s.starts_with(prefix))
-                }) else {
+                }) {
                     continue;
-                };
+                }
                 let mut container = json!({});
                 for key in [
                     "id", "name", "hostname", "image", "runtime", "started", "status",
@@ -173,16 +167,20 @@ impl Runtime<'_> {
                         })
                         .collect::<Vec<_>>()
                 );
-                let short = &id[..12];
-                if self.r.permits(Op::Exec)
-                    && raw["status"] == workspaces::ResourceState::Running.as_ref()
+                if let Some(cli) = &docker
+                    && let Some(name) = container["name"]
+                        .as_str()
+                        .filter(|s| valid_name(s))
+                        .map(str::to_owned)
                 {
-                    container["shell"] =
-                        json!(self.terminal(&format!("docker exec -it {short} sh"), true)?);
-                }
-                if self.r.permits(Op::Logs) {
-                    container["logs"] =
-                        json!(self.terminal(&format!("docker logs --tail 100 -f {short}"), false)?);
+                    if self.r.permits(Op::Exec)
+                        && raw["status"] == workspaces::ResourceState::Running.as_ref()
+                    {
+                        container["shell"] = json!(format!("{cli} exec -it {name} sh"));
+                    }
+                    if self.r.permits(Op::Logs) {
+                        container["logs"] = json!(format!("{cli} logs --tail 100 -f {name}"));
+                    }
                 }
                 containers.push(container);
             }

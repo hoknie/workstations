@@ -5,7 +5,7 @@ use workspaces::Diagnostic;
 use workspaces::{Resource, Workspace, fields, strings, text};
 
 use super::{
-    Environment, Vars,
+    DockerEndpoint, Environment, Vars,
     variables::{dotenv, expand, root_vars},
 };
 
@@ -65,8 +65,13 @@ impl ContextEnv<'_> {
         vars.extend(explicit.clone());
         let workspace = expand(text(&c["workspace"]), &vars)?;
         let mut ssh = None;
+        let mut docker = DockerEndpoint::default();
         let cwd = if let Some(connection) = c["connection"].as_str() {
             let conn = &self.doc["connections"][connection];
+            docker = DockerEndpoint::from_settings(&conn["docker"]);
+            if let Some(host) = &mut docker.host {
+                *host = expand(host, &vars)?;
+            }
             let host = expand(text(&conn["host"]), &vars)?;
             let target = if let Some(user) = conn["user"].as_str() {
                 format!("{user}@{host}")
@@ -147,6 +152,7 @@ impl ContextEnv<'_> {
             private: strings(&global["private"]).map(str::to_owned).collect(),
             vars,
             ssh,
+            docker,
             file,
         })
     }

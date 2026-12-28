@@ -1,4 +1,11 @@
 export default {
+  "common.previousPage": "上一页",
+  "common.nextPage": "下一页",
+  "common.pageOf": "第 {page} 页，共 {total} 页",
+  "portal.breadcrumbs": "面包屑导航",
+  "resources.logCommand": "日志命令",
+  "resources.containerShell": "容器终端",
+  "resources.noShell": "没有可用的容器终端",
   "activity.disconnected": "操作在断开连接期间结束。请检查资源状态。",
   "activity.empty": "这里将显示启动、停止及其他命令的结果。",
   "activity.historyHint":

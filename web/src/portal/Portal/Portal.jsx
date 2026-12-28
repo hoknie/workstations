@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { Activity } from "#portal/Activity";
+import { Breadcrumbs } from "#portal/Breadcrumbs";
 import { Directory } from "#portal/Directory";
 import { OfflinePortal } from "#portal/OfflinePortal";
 import { Overview } from "#portal/Overview";
@@ -107,7 +108,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
     status,
   };
   const group = page === PortalPage.Organization ? route.view : page;
-  const title = current?.name || sectionTitle(group);
+
   if (portal.offline && !route.guards.current.size)
     return <OfflinePortal retry={refresh} unsaved={portal.unsaved} />;
   return (
@@ -138,11 +139,7 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
           >
             {expanded ? <PanelLeftClose /> : <PanelLeft />}
           </button>
-          <span className="pt-crumb">
-            {current?.organization || me.organization || t("common.personal")}
-          </span>
-          <span className="pt-crumb">/</span>
-          <strong>{title}</strong>
+          <Breadcrumbs ctx={ctx} group={group} />
           {current?.criticality === Risk.High && (
             <span className="phase red">
               {current.environment || t("portal.highRisk")}
@@ -245,8 +242,9 @@ export function Portal({ api, me, token, logout, reauthenticate }) {
               </button>
             </main>
           )
-        ) : group === PortalPage.Overview ? (
+        ) : [PortalPage.Overview, PortalPage.Issues].includes(group) ? (
           <Overview
+            showAll={group === PortalPage.Issues}
             ctx={ctx}
             entries={
               page === PortalPage.Organization

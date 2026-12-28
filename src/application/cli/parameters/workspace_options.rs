@@ -19,3 +19,22 @@ pub(in crate::cli) struct WorkspaceOptions {
     #[arg(long="set",global=true,value_name="KEY=VALUE",value_parser=parse_var)]
     pub(in crate::cli) vars: Vec<(String, String)>,
 }
+
+impl WorkspaceOptions {
+    // Override inherited help by argument ID while retaining the global parsers
+    // so flags before and after "portal" reach the same dispatch checks.
+    pub(in crate::cli) fn portal_args() -> Vec<clap::Arg> {
+        use clap::Args;
+        Self::augment_args(clap::Command::new("portal"))
+            .get_arguments()
+            .cloned()
+            .map(|arg| {
+                if arg.get_id() == "config" {
+                    arg.help("Portal YAML file (optional for startup)")
+                } else {
+                    arg.hide(true)
+                }
+            })
+            .collect()
+    }
+}

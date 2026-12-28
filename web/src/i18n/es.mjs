@@ -1,4 +1,11 @@
 export default {
+  "common.previousPage": "Anterior",
+  "common.nextPage": "Siguiente",
+  "common.pageOf": "Página {page} de {total}",
+  "portal.breadcrumbs": "Ruta de navegación",
+  "resources.logCommand": "Comando de registros",
+  "resources.containerShell": "Consola del contenedor",
+  "resources.noShell": "No hay consola de contenedor disponible",
   "activity.disconnected":
     "La operación terminó durante la desconexión. Comprueba el estado de los recursos.",
   "activity.empty":

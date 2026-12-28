@@ -90,7 +90,14 @@ nav h3 {
     display: grid;
   }
 }
+nav .uiDisclosure > summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 nav .uiDisclosure > summary {
+  flex-wrap: nowrap;
   gap: var(--space-8);
   padding: var(--space-7) var(--space-12);
   min-height: var(--nav-item);

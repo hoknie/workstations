@@ -1,0 +1,32 @@
+.pt-path {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.pt-path a {
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+.pt-path a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.pt-path svg {
+  color: var(--sub);
+  width: var(--icon-xs);
+  flex: none;
+}
+@media (max-width: 1120px) {
+  .pt-path :is(a, svg):nth-child(-n + 2) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .pt-path :is(a, svg) {
+    display: none;
+  }
+}

@@ -25,3 +25,12 @@
 .copyValue button {
   flex: none;
 }
+.copyValue.framed {
+  background: var(--surface-subtle);
+  border: var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-12);
+  color: var(--ink);
+  justify-content: space-between;
+  line-height: var(--leading-body);
+}

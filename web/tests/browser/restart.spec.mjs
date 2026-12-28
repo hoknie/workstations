@@ -156,8 +156,8 @@ test("process and Compose details show live facts and commands", async ({
         "127.0.0.1:8080",
         "/data",
         "/db",
-        "docker exec -it",
-        "docker logs",
+        "docker exec -it sample sh",
+        "docker logs --tail 100 -f sample",
       ])
         await expect(panel).toContainText(value);
       await expect(panel.locator(".runtimeMappings")).toHaveCount(3);
@@ -192,49 +192,109 @@ test("process and Compose details show live facts and commands", async ({
   );
 });
 
-test("SSH Compose commands preserve host and port without exposing configuration", async ({
-  page,
-}) => {
-  const remote = config.replace(
-    "file: compose.yaml",
-    "workspace: ssh://operator@example.invalid:2222/app\n        file: compose.yaml",
-  );
-  await withStack(
-    remote,
-    null,
-    async ({ address }) => {
-      await page.goto(address);
-      await page
-        .getByRole("button", { name: "Details - i:db", exact: true })
-        .click();
-      const panel = page.locator(".runtimePanel");
-      await expect(panel).toContainText(
-        "ssh -t -p 2222 'operator@example.invalid' 'docker exec",
-      );
-      await expect(panel).toContainText(
-        "ssh -p 2222 'operator@example.invalid' 'docker logs",
-      );
-    },
-    {
-      path: (cwd) => cwd + ":" + process.env.PATH,
-      prepare(cwd) {
-        prepare(cwd);
-        writeFileSync(
-          join(cwd, "workspace.yaml"),
-          remote.replace("FAKE_BIN", cwd),
-        );
-        writeFileSync(
-          join(cwd, "ssh"),
-          `#!/bin/sh
+for (const [connection, prefix] of [
+  [
+    "workspace: ssh://operator@example.invalid:2222/app",
+    "docker -H tcp://example.invalid:2376 --tlsverify",
+  ],
+  ["connection: secure", "docker -H tcp://engine.invalid:4243 --tlsverify"],
+  ["connection: isolated", "docker -H tcp://example.invalid:4244"],
+  [
+    "connection: client",
+    "docker -H tcp://engine.invalid:2376 --tlsverify --tlscacert='/certs/team ca.pem' --tlscert='client.pem' --tlskey='client-key.pem'",
+  ],
+])
+  test(
+    "Remote container commands use the inspected name for " + connection,
+    async ({ page }) => {
+      const remote =
+        config.replace(
+          "file: compose.yaml",
+          connection + "\n        file: compose.yaml",
+        ) +
+        `
+connections:
+  secure: {type: ssh, host: example.invalid, port: 2222, docker: {host: engine.invalid, port: 4243}}
+  isolated: {type: ssh, host: example.invalid, docker: {port: 4244, tls: false}}
+  client:
+    type: ssh
+    host: example.invalid
+    docker:
+      host: engine.invalid
+      tls: true
+      ca_file: /certs/team ca.pem
+      cert_file: client.pem
+      key_file: client-key.pem
+`;
+      const logs = prefix + " logs --tail 100 -f sample";
+      const shell = prefix + " exec -it sample sh";
+      await withStack(
+        remote,
+        null,
+        async ({ address }) => {
+          await page.addInitScript(() => {
+            Object.defineProperty(globalThis.navigator, "clipboard", {
+              value: {
+                writeText: async (value) => {
+                  globalThis.copied = value;
+                },
+              },
+            });
+          });
+          await page.goto(address);
+          const row = page.locator('[data-resource="i:db"]');
+          for (const [name, command] of [
+            [/Logs command/, logs],
+            [/Container shell/, shell],
+          ]) {
+            await row.getByRole("button", { name }).click();
+            const block = page
+              .getByRole("dialog")
+              .locator("section .copyValue");
+            await expect(block.locator("code")).toHaveText(command);
+            if (connection === "connection: client") {
+              const lines = block.locator(".commandText > span");
+              await expect(lines).toHaveCount(6);
+              expect((await lines.last().boundingBox()).y).toBeGreaterThan(
+                (await lines.first().boundingBox()).y,
+              );
+            }
+            await block.getByRole("button").click();
+            expect(await page.evaluate(() => globalThis.copied)).toBe(command);
+            await page.keyboard.press("Escape");
+          }
+          await page
+            .getByRole("button", { name: "Details - i:db", exact: true })
+            .click();
+          const panel = page.locator(".runtimePanel");
+          await expect(panel).toContainText(shell);
+          await expect(panel).toContainText(logs);
+        },
+        {
+          path: (cwd) => cwd + ":" + process.env.PATH,
+          prepare(cwd) {
+            prepare(cwd);
+            writeFileSync(
+              join(cwd, "workspace.yaml"),
+              remote.replace("FAKE_BIN", cwd),
+            );
+            writeFileSync(
+              join(cwd, "ssh"),
+              `#!/bin/sh
+case " $* " in
+ *"example.invalid sh -s "*) ;;
+ *) exit 1 ;;
+esac
 case "$(cat)" in
  *"'ps'"*) echo '[{"Service":"db","ID":"abcdef123456","State":"running"}]' ;;
  *"'inspect'"*) echo '{"id":"${"abcdef123456" + "1".repeat(52)}","name":"/sample","status":"running"}' ;;
  *) exit 0 ;;
 esac
 `,
-          { mode: 0o700 },
-        );
-      },
+              { mode: 0o700 },
+            );
+          },
+        },
+      );
     },
   );
-});

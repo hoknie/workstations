@@ -20,6 +20,7 @@ import { PermissionAction } from "#model/accessTypes";
 import { View } from "#model/appearance";
 import { Op } from "#model/operations";
 import { Control, ResourceKind } from "#model/resources";
+import { runtimeKey, supportsRuntime } from "#model/runtime";
 import { describe } from "#model/status";
 import { groups, methods, rowTags, tagInfo } from "#model/workspace";
 
@@ -191,26 +192,13 @@ export function ResourceDetail({
             (url) => !Object.values(selected.endpoints || {}).includes(url),
           )}
         />
-        {!data.preview &&
-          (!data.portalScope ||
-            selected.allowed.includes(PermissionAction.Runtime)) &&
-          [Control.Local, Control.Compose].includes(selected.control) && (
-            <RuntimeDetails
-              key={JSON.stringify([
-                selected.name,
-                data.profile,
-                selected.scope,
-                selected.control,
-                selected.connection,
-                selected.state,
-                workspace.bindingRevision,
-                workspace.online,
-                workspace.activeJob,
-              ])}
-              workspace={workspace}
-              row={selected}
-            />
-          )}
+        {supportsRuntime(data, selected) && (
+          <RuntimeDetails
+            key={runtimeKey(workspace, selected)}
+            workspace={workspace}
+            row={selected}
+          />
+        )}
         {selected.control !== Control.Api &&
           (selected.launch ||
             Object.keys(selected.variables ?? {}).length > 0 ||

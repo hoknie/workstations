@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, OctagonX } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, OctagonX } from "lucide-react";
 
 import { FeedError } from "#features/portal/FeedError";
 
@@ -14,6 +14,10 @@ import { Tone } from "#model/appearance";
 import { JobStatus } from "#model/operations";
 import { actionName, actorName, date, openStatuses } from "#model/portal";
 
+import "./Activity.css";
+
+const pageSize = 20;
+
 export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
   const { operations, api, refresh, errors } = ctx;
   const [selected, choose] = useState(null);
@@ -21,6 +25,7 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
   const [error, fail] = useState("");
   const [pending, wait] = useState(false);
   const [query, search] = useState("");
+  const [page, setPage] = useState(1);
   const catalog = new Map(entries.map((entry) => [entry.id, entry]));
   const workspaceName = (o) => catalog.get(o.workspace)?.name || o.workspace;
   const resourceName = (o) =>
@@ -43,6 +48,11 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+  const current = Math.min(page, pages);
+  const rows = preview
+    ? matches.slice(0, 6)
+    : matches.slice((current - 1) * pageSize, current * pageSize);
   const active = matches.find((o) => o.id === selected);
   useEffect(() => {
     if (selected && !active) choose(null);
@@ -67,7 +77,7 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
       {errors.operations && (
         <FeedError error={errors.operations} retry={refresh} />
       )}
-      {(preview ? matches.slice(0, 6) : matches).map((o) => (
+      {rows.map((o) => (
         <button
           className="pt-row"
           key={o.id}
@@ -164,10 +174,38 @@ export function Activity({ ctx, preview, entries = ctx.entries, workspace }) {
         <SearchField
           placeholder={t("common.search")}
           value={query}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => {
+            search(e.target.value);
+            setPage(1);
+          }}
         />
       </div>
       {feed}
+      {pages > 1 && (
+        <div className="pt-pagination">
+          <button
+            className="icon"
+            title={t("common.previousPage")}
+            aria-label={t("common.previousPage")}
+            disabled={current === 1}
+            onClick={() => setPage(current - 1)}
+          >
+            <ChevronLeft />
+          </button>
+          <span role="status">
+            {t("common.pageOf", { page: current, total: pages })}
+          </span>
+          <button
+            className="icon"
+            title={t("common.nextPage")}
+            aria-label={t("common.nextPage")}
+            disabled={current === pages}
+            onClick={() => setPage(current + 1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+      )}
     </main>
   );
 }

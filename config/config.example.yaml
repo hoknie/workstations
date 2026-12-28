@@ -149,7 +149,16 @@ connections: # Named connections can replace full workspace URIs.
     type: ssh # This version supports SSH.
     host: 192.0.2.23 # Host IP or DNS name. Authenticate via SSH configuration or agent.
     user: deploy # Dedicated service management user.
-    port: 22 # Integer from 1 to 65535. SSH defaults to 22.
+    port: 22 # SSH port.
+    docker: # Optional settings for copied Docker commands.
+      # host: docker.example.org # Defaults to the connection host.
+      port: 2376 # Defaults to 2376 with TLS or 2375 without it.
+      tls: true # Disable only on an isolated network. Omit all certificate paths if false.
+      # Paths resolve on the Docker CLI machine. Use ~/ for its home directory.
+      # Set cert_file and key_file together. Never paste private key contents.
+      # ca_file: ~/.docker/remote/ca.pem
+      # cert_file: ~/.docker/remote/cert.pem
+      # key_file: ~/.docker/remote/key.pem
 
 # Each control.compose specifies either ref or its own file.
 # Control settings extend the template. A string env is shorthand for {file: path}.

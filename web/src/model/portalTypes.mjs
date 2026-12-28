@@ -5,6 +5,7 @@ export const TicketKind = Object.freeze({
 
 export const PortalPage = Object.freeze({
   Overview: "overview",
+  Issues: "issues",
   Workspaces: "workspaces",
   Favorites: "favorites",
   Activity: "activity",

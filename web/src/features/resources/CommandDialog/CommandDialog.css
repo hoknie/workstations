@@ -1,0 +1,14 @@
+.commandLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-10);
+  min-height: calc(2 * var(--control));
+  color: var(--sub);
+  font-size: var(--text-body);
+}
+.commandLoading .uiSpinner {
+  color: var(--accent);
+  width: var(--icon-md);
+  height: var(--icon-md);
+}

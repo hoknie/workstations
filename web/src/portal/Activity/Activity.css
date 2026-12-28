@@ -1,0 +1,11 @@
+.pt-pagination {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin: var(--space-20) auto 0;
+  gap: var(--space-16);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}

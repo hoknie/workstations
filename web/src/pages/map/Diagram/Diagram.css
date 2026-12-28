@@ -37,8 +37,11 @@
   flex-direction: column;
   height: 100%;
 }
+.resourceMap > :not(.mapStage) {
+  flex-shrink: 0;
+}
 .resourceMap .mapStage {
-  min-height: 0;
+  min-height: 360px;
   flex: 1;
 }
 @media (max-width: 1030px) {
@@ -48,6 +51,14 @@
   }
   .mapPage {
     flex: 1;
+  }
+}
+@media (max-width: 680px) {
+  .mapPage {
+    padding-block: var(--space-10);
+  }
+  .resourceMap .mapToolbar {
+    margin-block: var(--space-6);
   }
 }
 @media (max-height: 540px) {
@@ -144,9 +155,6 @@
   margin-top: var(--space-14);
   font-size: var(--text-small);
 }
-.mapLegend span:last-child {
-  margin-left: auto;
-}
 .mapStage {
   position: relative;
   isolation: isolate;
@@ -179,17 +187,26 @@
     top: auto;
     bottom: var(--map-inset);
     width: calc(100% - 2 * var(--map-inset));
-    max-height: min(45%, 45dvh);
+    max-height: min(60%, 55dvh);
   }
 }
-.mapInspector > div:not(.controls) {
+.mapInspector > div {
   display: flex;
   align-items: center;
   gap: var(--space-10);
   flex-wrap: wrap;
 }
-.mapInspector .icon {
+.mapInspector > div:first-child > .icon {
   margin-left: auto;
+}
+.mapInspector .mapActions,
+.mapInspector .buttons {
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
+.mapActions .buttons {
+  flex: 1;
+  min-width: 0;
 }
 .mapInspector small,
 .mapInspector p {

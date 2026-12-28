@@ -16,6 +16,7 @@ pub enum PortalPage {
     W,
     Workspaces,
     Overview,
+    Issues,
     Favorites,
     Servers,
     Activity,

@@ -63,8 +63,12 @@ Run `ws ui daemon enable` to enable crash recovery on the next start.
 Use `ws ui daemon restart` to switch a running dashboard to supervision.
 `ws ui daemon status` shows the manager, running state and log path.
 
-For Portal, use the same commands under `ws portal daemon`. Stopping the
-server keeps the setting. To return to standalone mode, stop the daemon
+Run `ws portal daemon enable` and then `ws portal daemon start` from any
+directory. Portal can start with an empty catalog and no YAML files.
+For Portal commands, `-c` selects Portal settings. Supply the workspace file
+when you [register a local project](../portal/README.md).
+
+Stopping the server keeps the setting. To return to standalone mode, stop the daemon
 before disabling it.
 
 ## Run and stop resources

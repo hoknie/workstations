@@ -11,6 +11,7 @@ use super::super::{
 #[derive(Subcommand)]
 pub(in crate::cli) enum Command {
     /// Manage personal workspaces and organization portals
+    #[command(args(super::super::workspace_options::WorkspaceOptions::portal_args()))]
     Portal(crate::portal::Options),
     /// Create workspace.yaml if missing and initialize configured environment values
     Init {

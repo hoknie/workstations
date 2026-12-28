@@ -1,5 +1,5 @@
 import React from "react";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
 
 import { Actions } from "#features/resources/Actions";
 import { ResourceBadge } from "#features/resources/ResourceBadge";
@@ -56,10 +56,17 @@ export function MapInspector({
           {edges.filter((e) => !e.soft && e.target === anchor.id).length}
         </span>
       </div>
-      {!data.preview && <Actions s={selected} workspace={workspace} full />}
-      <button className="link" onClick={() => inspect(selected.name)}>
-        {t("map.openResourceDetails")}
-      </button>
+      <div className="mapActions">
+        {!data.preview && <Actions s={selected} workspace={workspace} />}
+        <button
+          className="icon"
+          title={t("map.openResourceDetails")}
+          aria-label={t("map.openResourceDetails")}
+          onClick={() => inspect(selected.name)}
+        >
+          <Info />
+        </button>
+      </div>
     </section>
   );
 }

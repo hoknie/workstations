@@ -204,7 +204,7 @@ export function Diagram({ rows, workspace, inspect, children }) {
       <div
         className="mapStage"
         onKeyDown={(e) => {
-          if (e.key === "Escape") setPicked("");
+          if (e.key === "Escape" && !e.target.closest("dialog")) setPicked("");
         }}
       >
         <div ref={canvas} className="mapCanvas">
@@ -268,7 +268,6 @@ export function Diagram({ rows, workspace, inspect, children }) {
         <span>
           <Layers /> {t("map.infrastructure")}
         </span>
-        <span>{t("map.resourceDependency")}</span>
         {edges.some((e) => e.soft) && (
           <span>
             <span className="softSample" />

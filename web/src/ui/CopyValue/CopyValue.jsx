@@ -9,12 +9,14 @@ import "./CopyValue.css";
 
 export function CopyValue({
   value,
+  children,
+  framed = false,
   label = t("common.copy"),
   fallback = label,
 }) {
   const { copy, result } = useClipboard(value);
   return (
-    <div className="copyValue">
+    <div className={framed ? "copyValue framed" : "copyValue"}>
       {result?.ok === false ? (
         <label>
           {fallback}
@@ -26,7 +28,7 @@ export function CopyValue({
           />
         </label>
       ) : (
-        <code>{value}</code>
+        <code>{children ?? value}</code>
       )}
       <button
         type="button"

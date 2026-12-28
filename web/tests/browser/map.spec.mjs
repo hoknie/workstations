@@ -693,6 +693,9 @@ for (const width of [532, 680, 681, 1280]) {
       await card(page, "api").click();
       const panel = page.locator(".mapInspector");
       await expect(panel).toBeVisible();
+      const actions = panel.locator(".buttons");
+      await expect(actions.locator("button.logs")).toBeVisible();
+      await expect(actions).toHaveText("");
       expect(await bounds()).toEqual(before);
       const box = await panel.boundingBox(),
         frame = await canvas(page).boundingBox();

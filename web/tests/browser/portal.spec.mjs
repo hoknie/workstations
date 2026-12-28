@@ -103,6 +103,15 @@ async function portalFixture(
   }
 }
 
+test("Portal serves the issues page on direct navigation", async ({ page }) =>
+  portalFixture(page, async () => {
+    await page.goto(new URL("/issues", page.url()).href);
+    await expect(
+      page.getByRole("heading", { name: "Attention needed" }),
+    ).toBeVisible();
+    await expect(page.getByText("No issues detected")).toBeVisible();
+  }));
+
 test("Portal isolates matching workspace names, filters, deep links and expired sessions", async ({
   page,
 }) =>
@@ -807,7 +816,7 @@ test("Portal keeps icons, anchors workspace actions and adapts settings to table
     await expect(page.locator(".pt-options .languageField")).toBeVisible();
   }));
 
-test("Portal map fills the viewport and scrolls expanded filters independently", async ({
+test("Portal map preserves a usable height and scrolls expanded filters independently", async ({
   page,
 }) =>
   portalFixture(page, async () => {
@@ -819,6 +828,7 @@ test("Portal map fills the viewport and scrolls expanded filters independently",
     for (const [width, height] of [
       [794, 854],
       [390, 780],
+      [532, 505],
       [1440, 430],
       [1920, 1440],
     ]) {
@@ -838,6 +848,14 @@ test("Portal map fills the viewport and scrolls expanded filters independently",
       await expect
         .poll(() => canvas.evaluate((el) => el.clientHeight))
         .toBeGreaterThan(height * 0.35);
+      if (height <= 505) {
+        const frame = await canvas.boundingBox();
+        expect(frame.height).toBeGreaterThanOrEqual(360);
+        await canvas.scrollIntoViewIfNeeded();
+        await expect(canvas).toBeInViewport({ ratio: 0.99 });
+        await page.evaluate(() => globalThis.scrollTo(0, 0));
+        continue;
+      }
       const layout = await page.locator(".layout").boundingBox();
       expect(layout.y + layout.height).toBeCloseTo(height, 0);
       const legend = await page.locator(".mapLegend").boundingBox();

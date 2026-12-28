@@ -177,6 +177,10 @@ test("identity, tags, endpoints, controls and variable sources", async ({
   const { page, frames } = await stack.open();
   await detail(page, "api");
   await expect(page.locator(".identity")).toContainText("Test service");
+  await button(page, "Logs command - Backend").click();
+  await expect(page.getByRole("dialog")).toContainText("ws logs --follow");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".identity .terminalCommand")).toHaveCount(1);
   await expect(page.locator(".facts dd")).toHaveText([
     /East/,
     /Process/,

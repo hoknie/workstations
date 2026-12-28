@@ -89,7 +89,7 @@ export function Sidebar({ workspace, selection, choices }) {
               <details className="uiDisclosure" key={kind}>
                 <summary>
                   <Icon />
-                  <span>{t(title)}</span>
+                  <span title={t(title)}>{t(title)}</span>
                   <small>
                     {count ? count + " / " : ""}
                     {options[0]?.count || 0}

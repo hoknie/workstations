@@ -2,11 +2,13 @@ import React from "react";
 import { LockKeyhole, Play, RotateCw, Square, Terminal } from "lucide-react";
 
 import { ResourceAction } from "#features/resources/ResourceAction";
+import { TerminalCommands } from "#features/resources/TerminalCommands";
 
 import { t } from "#i18n";
 
 import { resourceFinished } from "#model/operation";
 import { JobStage, Op } from "#model/operations";
+import { runtimeKey, supportsRuntime } from "#model/runtime";
 import { labels, running } from "#model/status";
 import { can } from "#model/workspace";
 
@@ -65,13 +67,21 @@ export function Actions({ s, workspace, full = false }) {
   }
   return (
     <div className={full ? "controls" : "buttons"}>
+      {supportsRuntime(workspace.data, s) && (
+        <TerminalCommands
+          key={runtimeKey(workspace, s)}
+          row={s}
+          workspace={workspace}
+          full={full}
+        />
+      )}
+      {action(Op.Logs, Terminal)}
       {s.readonly && (
         <span className="locked" title={t("common.readOnly")}>
           <LockKeyhole />
           {full && t("common.readOnly")}
         </span>
       )}
-      {action(Op.Logs, Terminal)}
       {restart && action(Op.Restart, RotateCw)}
       {restart ? action(Op.Stop, Square) : action(Op.Up, Play)}
     </div>

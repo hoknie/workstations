@@ -1,6 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
 import {
-  Activity as Pulse,
   ArrowDown,
   ArrowUp,
   Box,
@@ -15,12 +14,12 @@ import {
 } from "lucide-react";
 
 import { Activity } from "#portal/Activity";
+import { Issues } from "#portal/Issues";
 import { WorkspaceCard } from "#portal/WorkspaceCard";
 
 import { t } from "#i18n";
 
 import { Tone } from "#model/appearance";
-import { pathFor } from "#model/portal";
 import { DrawerKind, PortalPage } from "#model/portalTypes";
 import { filters } from "#model/status";
 
@@ -36,7 +35,7 @@ const blockTitles = {
   [Block.Favorites]: "portal.favorites",
   [Block.Activity]: "portal.recentActivity",
 };
-export function Overview({ ctx, entries }) {
+export function Overview({ ctx, entries, showAll }) {
   const { route, me, prefs, preferences, show } = ctx;
   const issues = entries.flatMap((e) =>
     e.offline
@@ -45,6 +44,14 @@ export function Overview({ ctx, entries }) {
           .filter(filters.Problems)
           .map((s) => ({ entry: e, service: s })),
   );
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  if (showAll)
+    return (
+      <main className="pt-main">
+        <h1>{t("portal.attentionNeeded")}</h1>
+        <Issues issues={issues} entries={entries} route={route} />
+      </main>
+    );
   const stats = [
     [LayoutGrid, t("common.workspaces"), entries.length, Tone.Gray],
     [
@@ -67,6 +74,14 @@ export function Overview({ ctx, entries }) {
     ],
   ];
   const favorites = entries.filter((e) => prefs.favorites?.includes(e.id));
+  const destinations = {
+    [Block.Attention]:
+      route.page === PortalPage.Organization
+        ? "/org/" + encodeURIComponent(route.id) + "/issues"
+        : "/issues",
+    [Block.Favorites]: favorites.length ? "/favorites" : "/workspaces",
+    [Block.Activity]: "/activity",
+  };
   const blocks =
     prefs.blocks?.filter((key) => defaults.includes(key)) || defaults;
   const hidden = prefs.hidden || [];
@@ -171,7 +186,8 @@ export function Overview({ ctx, entries }) {
         blocks
           .filter((key) => !hidden.includes(key))
           .map((key) => {
-            const shut = collapsed.includes(key);
+            const empty = key === Block.Attention && !issues.length;
+            const shut = empty ? !emptyOpen : collapsed.includes(key);
             return (
               <section className="pt-section" key={key}>
                 <div className="pt-heading">
@@ -179,7 +195,9 @@ export function Overview({ ctx, entries }) {
                     className="pt-section-title"
                     aria-expanded={!shut}
                     onClick={() =>
-                      preferences({ collapsed: toggle(collapsed, key) })
+                      empty
+                        ? setEmptyOpen(!emptyOpen)
+                        : preferences({ collapsed: toggle(collapsed, key) })
                     }
                   >
                     {shut ? <ChevronDown /> : <ChevronUp />}
@@ -187,18 +205,8 @@ export function Overview({ ctx, entries }) {
                       ? t("common.workspaces")
                       : t(blockTitles[key])}
                   </button>
-                  {key !== Block.Attention && (
-                    <button
-                      onClick={() =>
-                        route.go(
-                          key === Block.Favorites
-                            ? favorites.length
-                              ? "/favorites"
-                              : "/workspaces"
-                            : "/activity",
-                        )
-                      }
-                    >
+                  {(key !== Block.Attention || issues.length > 5) && (
+                    <button onClick={() => route.go(destinations[key])}>
                       {t("portal.viewAll")}
                     </button>
                   )}
@@ -215,41 +223,11 @@ export function Overview({ ctx, entries }) {
                   ) : key === Block.Activity ? (
                     <Activity ctx={ctx} preview entries={entries} />
                   ) : (
-                    <div className="uiCard">
-                      {issues.length ? (
-                        issues.map(({ entry, service }) => (
-                          <button
-                            className="pt-row"
-                            key={JSON.stringify([entry.id, service?.name])}
-                            onClick={() =>
-                              route.go(
-                                pathFor(
-                                  entry.id,
-                                  PortalPage.Resources,
-                                  service?.name,
-                                ),
-                              )
-                            }
-                          >
-                            <i className="red" />
-                            <strong>{entry.name}</strong>
-                            <span>{service?.title || service?.name}</span>
-                            <small>
-                              {service
-                                ? t("common.problems")
-                                : t("state.offline")}
-                            </small>
-                          </button>
-                        ))
-                      ) : (
-                        <p className="pt-row">
-                          <Pulse />
-                          {entries.every((e) => e.data)
-                            ? t("portal.noIssuesDetected")
-                            : t("portal.checkingWorkspaces")}
-                        </p>
-                      )}
-                    </div>
+                    <Issues
+                      issues={issues.slice(0, 5)}
+                      entries={entries}
+                      route={route}
+                    />
                   ))}
               </section>
             );

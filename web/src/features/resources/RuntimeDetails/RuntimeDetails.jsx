@@ -1,6 +1,8 @@
 import React from "react";
 import { Check, Copy, Cpu, Layers, RefreshCw } from "lucide-react";
 
+import { CommandText } from "#features/resources/CommandText";
+
 import { Badge } from "#ui/Badge";
 
 import { useClipboard } from "#hooks/useClipboard";
@@ -39,7 +41,9 @@ export function RuntimeDetails({ workspace, row }) {
     return (
       <div className="runtimeCommand">
         <strong>{label}</strong>
-        <code>{value}</code>
+        <code>
+          <CommandText value={value} />
+        </code>
         {copyButton(label, value)}
       </div>
     );

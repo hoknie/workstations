@@ -606,6 +606,11 @@
         }
       ]
     },
+    "dockerTlsPath": {
+      "type": "string",
+      "pattern": "\\S",
+      "not": {"pattern": "[\\u0000-\\u001f\\u007f]"}
+    },
     "connection": {
       "type": "object",
       "description": "SSH connection to a remote machine.",
@@ -634,6 +639,52 @@
           "minimum": 1,
           "maximum": 65535,
           "default": 22
+        },
+        "docker": {
+          "type": "object",
+          "description": "Docker Engine endpoint for copied container commands. Does not change SSH execution.",
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "type": "string",
+              "pattern": "^(?:[a-zA-Z0-9][a-zA-Z0-9_.-]*|[a-fA-F0-9.]*:[a-fA-F0-9.]*:[a-fA-F0-9.:]*|.*\\$\\{[^{}]+\\}.*)$",
+              "description": "Docker Engine IP or DNS name without scheme or port. Defaults to the connection host."
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Docker TCP port. Defaults to 2376 with TLS and 2375 without TLS."
+            },
+            "tls": {
+              "type": "boolean",
+              "default": true,
+              "description": "Use verified TLS. Disable only on a protected network."
+            },
+            "ca_file": {
+              "description": "CA certificate path on the Docker CLI machine.",
+              "allOf": [{"$ref": "#/definitions/dockerTlsPath"}]
+            },
+            "cert_file": {
+              "description": "Client certificate path on the Docker CLI machine. Requires key_file.",
+              "allOf": [{"$ref": "#/definitions/dockerTlsPath"}]
+            },
+            "key_file": {
+              "description": "Client private key path on the Docker CLI machine. Requires cert_file.",
+              "allOf": [{"$ref": "#/definitions/dockerTlsPath"}]
+            }
+          },
+          "dependencies": {
+            "cert_file": ["key_file"],
+            "key_file": ["cert_file"]
+          },
+          "if": {
+            "required": ["tls"],
+            "properties": {"tls": {"const": false}}
+          },
+          "then": {
+            "properties": {"ca_file": false, "cert_file": false, "key_file": false}
+          }
         }
       },
       "additionalProperties": false,

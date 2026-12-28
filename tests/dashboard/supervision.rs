@@ -45,12 +45,14 @@ with state.open('x') as f:
 
 #[test]
 fn shared_daemon_policy_for_dashboard_and_portal() {
-    for server in ["ui", "portal"] {
+    for (server, team) in [("ui", false), ("portal", false), ("portal", true)] {
         let project =
             Project(std::path::PathBuf::from("/tmp").join(format!("ws-{}", uuid::Uuid::new_v4())));
         let home = &project.0;
         fs::create_dir(home).unwrap();
-        fs::write(home.join("workspace.yaml"),"version: 1\nscopes:\n  default: local\n  registry:\n    local: {type: local}\nservices:\n  api: {control: {command: demo}}\n").unwrap();
+        if server == "ui" {
+            fs::write(home.join("workspace.yaml"),"version: 1\nscopes:\n  default: local\n  registry:\n    local: {type: local}\nservices:\n  api: {control: {command: demo}}\n").unwrap();
+        }
         for name in ["launchctl", "systemctl", "systemd-run"] {
             let path = home.join(name);
             fs::write(&path, MANAGER).unwrap();
@@ -65,6 +67,7 @@ fn shared_daemon_policy_for_dashboard_and_portal() {
                 .env_remove("WS_PORTAL_KEY")
                 .env_remove("WS_PORTAL_KEY_FILE")
                 .args([server, "--port", "0"])
+                .args(team.then_some("--team"))
                 .args(args.split_whitespace())
                 .output()
                 .unwrap()
@@ -81,6 +84,14 @@ fn shared_daemon_policy_for_dashboard_and_portal() {
         let status = || {
             serde_json::from_slice::<serde_json::Value>(&ok("daemon status --json").stdout).unwrap()
         };
+        if server == "portal" {
+            assert!(
+                !run("catalog workspace add missing.yaml --name Missing")
+                    .status
+                    .success()
+            );
+            assert!(!home.join("workspace.yaml").exists());
+        }
         assert!(!run("daemon start --foreground").status.success());
         assert!(!run("daemon stop --foreground").status.success());
         assert!(!run("daemon start").status.success());
