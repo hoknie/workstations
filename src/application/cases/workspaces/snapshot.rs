@@ -1,7 +1,12 @@
 mod check;
+mod event;
+mod event_queue;
+mod flight;
 mod health_cache;
 mod health_updates;
+mod hosts;
 mod probe_key;
+mod stream;
 use super::session::Session;
 use infrastructure::{environment::expand, progress, runtime::DockerSnapshot};
 use serde_json::{Value, json};
@@ -15,6 +20,16 @@ use workspaces::{Health, ResourceState};
 use workspaces::{Resource, fields, strings, text};
 
 impl<'a> Session<'a> {
+    pub(super) fn task_operations(&self, status: &mut Value) {
+        for row in status["services"].as_array_mut().into_iter().flatten() {
+            if let Ok(r) = self.env.ws.get(text(&row["name"])) {
+                let tasks = &r.placement.control["actions"];
+                for task in row["actions"].as_array_mut().into_iter().flatten() {
+                    task["operation"] = tasks[text(&task["id"])]["operation"].clone();
+                }
+            }
+        }
+    }
     pub(super) fn status(&self, profile: &str, probe: bool, defer: bool) -> Value {
         let ws = self.env.ws;
         let doc = self.env.doc;
@@ -82,17 +97,30 @@ impl<'a> Session<'a> {
                 .map(|r| self.row(r, publishing, snapshot.as_ref(), defer))
                 .collect();
         }
-        let resources = resources.collect::<Vec<_>>();
-        let mut rows = vec![Value::Null; resources.len()];
-        // Reserve the output slot before probing. Dependency resolution uses workspace order.
-        let jobs = Mutex::new(resources.iter().copied().zip(rows.iter_mut()));
+        // Legacy complete responses still parallelize blocking HTTP/TCP probes.
+        let groups = if defer {
+            self.groups(publishing)
+        } else {
+            resources
+                .clone()
+                .enumerate()
+                .map(|item| vec![item])
+                .collect()
+        };
+        let count = groups.len();
+        let mut rows = vec![Value::Null; resources.count()];
+        let jobs = Mutex::new(groups.into_iter());
+        let output = Mutex::new(&mut rows);
         let worker = || loop {
             let job = jobs.lock().unwrap().next();
-            let Some((resource, slot)) = job else { break };
-            *slot = self.row(resource, publishing, snapshot.as_ref(), defer);
+            let Some(group) = job else { break };
+            for (index, resource) in group {
+                let row = self.row(resource, publishing, snapshot.as_ref(), defer);
+                output.lock().unwrap()[index] = row;
+            }
         };
         thread::scope(|scope| {
-            for _ in 1..resources.len().min(MAX_PROBES) {
+            for _ in 1..count.min(MAX_PROBES) {
                 if thread::Builder::new()
                     .spawn_scoped(scope, progress::inherit(worker))
                     .is_err()

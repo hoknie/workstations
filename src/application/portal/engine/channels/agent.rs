@@ -134,11 +134,31 @@ where
 fn reply(entry: Value, packet: Value) -> Value {
     let q = &packet["command"];
     let result = match text(&q["action"]).parse() {
-        Ok(read @ (Op::Describe | Op::Layout | Op::Status)) => local::read(&entry, read),
+        Ok(Op::Status) => background_status(entry),
+        Ok(read @ (Op::Describe | Op::Layout)) => local::read(&entry, read),
         _ => local::perform(&entry, q),
     };
     match result {
         Ok(data) => json!({"request":packet["request"],"ok":true,"data":data}),
         Err(_) => json!({"request":packet["request"],"ok":false}),
     }
+}
+
+// The reverse link accepts one reply per request. Reply once all host states
+// are available and allow the health cache to finish independently.
+fn background_status(entry: Value) -> Result<Value> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::Builder::new().spawn(progress::inherit(move || {
+        let result = local::read_with_updates(
+            &entry,
+            Op::Status,
+            Some(&|data| {
+                if workspaces::items(&data["services"]).all(|s| s["host_pending"].is_null()) {
+                    let _ = tx.try_send(Ok(data));
+                }
+            }),
+        );
+        let _ = tx.try_send(result);
+    }))?;
+    rx.recv()?
 }

@@ -224,6 +224,7 @@ pub(crate) fn execute_locked(
         return Ok(report.finish());
     }
     let peers = if !probe
+        || partial.is_some()
         || peer.is_some()
         || station.preview
         || matches!(
@@ -277,21 +278,15 @@ pub(crate) fn execute_locked(
         return context.variables(ws.get(&names[0])?, task);
     }
     if action == Op::Inspect {
-        return context.publication(probe);
+        return context.publication(probe, partial);
     }
     if matches!(action, Op::Bind | Op::Status) {
-        let mut status = context.status(profile, probe, partial.is_some());
-        if observing && startable.is_some() {
-            for row in status["services"].as_array_mut().into_iter().flatten() {
-                let r = ws.get(text(&row["name"]))?;
-                let tasks = &r.placement.control["actions"];
-                for task in row["actions"].as_array_mut().into_iter().flatten() {
-                    task["operation"] = tasks[text(&task["id"])]["operation"].clone();
-                }
-            }
-        }
         if let Some(send) = partial {
-            context.health_updates(&mut status, send);
+            return Ok(context.stream(profile, send, startable.is_some()));
+        }
+        let mut status = context.status(profile, probe, false);
+        if observing && startable.is_some() {
+            context.task_operations(&mut status);
         }
         return Ok(status);
     }

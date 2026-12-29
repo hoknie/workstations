@@ -1,4 +1,5 @@
 use super::request::PeerRequest;
+use super::snapshot_mode::Snapshot;
 use crate::environment::{ContextEnv, expand};
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -14,6 +15,23 @@ pub(super) fn fetch(
     scope: &str,
     request: Option<PeerRequest<'_>>,
 ) -> Result<Value> {
+    request_snapshot(
+        env,
+        scope,
+        request.map_or(Snapshot::Full, Snapshot::Command),
+    )
+}
+
+pub(super) fn states(env: &ContextEnv<'_>, scope: &str) -> Result<Value> {
+    request_snapshot(env, scope, Snapshot::Background)
+}
+
+fn request_snapshot(env: &ContextEnv<'_>, scope: &str, mode: Snapshot<'_>) -> Result<Value> {
+    let background = matches!(mode, Snapshot::Background);
+    let request = match mode {
+        Snapshot::Command(r) => Some(r),
+        _ => None,
+    };
     let vars = env.global()?;
     let location = &env.doc["scopes"]["registry"][scope];
     let token = expand(text(&location["api_key"]), &vars)?;
@@ -35,6 +53,9 @@ pub(super) fn fetch(
     let url = format!("{}/api/v1/{endpoint}", base.trim_end_matches('/'));
     let mut curl = Command::new("curl");
     curl.arg("-q");
+    if background {
+        curl.args(["--header", "X-Workstation-States: 1"]);
+    }
     if let Some(path) = location["ca_file"].as_str() {
         let cert = env.root.join(expand(path, &vars)?);
         ensure!(cert.is_file(), Diagnostic::peer_ca_missing());

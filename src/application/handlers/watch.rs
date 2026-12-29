@@ -15,13 +15,14 @@ impl App {
         let logs = input.action == Op::Logs;
         // Subscribe before reading so a save during a probe also triggers a refresh.
         let mut bindings = self.live.watch_bindings();
-        let mut last = None;
+        let mut last: Option<Value> = None;
         let (health, mut updates) = mpsc::channel(8);
         let mut first = true;
         loop {
             // A reconnect can start while the peer key is invalid. Keep the log
             // watch alive and revalidate each request until access returns.
-            let result = if first || logs {
+            let result = if logs || input.action == Op::Layout || (first && input.profile.is_some())
+            {
                 dispatch(self.clone(), input.clone(), None).await
             } else {
                 let app = self.clone();
@@ -53,7 +54,7 @@ impl App {
                 let _ = out.send(response(SocketEvent::Result, &id, result)).await;
                 break;
             }
-            let update = response(
+            let mut update = response(
                 if logs {
                     SocketEvent::Logs
                 } else {
@@ -62,6 +63,9 @@ impl App {
                 &id,
                 result,
             );
+            if !logs && let Some(previous) = &last {
+                Self::retain_pending(&mut update["data"], &previous["data"]);
+            }
             if last.as_ref() != Some(&update) {
                 let mut frame = update.clone();
                 if first {
@@ -93,7 +97,7 @@ impl App {
                     _ = bindings.changed() => break,
                     Some(update) = updates.recv() => {
                         if let Some(frame) = &mut last
-                            && Self::merge_health(&mut frame["data"],&update)
+                            && Self::merge_updates(&mut frame["data"],&update)
                             && out.send(frame.clone()).await.is_err()
                         {
                             return;
@@ -104,28 +108,62 @@ impl App {
         }
     }
 
-    fn merge_health(current: &mut Value, update: &Value) -> bool {
+    fn retain_pending(current: &mut Value, previous: &Value) {
+        if previous["profile"] != current["profile"] {
+            return;
+        }
+        for row in current["services"].as_array_mut().into_iter().flatten() {
+            if row["host_pending"].is_string()
+                && let Some(old) = workspaces::items(&previous["services"]).find(|r| {
+                    r["name"] == row["name"]
+                        && r["control"] == row["control"]
+                        && r["scope"] == row["scope"]
+                })
+            {
+                for field in ["state", "health", "health_id", "health_pending"] {
+                    if !old[field].is_null() {
+                        row[field] = old[field].clone();
+                    }
+                }
+            }
+        }
+    }
+    fn merge_updates(current: &mut Value, update: &Value) -> bool {
         if current["profile"] != update["profile"] {
             return false;
         }
         let Some(rows) = current["services"].as_array_mut() else {
             return false;
         };
+        let incoming = workspaces::items(&update["services"])
+            .map(|r| (workspaces::text(&r["name"]), r))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        let id = |r: &Value| r.get("host_pending").or_else(|| r.get("host_id")).cloned();
+        let same = rows.iter().all(|r| {
+            incoming
+                .get(workspaces::text(&r["name"]))
+                .is_some_and(|n| id(r) == id(n))
+        });
         let mut changed = false;
         for row in rows {
-            if row["health_pending"] != true {
+            let Some(&fresh) = incoming.get(workspaces::text(&row["name"])) else {
                 continue;
-            }
-            if let Some(fresh) = workspaces::items(&update["services"]).find(|r| {
-                r["name"] == row["name"]
-                    && r["health_id"].is_string()
-                    && r["health_id"] == row["health_id"]
-                    && r["health_pending"] != true
-                    && r["state"] == row["state"]
-            }) {
+            };
+            if row["host_pending"].is_string() && row["host_pending"] == fresh["host_id"] {
+                *row = fresh.clone();
+                changed = true;
+            } else if row["health_pending"] == true
+                && fresh["health_id"].is_string()
+                && row["health_id"] == fresh["health_id"]
+                && fresh["health_pending"] != true
+                && row["state"] == fresh["state"]
+            {
                 row["health"] = fresh["health"].clone();
                 row.as_object_mut().unwrap().remove("health_pending");
                 changed = true;
+            }
+            if same {
+                row["pending_dependencies"] = fresh["pending_dependencies"].clone();
             }
         }
         changed

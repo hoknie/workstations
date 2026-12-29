@@ -263,3 +263,28 @@ test("Only results for the current probe can update a newer snapshot", async () 
   assert.equal(merged.services[0].health, "healthy");
   assert.equal(merged.services[0].health_pending, false);
 });
+
+test("slow host updates do not replace a newer fast host during overlapping polls", async () => {
+  const { retainPending, mergeHealth } = await import("#api/statusCycle");
+  const old = {
+    services: [
+      { name: "slow", state: "running" },
+      { name: "fast", state: "stopped" },
+    ],
+  };
+  const fast = { name: "fast", host_id: "new", state: "running" };
+  const current = retainPending(old, {
+    services: [{ name: "slow", host_pending: "p", state: "unreported" }, fast],
+  });
+  assert.equal(current.services[0].state, "running");
+  const late = {
+    services: [
+      { name: "slow", host_id: "p", state: "stopped" },
+      { name: "fast", host_id: "old", state: "stopped" },
+    ],
+  };
+  const merged = mergeHealth(current, late);
+  assert.equal(merged.services[0].state, "stopped");
+  assert.equal(merged.services[1].state, "running");
+  assert.equal(mergeHealth(merged, late), merged);
+});

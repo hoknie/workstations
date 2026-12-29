@@ -9,7 +9,7 @@ use workspaces::{Resource, fields, items, text};
 
 use super::transport::fetch;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct PeerSnapshot {
     pub resources: BTreeMap<String, Value>,
     pub errors: BTreeMap<String, Diagnostic>,
@@ -17,15 +17,23 @@ pub struct PeerSnapshot {
 
 impl PeerSnapshot {
     pub fn collect(env: &ContextEnv<'_>, names: &[String]) -> Self {
+        Self::read(env, names, false)
+    }
+
+    pub fn read(env: &ContextEnv<'_>, names: &[String], background: bool) -> Self {
         let mut result = Self::default();
         let mut scopes = BTreeMap::new();
         for name in names {
             let Some(r) = env.ws.resources.get(name).filter(|r| r.placement.remote) else {
                 continue;
             };
-            let data = scopes
-                .entry(&r.placement.scope)
-                .or_insert_with(|| fetch(env, &r.placement.scope, None));
+            let data = scopes.entry(&r.placement.scope).or_insert_with(|| {
+                if background {
+                    super::transport::states(env, &r.placement.scope)
+                } else {
+                    fetch(env, &r.placement.scope, None)
+                }
+            });
             match data {
                 Ok(value) => {
                     if let Some(row) = items(&value["services"]).find(|row| {

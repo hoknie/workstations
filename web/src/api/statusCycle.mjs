@@ -1,5 +1,4 @@
-// Release the status timer on the first frame. The rest of the stream only
-// owns health results, never the workspace state or the next polling slot.
+// The first host releases the timer. Later frames may only complete matching jobs.
 export function readStates(read, accept, health) {
   return new Promise((resolve, reject) => {
     let received = false;
@@ -10,25 +9,66 @@ export function readStates(read, accept, health) {
         health(data);
         return;
       }
-      accept(data);
+      const accepted = accept(data);
       received = true;
-      resolve(data);
+      resolve(accepted ?? data);
     }
     read(frame).then(frame).catch(reject);
   });
 }
 
+export function retainPending(current, data) {
+  if (!current || current.profile !== data.profile) return data;
+  const previous = new Map(current.services.map((row) => [row.name, row]));
+  const services = data.services.map((row) => {
+    const old = previous.get(row.name);
+    if (
+      !row.host_pending ||
+      !old ||
+      old.scope !== row.scope ||
+      old.control !== row.control
+    )
+      return row;
+    return {
+      ...row,
+      state: old.state,
+      health: old.health,
+      health_id: old.health_id,
+      health_pending: old.health_pending,
+    };
+  });
+  return { ...data, services };
+}
+
 export function mergeHealth(current, incoming) {
   if (!current || current.profile !== incoming.profile) return current;
-  const completed = new Map(
-    incoming.services
-      .filter((row) => row.health_id && !row.health_pending)
-      .map((row) => [row.health_id, row]),
-  );
+  const byName = new Map(incoming.services.map((row) => [row.name, row]));
   let changed = false;
+  const sameCycle = current.services.every((row) => {
+    const result = byName.get(row.name);
+    return (
+      result &&
+      (row.host_pending || row.host_id) ===
+        (result.host_pending || result.host_id)
+    );
+  });
   const services = current.services.map((row) => {
-    const result = row.health_pending && completed.get(row.health_id);
-    if (!result || row.name !== result.name || row.state !== result.state)
+    const result = byName.get(row.name);
+    if (!result) return row;
+    if (row.host_pending && result.host_id === row.host_pending) {
+      changed = true;
+      return result;
+    }
+    if (sameCycle && result.pending_dependencies) {
+      row = { ...row, pending_dependencies: result.pending_dependencies };
+    }
+    if (
+      !row.health_pending ||
+      !row.health_id ||
+      row.health_id !== result.health_id ||
+      result.health_pending ||
+      row.state !== result.state
+    )
       return row;
     changed = true;
     return { ...row, health: result.health, health_pending: false };

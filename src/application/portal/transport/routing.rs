@@ -229,6 +229,9 @@ impl crate::portal::Portal {
             {
                 Availability::Unhealthy
             }
+            Ok(v) if workspaces::items(&v["services"]).any(|s| s["health_pending"] == true) => {
+                return result;
+            }
             Ok(_) => Availability::Online,
             Err(_) => Availability::Offline,
         };

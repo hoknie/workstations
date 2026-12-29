@@ -23,6 +23,10 @@ async fn direct_peer_negotiates_profile_and_filters_payload() -> Result<()> {
     let snapshot = get(|h: HeaderMap| async move {
         let token = &h["authorization"];
         assert_eq!(h["x-workstation-portal"], "1");
+        assert!(matches!(
+            h["x-workstation-states"].to_str().unwrap(),
+            "0" | "1"
+        ));
         let mut data = json!({"instance":"test","services":[
             {"name":"api","allowed":["logs","start","bind"],"variables":{"KEY":"never"}}
         ]});

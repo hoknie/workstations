@@ -31,6 +31,14 @@ impl Portal {
             http.get(client::endpoint(root, "/api/v1/snapshot")?)
                 .header("x-workstation-layout", if layout { "1" } else { "0" })
                 .header("x-workstation-portal", "1")
+                .header(
+                    "x-workstation-states",
+                    if q["action"] == Op::Status.as_ref() {
+                        "1"
+                    } else {
+                        "0"
+                    },
+                )
                 .bearer_auth(&token)
                 .send()
                 .await?,
@@ -54,7 +62,7 @@ impl Portal {
                 }
             }
             rows.push(json!({"name":name,"title":name,"state":text(&row["state"]),"kind":text(&row["kind"]),
-            "health":text(&row["health"]),"endpoints":endpoints,"allowed":allowed,"actions":[],
+            "health":text(&row["health"]),"health_pending":row["health_pending"]==true,"endpoints":endpoints,"allowed":allowed,"actions":[],
             "control":workspaces::ControlMethod::API,"scope":"peer","controls":[],"readonly":!allowed.iter().any(|v|*v!=Op::Logs.as_ref()),
             "tags":[],"ports":[],"urls":[],"links":[],"dependencies":[],"pending_dependencies":[],"stack_start":false}));
         }

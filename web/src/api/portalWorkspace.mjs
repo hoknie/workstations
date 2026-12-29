@@ -12,7 +12,7 @@ import {
 import { PortalPage, Risk } from "#model/portalTypes";
 
 import { portalLogs } from "./portalLogs.mjs";
-import { mergeHealth, readStates } from "./statusCycle.mjs";
+import { mergeHealth, readStates, retainPending } from "./statusCycle.mjs";
 
 // This transport belongs to one viewer and one workspace for its entire lifetime.
 // It translates the dashboard's request contract without sharing a manager key.
@@ -79,8 +79,9 @@ export function workspaceTransport({
           (onSnapshot) =>
             api(root, undefined, { signal, passive: true, onSnapshot }),
           (snapshot) => {
-            latest = snapshot;
+            latest = retainPending(latest, snapshot);
             profile = snapshot.profile;
+            return latest;
           },
           (update) => {
             const merged = mergeHealth(latest, update);

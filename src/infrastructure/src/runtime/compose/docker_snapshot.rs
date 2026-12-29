@@ -8,7 +8,7 @@ use workspaces::strings;
 type Services = BTreeMap<String, BTreeMap<String, Vec<Value>>>;
 type Lookup = Arc<OnceLock<Option<Services>>>;
 
-// One cache per observation, never shared between viewers or polling cycles.
+// One cache per in-flight observation. Only overlapping readers can share it.
 #[derive(Default)]
 pub struct DockerSnapshot {
     endpoints: Mutex<BTreeMap<Vec<Option<String>>, Lookup>>,
@@ -27,6 +27,26 @@ impl DockerSnapshot {
         {
             return None;
         }
+        let key = Self::endpoint(rt);
+        let lookup = self
+            .endpoints
+            .lock()
+            .unwrap()
+            .entry(key)
+            .or_default()
+            .clone();
+        let projects = lookup.get_or_init(|| Self::load(rt).ok()).as_ref()?;
+        let services = projects.get(&project);
+        let mut rows = Vec::new();
+        for name in strings(&control["services"]) {
+            if let Some(containers) = services.and_then(|s| s.get(name)) {
+                rows.extend_from_slice(containers);
+            }
+        }
+        Some(rows)
+    }
+
+    pub fn endpoint(rt: &Runtime<'_>) -> Vec<Option<String>> {
         let mut key = vec![
             rt.env
                 .ssh
@@ -47,22 +67,7 @@ impl DockerSnapshot {
         ] {
             key.push(rt.env.child.get(k).cloned());
         }
-        let lookup = self
-            .endpoints
-            .lock()
-            .unwrap()
-            .entry(key)
-            .or_default()
-            .clone();
-        let projects = lookup.get_or_init(|| Self::load(rt).ok()).as_ref()?;
-        let services = projects.get(&project);
-        let mut rows = Vec::new();
-        for name in strings(&control["services"]) {
-            if let Some(containers) = services.and_then(|s| s.get(name)) {
-                rows.extend_from_slice(containers);
-            }
-        }
-        Some(rows)
+        key
     }
 
     fn load(rt: &Runtime<'_>) -> Result<Services> {

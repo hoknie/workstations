@@ -62,32 +62,38 @@ pub(crate) async fn snapshot(
     } else {
         None
     };
-    let mut result = read(
-        &app,
-        Input {
-            action: if negotiated
-                && headers
+    let states = headers
+        .get("x-workstation-states")
+        .is_some_and(|v| v == "1");
+    let mut result = if states {
+        background_states(&app, profile.as_deref()).await
+    } else {
+        read(
+            &app,
+            Input {
+                action: if headers
                     .get("x-workstation-layout")
                     .is_some_and(|v| v == "1")
-            {
-                Op::InspectLayout
-            } else {
-                Op::Inspect
+                {
+                    Op::InspectLayout
+                } else {
+                    Op::Inspect
+                },
+                names: vec![],
+                force: false,
+                no_deps: false,
+                profile: profile.clone(),
+                next_profile: None,
+                task: None,
+                token_name: None,
+                grants: None,
+                ttl_seconds: None,
+                log_offset: 0,
+                binding: None,
             },
-            names: vec![],
-            force: false,
-            no_deps: false,
-            profile: profile.clone(),
-            next_profile: None,
-            task: None,
-            token_name: None,
-            grants: None,
-            ttl_seconds: None,
-            log_offset: 0,
-            binding: None,
-        },
-    )
-    .await;
+        )
+        .await
+    };
     if let (Ok(data), Some(profile)) = (&mut result, profile) {
         data["portal"] = serde_json::json!({
             "protocol":1, "version":env!("CARGO_PKG_VERSION"), "profile":profile,
@@ -139,4 +145,35 @@ fn respond(result: Result<Value>) -> Response {
             error(status, diagnostic)
         }
     }
+}
+
+// Return the first state snapshot. The blocking task finishes health probes
+// into the per-workspace cache, without retaining an HTTP connection.
+async fn background_states(app: &App, profile: Option<&str>) -> Result<Value> {
+    use crate::cases::workspaces::{Access, WorkspaceCommand, execute_locked};
+    let mut station = app.station.lock().await.clone();
+    let profile = profile.unwrap_or(&station.profile).to_owned();
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+    tokio::task::spawn_blocking(move || {
+        let result = execute_locked(
+            &mut station,
+            WorkspaceCommand {
+                profile: &profile,
+                operation: Op::Inspect,
+                names: &[],
+                task: None,
+                log_offset: 0,
+            },
+            Access::Watch {
+                partial: &|data| {
+                    let _ = tx.try_send(Ok(data));
+                },
+                permitted: None,
+            },
+        );
+        let _ = tx.try_send(result);
+    });
+    rx.recv()
+        .await
+        .ok_or_else(|| Diagnostic::peer_unavailable())?
 }

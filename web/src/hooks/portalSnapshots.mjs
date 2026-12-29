@@ -7,7 +7,7 @@ import {
   syncOffline,
 } from "#model/portal";
 
-import { mergeHealth, readStates } from "#api/statusCycle";
+import { mergeHealth, readStates, retainPending } from "#api/statusCycle";
 
 export function portalSnapshots({ me, prefsRef, read, signal, update }) {
   let entries = [];
@@ -71,6 +71,7 @@ export function portalSnapshots({ me, prefsRef, read, signal, update }) {
         if (signal.aborted || known.get(entry.id) !== record) return;
         if (!Array.isArray(data?.services)) throw Error();
         const updated = layout ? undefined : Math.floor(Date.now() / 1000);
+        if (!layout) data = retainPending(record.value?.data, data);
         record.value = { data, updated };
         if (!layout) saveSnapshot(entry, record.value);
       };
