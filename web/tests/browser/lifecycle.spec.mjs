@@ -167,6 +167,10 @@ test("@golden decline shutdown, disable empty actions and start again from the o
   await verify(stack, pages, automatic, starts);
   const original = automatic.map(stack.pids);
   await stop(a, false);
+  // Reproduce the pointer landing on a dependency trigger when Cancel disappears.
+  const dependencies = a.locator('[data-resource="beta"] .deps');
+  await dependencies.hover();
+  await expect(dependencies).toHaveAttribute("aria-expanded", "true");
   await expect(dialog(a)).toHaveCount(0);
   await verify(stack, pages, automatic, starts);
   await stop(a);

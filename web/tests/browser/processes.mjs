@@ -93,7 +93,8 @@ ${names
       ),
   });
 }
-const dialog = (page) => page.getByRole("dialog");
+// Dependency previews also have role="dialog" but never open a modal.
+const dialog = (page) => page.locator("dialog:modal");
 const cancel = (page) => dialog(page).locator(".cancelJob");
 const phase = (page, status) =>
   expect(dialog(page).locator(".phase")).toHaveText(status);
