@@ -12,6 +12,7 @@ import {
 import { PortalPage, Risk } from "#model/portalTypes";
 
 import { portalLogs } from "./portalLogs.mjs";
+import { mergeHealth, readStates } from "./statusCycle.mjs";
 
 // This transport belongs to one viewer and one workspace for its entire lifetime.
 // It translates the dashboard's request contract without sharing a manager key.
@@ -42,7 +43,7 @@ export function workspaceTransport({
   function connect(_, receive) {
     const controller = new AbortController();
     const { signal } = controller;
-    let profile, lastId;
+    let profile, lastId, latest;
     const send = (event) => {
       if (!signal.aborted && current()) receive(event);
     };
@@ -74,8 +75,18 @@ export function workspaceTransport({
           profile === undefined ||
           fields.profile === profile)
       ) {
-        const data = await api(root, undefined, { signal, passive: true });
-        profile = data.profile;
+        const data = await readStates(
+          (onSnapshot) =>
+            api(root, undefined, { signal, passive: true, onSnapshot }),
+          (snapshot) => {
+            latest = snapshot;
+            profile = snapshot.profile;
+          },
+          (update) => {
+            const merged = mergeHealth(latest, update);
+            if (merged !== latest) showSnapshot(merged);
+          },
+        );
         return { ...data, portalScope: scope };
       }
       if (action === Op.Unwatch || action === Op.Logs)
@@ -204,11 +215,13 @@ export function workspaceTransport({
       }
       return job.result || { output: job.output };
     };
-    const unsubscribe = observe((data) => {
+    function showSnapshot(data) {
       if (!data) return;
+      latest = data;
       profile = data.profile;
       send({ type: SocketEvent.Status, data: { ...data, portalScope: scope } });
-    });
+    }
+    const unsubscribe = observe(showSnapshot);
     queueMicrotask(() => send({ type: SocketEvent.Ready, activity: [] }));
     return {
       request,

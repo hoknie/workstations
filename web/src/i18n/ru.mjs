@@ -807,6 +807,7 @@ export default {
   "state.stopping": "Остановка",
   "state.unavailable": "Недоступен",
   "state.unhealthy": "Сбой проверки",
+  "state.unreported": "Нет статуса",
   "state.unknown": "Нет данных",
   "state.waiting": "Ожидание готовности",
 };

@@ -246,3 +246,34 @@ for (const [width, height] of [
     await details.click();
     await expect(page.locator(".detailPage h1")).toHaveText("Database");
   });
+
+test("Workspace renders while the immediate first background poll is pending", async ({
+  page,
+}) => {
+  const reads = [];
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  const errors = await open(page, "/w/a/resources", (key, request) => {
+    if (key !== "/workspaces/a") return;
+    const path = new URL(request.url()).pathname;
+    reads.push(path);
+    if (path.endsWith("/layout"))
+      return {
+        json: { ...data, services: [{ ...service, state: "unreported" }] },
+      };
+    return pending.then(() => ({ json: data }));
+  });
+  await expect(
+    page.getByText("No status", { exact: true }).first(),
+  ).toBeVisible();
+  await expect.poll(() => reads.length, { timeout: 1200 }).toBe(2);
+  expect(reads[0]).toBe("/api/portal/workspaces/a/layout");
+  release();
+  await expect(
+    page.getByText("Running", { exact: true }).first(),
+  ).toBeVisible();
+  expect(reads[1]).toBe("/api/portal/workspaces/a");
+  expect(errors).toEqual([]);
+});

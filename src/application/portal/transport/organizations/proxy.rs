@@ -23,7 +23,7 @@ impl Caller<'_> {
                 && valid_id(id)
                 && matches!(
                     suffix,
-                    "" | "/query" | "/operations" | "/approve" | "/cancel"
+                    "" | "/layout" | "/query" | "/operations" | "/approve" | "/cancel"
                 ),
             "invalid selector"
         );

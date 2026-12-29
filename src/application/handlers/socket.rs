@@ -109,8 +109,8 @@ async fn connection(mut socket: WebSocket, app: App, resume: Option<String>) -> 
                         Ok(input)=>{
                             let tx=out.clone();
                             let state=app.clone();
-                            if input.action==Op::Status || (input.action==Op::Logs && input.log_offset==0){
-                                let slot=if input.action==Op::Status {&mut status} else {&mut logs};
+                            if matches!(input.action,Op::Status | Op::Layout) || (input.action==Op::Logs && input.log_offset==0){
+                                let slot=if matches!(input.action,Op::Status | Op::Layout) {&mut status} else {&mut logs};
                                 if let Some(job)=slot.replace(jobs.spawn(state.watch(input,id,tx))){job.abort();}
                             }else{
                                 jobs.spawn(async move{

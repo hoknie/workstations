@@ -817,6 +817,7 @@ export default {
   "state.stopping": "Deteniendo",
   "state.unavailable": "No disponible",
   "state.unhealthy": "Comprobación fallida",
+  "state.unreported": "Sin estado",
   "state.unknown": "Desconocido",
   "state.waiting": "Esperando disponibilidad",
 };

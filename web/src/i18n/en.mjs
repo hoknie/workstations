@@ -793,6 +793,7 @@ export default {
   "state.stopping": "Stopping",
   "state.unavailable": "Unavailable",
   "state.unhealthy": "Health check failed",
+  "state.unreported": "No status",
   "state.unknown": "Unknown",
   "state.waiting": "Waiting for readiness",
 };

@@ -134,7 +134,7 @@ where
 fn reply(entry: Value, packet: Value) -> Value {
     let q = &packet["command"];
     let result = match text(&q["action"]).parse() {
-        Ok(read @ (Op::Describe | Op::Status)) => local::read(&entry, read),
+        Ok(read @ (Op::Describe | Op::Layout | Op::Status)) => local::read(&entry, read),
         _ => local::perform(&entry, q),
     };
     match result {

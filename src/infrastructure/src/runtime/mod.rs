@@ -1,4 +1,5 @@
 mod compose;
+pub use compose::docker_snapshot::DockerSnapshot;
 mod details;
 mod execution;
 mod health;

@@ -34,6 +34,8 @@ pub enum Operation {
     Runtime,
     Inspect,
     Observe,
+    Layout,
+    InspectLayout,
     Admin,
     Portal,
     Describe,
@@ -54,6 +56,8 @@ impl Operation {
         matches!(
             self,
             Self::Observe
+                | Self::Layout
+                | Self::InspectLayout
                 | Self::Logs
                 | Self::Inspect
                 | Self::Placement

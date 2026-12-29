@@ -7,6 +7,8 @@ import {
   syncOffline,
 } from "#model/portal";
 
+import { mergeHealth, readStates } from "#api/statusCycle";
+
 export function portalSnapshots({ me, prefsRef, read, signal, update }) {
   let entries = [];
   const known = new Map();
@@ -63,18 +65,41 @@ export function portalSnapshots({ me, prefsRef, read, signal, update }) {
     if (record.running) return;
     record.running = true;
     try {
-      const data = await read("/workspaces/" + encodeURIComponent(entry.id));
-      if (!Array.isArray(data?.services)) throw Error();
-      const updated = Math.floor(Date.now() / 1000);
-      if (signal.aborted || known.get(entry.id) !== record) return;
-      record.value = { data, updated };
-      saveSnapshot(entry, record.value);
+      const root = "/workspaces/" + encodeURIComponent(entry.id);
+      const layout = !record.value;
+      const publish = (data) => {
+        if (signal.aborted || known.get(entry.id) !== record) return;
+        if (!Array.isArray(data?.services)) throw Error();
+        const updated = layout ? undefined : Math.floor(Date.now() / 1000);
+        record.value = { data, updated };
+        if (!layout) saveSnapshot(entry, record.value);
+      };
+      if (layout) publish(await read(root + "/layout"));
+      else
+        await readStates(
+          (frame) => read(root, frame),
+          publish,
+          (incoming) => {
+            if (
+              signal.aborted ||
+              known.get(entry.id) !== record ||
+              record.value?.offline
+            )
+              return;
+            const data = mergeHealth(record.value?.data, incoming);
+            if (!data || data === record.value.data) return;
+            record.value = { ...record.value, data };
+            saveSnapshot(entry, record.value);
+            const value = record.value;
+            update((old) => ({ ...old, [entry.id]: value }));
+          },
+        );
     } catch (e) {
       if (signal.aborted || known.get(entry.id) !== record) return;
       if ([401, 403, 404].includes(e.status)) {
         save(cacheKey(entry), null);
         record.value = null;
-      } else if (!record.value && cacheAllowed(entry)) {
+      } else if (!record.value?.updated && cacheAllowed(entry)) {
         const cached = readSaved(cacheKey(entry), null);
         if (Array.isArray(cached?.data?.services)) record.value = cached;
       }
@@ -86,7 +111,9 @@ export function portalSnapshots({ me, prefsRef, read, signal, update }) {
     } finally {
       record.running = false;
     }
-    update((old) => ({ ...old, [entry.id]: record.value }));
+    if (signal.aborted || known.get(entry.id) !== record) return;
+    const value = record.value;
+    update((old) => ({ ...old, [entry.id]: value }));
   }
 
   function reconcile(items) {

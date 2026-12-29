@@ -65,7 +65,15 @@ pub(crate) async fn snapshot(
     let mut result = read(
         &app,
         Input {
-            action: workspaces::Operation::Inspect,
+            action: if negotiated
+                && headers
+                    .get("x-workstation-layout")
+                    .is_some_and(|v| v == "1")
+            {
+                Op::InspectLayout
+            } else {
+                Op::Inspect
+            },
             names: vec![],
             force: false,
             no_deps: false,

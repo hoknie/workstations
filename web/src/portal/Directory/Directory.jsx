@@ -55,7 +55,7 @@ export function Directory({ ctx }) {
           (state === Availability.Problems
             ? e.problems
             : state === Availability.Online
-              ? !e.offline && e.data
+              ? !e.offline && e.updated
               : e.offline)),
     )
     .sort((a, b) =>
@@ -211,7 +211,11 @@ export function Directory({ ctx }) {
                         {row.offline
                           ? t("state.offline")
                           : !row.updated
-                            ? t("portal.connecting")
+                            ? t(
+                                row.data
+                                  ? "state.unreported"
+                                  : "portal.connecting",
+                              )
                             : date(row.updated)}
                       </small>
                     </summary>

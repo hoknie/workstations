@@ -61,29 +61,22 @@ impl Caller<'_> {
             (Method::DELETE, ["workspaces", id, "agent"]) => {
                 engine::managed::disconnect(p, a, id).await
             }
+            (Method::GET, ["workspaces", id, "layout"]) => {
+                if id.contains('~') {
+                    return self
+                        .proxy(id, RemoteCollection::Workspaces, "/layout", None)
+                        .await;
+                }
+                let e = registry::entry(p, a, id).await?;
+                p.execute_workspace(a, &e, &json!({"action":Op::Layout}))
+                    .await
+                    .context(PortalError::WorkspaceUnavailable)
+            }
             (Method::GET, ["workspaces", id]) if id.contains('~') => {
                 self.proxy(id, RemoteCollection::Workspaces, "", None).await
             }
             (Method::GET, ["workspaces", id]) => {
-                let e = registry::entry(p, a, id).await?;
-                let mut result = p
-                    .execute_workspace(a, &e, &json!({"action":Op::Status}))
-                    .await;
-                if let Ok(snapshot) = &mut result {
-                    p.scheduler.lock().await.startup.project(id, snapshot);
-                }
-                let state = match &result {
-                    Ok(v)
-                        if workspaces::items(&v["services"])
-                            .any(|s| s["health"] == workspaces::Health::Unhealthy.as_ref()) =>
-                    {
-                        Availability::Unhealthy
-                    }
-                    Ok(_) => Availability::Online,
-                    Err(_) => Availability::Offline,
-                };
-                p.observe_workspace(a, id, state).await?;
-                result.context(PortalError::WorkspaceUnavailable)
+                p.workspace_status(a, id, engine::Mode::Execute(None)).await
             }
             (Method::POST, ["workspaces", id, kind @ ("query" | "operations")])
                 if id.contains('~') =>
@@ -211,5 +204,35 @@ impl Caller<'_> {
             }
             _ => anyhow::bail!(PortalError::NotFound),
         }
+    }
+}
+
+impl crate::portal::Portal {
+    pub(super) async fn workspace_status(
+        &self,
+        a: &crate::portal::Actor,
+        id: &str,
+        mode: engine::Mode,
+    ) -> Result<Value> {
+        let p = self;
+        let e = registry::entry(p, a, id).await?;
+        let mut result = p
+            .dispatch_workspace(a, &e, &json!({"action":Op::Status}), mode)
+            .await;
+        if let Ok(snapshot) = &mut result {
+            p.scheduler.lock().await.startup.project(id, snapshot);
+        }
+        let state = match &result {
+            Ok(v)
+                if workspaces::items(&v["services"])
+                    .any(|s| s["health"] == workspaces::Health::Unhealthy.as_ref()) =>
+            {
+                Availability::Unhealthy
+            }
+            Ok(_) => Availability::Online,
+            Err(_) => Availability::Offline,
+        };
+        p.observe_workspace(a, id, state).await?;
+        result.context(PortalError::WorkspaceUnavailable)
     }
 }

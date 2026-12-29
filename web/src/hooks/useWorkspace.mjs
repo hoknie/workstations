@@ -76,12 +76,16 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
     setData({ ...next, time: new Date() });
     setError("");
   }
-  async function refresh(manual = false, next = profile.current) {
+  async function refresh(
+    manual = false,
+    next = profile.current,
+    action = Op.Status,
+  ) {
     if (manual) setPending("common.refreshing");
     try {
       snapshot(
         await socket.current.request({
-          action: Op.Status,
+          action,
           names: [],
           profile: portal && !manual ? undefined : next,
         }),
@@ -148,7 +152,8 @@ export function useWorkspace(token, { restore, setChecked }, portal) {
                   }
                 : old,
             );
-          refresh(false, event.active?.profile ?? null);
+          // Portal polling already supplies the current snapshot through observe().
+          if (!portal) refresh(false, event.active?.profile ?? null, Op.Layout);
           break;
         }
         case SocketEvent.Disconnected:

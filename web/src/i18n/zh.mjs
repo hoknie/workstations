@@ -762,6 +762,7 @@ export default {
   "state.stopping": "正在停止",
   "state.unavailable": "不可用",
   "state.unhealthy": "健康检查失败",
+  "state.unreported": "暂无状态",
   "state.unknown": "未知",
   "state.waiting": "等待就绪",
 };

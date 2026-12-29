@@ -170,7 +170,7 @@ pub(in crate::handlers) async fn dispatch(
             );
             return read(&app, input).await;
         }
-        Op::Logs | Op::Placement => return read(&app, input).await,
+        Op::Layout | Op::Logs | Op::Placement => return read(&app, input).await,
         Op::Status | Op::Bind => {
             let binding = input.action == Op::Bind;
             let mut station = app.station.lock().await.clone();
@@ -229,6 +229,40 @@ pub(in crate::handlers) async fn dispatch(
             result
         })
         .await?
+    })
+    .await?
+}
+
+pub(in crate::handlers) async fn watch_status(
+    app: &App,
+    input: Input,
+    partial: impl Fn(Value) + Send + 'static,
+) -> Result<Value> {
+    use crate::cases::workspaces::{Access, execute_locked};
+    let mut station = app.station.lock().await.clone();
+    tokio::task::spawn_blocking(move || {
+        let profile = match input.profile {
+            Some(id) if id.is_empty() => {
+                workspaces::text(&station.config["default_profile"]).to_owned()
+            }
+            Some(id) => id,
+            None => station.profile.clone(),
+        };
+        let data = execute_locked(
+            &mut station,
+            WorkspaceCommand {
+                profile: &profile,
+                operation: Op::Observe,
+                names: &input.names,
+                task: input.task.as_deref(),
+                log_offset: input.log_offset,
+            },
+            Access::Watch {
+                partial: &|data| partial(super::projection::project(data, Op::Observe)),
+                permitted: None,
+            },
+        )?;
+        Ok(super::projection::project(data, Op::Observe))
     })
     .await?
 }

@@ -22,6 +22,7 @@ pub enum ResourceState {
     Absent,
     Manual,
     Unknown,
+    Unreported,
     Preview,
     Dead,
     Removing,

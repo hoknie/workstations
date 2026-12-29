@@ -50,6 +50,16 @@ async fn projected_status_and_command_scope_agree() -> Result<()> {
         json!({"kind":"tokens","action":"save","value":{"name":"automation","grants":[grant]}});
     let created = access::manage(&p, &Actor::root(), &issue).await?;
     let actor = access::authenticate(&p, created["secret"].as_str().unwrap()).await?;
+    let layout = p
+        .execute_workspace(&actor, &w, &json!({"action":"layout"}))
+        .await?;
+    assert_eq!(layout["services"].as_array().unwrap().len(), 1);
+    let initial = &layout["services"][0];
+    assert_eq!(initial["name"], "api");
+    assert_eq!(initial["state"], "unreported");
+    assert_eq!(initial["dependencies"], json!([]));
+    assert_eq!(initial["pending_dependencies"], json!([]));
+    assert_eq!(initial["launch"], Value::Null);
     let status = p
         .execute_workspace(&actor, &w, &json!({"action":"status"}))
         .await?;

@@ -28,22 +28,41 @@ pub(in crate::portal::engine) fn load(entry: &Value) -> Result<ApplicationState>
 }
 
 pub(in crate::portal::engine) fn read(path: &Value, action: Op) -> Result<Value> {
+    read_with_updates(path, action, None)
+}
+
+pub(in crate::portal::engine) fn read_with_updates(
+    path: &Value,
+    action: Op,
+    partial: Option<&dyn Fn(Value)>,
+) -> Result<Value> {
     let mut station = load(path)?;
     if action == Op::Describe {
         return describe(&station);
     }
-    ensure!(action == Op::Status, "unknown read");
+    ensure!(matches!(action, Op::Status | Op::Layout), "unknown read");
     let profile = station.profile.clone();
+    let permitted = BTreeSet::new();
     execute_locked(
         &mut station,
         WorkspaceCommand {
             profile: &profile,
-            operation: Op::Observe,
+            operation: if action == Op::Layout {
+                Op::Layout
+            } else {
+                Op::Observe
+            },
             names: &[],
             task: None,
             log_offset: 0,
         },
-        Access::Portal(None, &BTreeSet::new(), None),
+        match partial {
+            Some(partial) => Access::Watch {
+                partial,
+                permitted: Some(&permitted),
+            },
+            None => Access::Portal(None, &permitted, None),
+        },
     )
 }
 

@@ -53,8 +53,8 @@ impl Portal {
                 .request_peer(actor, entry, request, validate_only)
                 .await;
         }
-        let read = if action == Op::Status {
-            Op::Status
+        let read = if matches!(action, Op::Status | Op::Layout) {
+            action
         } else {
             Op::Describe
         };
@@ -62,9 +62,28 @@ impl Portal {
             connections::request(self, id, json!({"action":read})).await?
         } else {
             let local_entry = entry.clone();
-            infrastructure::portal::blocking(move || local::read(&local_entry, read)).await?
+            if let Mode::Stream(tx) = &mode {
+                ensure!(action == Op::Status, "expected status");
+                let tx = tx.clone();
+                let viewer = actor.clone();
+                let key = id.to_owned();
+                infrastructure::portal::blocking(move || {
+                    local::read_with_updates(
+                        &local_entry,
+                        read,
+                        Some(&|mut snapshot| {
+                            if viewer.project_workspace(&key, &mut snapshot, false).is_ok() {
+                                let _ = tx.blocking_send(Ok(json!({"partial":snapshot})));
+                            }
+                        }),
+                    )
+                })
+                .await?
+            } else {
+                infrastructure::portal::blocking(move || local::read(&local_entry, read)).await?
+            }
         };
-        if action == Op::Status {
+        if matches!(action, Op::Status | Op::Layout) {
             actor.project_workspace(id, &mut data, false)?;
             return Ok(data);
         }

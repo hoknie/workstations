@@ -17,7 +17,9 @@ export function ResourceBadge({ s }) {
     <Badge
       tone={tone(s)}
       busy={
-        status(s) === Health.Starting || s.state === ResourceState.Restarting
+        s.health_pending ||
+        status(s) === Health.Starting ||
+        s.state === ResourceState.Restarting
       }
       title={
         (missing && t("resources.composeHint")) ||

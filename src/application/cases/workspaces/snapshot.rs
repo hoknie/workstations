@@ -1,7 +1,12 @@
+mod check;
+mod health_cache;
+mod health_updates;
+mod probe_key;
 use super::session::Session;
-use infrastructure::environment::expand;
+use infrastructure::{environment::expand, progress, runtime::DockerSnapshot};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::{sync::Mutex, thread};
 use workspaces::ControlMethod;
 use workspaces::Diagnostic;
 use workspaces::Operation as Op;
@@ -10,7 +15,7 @@ use workspaces::{Health, ResourceState};
 use workspaces::{Resource, fields, strings, text};
 
 impl<'a> Session<'a> {
-    pub(super) fn status(&self, profile: &str) -> Value {
+    pub(super) fn status(&self, profile: &str, probe: bool, defer: bool) -> Value {
         let ws = self.env.ws;
         let doc = self.env.doc;
         let profiles = fields(&doc["profiles"])
@@ -20,11 +25,24 @@ impl<'a> Session<'a> {
         let scopes = fields(&doc["scopes"]["registry"]).map(|(id,s)| json!({
             "id":id, "name":s["name"].as_str().unwrap_or(id),"type":s["type"],"read_only":s["read_only"]!=false
         })).collect::<Vec<_>>();
-        let mut services = ws
-            .resources
-            .values()
-            .map(|r| self.row(r, false))
-            .collect::<Vec<_>>();
+        let mut services = self.rows(false, probe, defer);
+        if probe {
+            self.dependencies(&mut services);
+        } else {
+            for row in &mut services {
+                row["pending_dependencies"] = json!([]);
+            }
+        }
+        json!({
+            "workspace":workspace,"scopes":scopes,"tags":doc["tags"],
+            "target":ws.scope, "default_scope":doc["scopes"]["default"], "remote":false, "profiles":profiles, "profile":profile,
+            "default_profile":doc["default_profile"],
+            "services":services, "preview":self.station.preview, "mode":self.station.mode
+        })
+    }
+
+    pub(super) fn dependencies(&self, services: &mut [Value]) {
+        let ws = self.env.ws;
         // Reuse the same observations as the status badges, without extra probes.
         let states = services
             .iter()
@@ -48,15 +66,52 @@ impl<'a> Session<'a> {
         for (row, missing) in services.iter_mut().zip(pending) {
             row["pending_dependencies"] = json!(missing);
         }
-        json!({
-            "workspace":workspace,"scopes":scopes,"tags":doc["tags"],
-            "target":ws.scope, "default_scope":doc["scopes"]["default"], "remote":false, "profiles":profiles, "profile":profile,
-            "default_profile":doc["default_profile"],
-            "services":services, "preview":self.station.preview, "mode":self.station.mode
-        })
     }
 
-    pub(super) fn row(&self, r: &'a Resource, publishing: bool) -> Value {
+    pub(super) fn rows(&self, publishing: bool, probe: bool, defer: bool) -> Vec<Value> {
+        const MAX_PROBES: usize = 8;
+        let resources = self
+            .env
+            .ws
+            .resources
+            .values()
+            .filter(|r| !publishing || !r.placement.remote);
+        let snapshot = probe.then(DockerSnapshot::default);
+        if !probe || self.station.preview || self.env.ws.resources.len() < 2 {
+            return resources
+                .map(|r| self.row(r, publishing, snapshot.as_ref(), defer))
+                .collect();
+        }
+        let resources = resources.collect::<Vec<_>>();
+        let mut rows = vec![Value::Null; resources.len()];
+        // Reserve the output slot before probing. Dependency resolution uses workspace order.
+        let jobs = Mutex::new(resources.iter().copied().zip(rows.iter_mut()));
+        let worker = || loop {
+            let job = jobs.lock().unwrap().next();
+            let Some((resource, slot)) = job else { break };
+            *slot = self.row(resource, publishing, snapshot.as_ref(), defer);
+        };
+        thread::scope(|scope| {
+            for _ in 1..resources.len().min(MAX_PROBES) {
+                if thread::Builder::new()
+                    .spawn_scoped(scope, progress::inherit(worker))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            worker();
+        });
+        rows
+    }
+
+    fn row(
+        &self,
+        r: &'a Resource,
+        publishing: bool,
+        snapshot: Option<&DockerSnapshot>,
+        defer: bool,
+    ) -> Value {
         let mut variables = BTreeMap::new();
         let mut launch = Value::Null;
         let mut detail = String::new();
@@ -67,6 +122,8 @@ impl<'a> Session<'a> {
                 || text(&r.placement.control["workspace"]).starts_with("ssh://"));
         let (state, health) = if preview {
             (ResourceState::Preview, Health::Unchecked)
+        } else if snapshot.is_none() {
+            (ResourceState::Unreported, Health::Unchecked)
         } else {
             (if r.placement.remote {
                 self.env.peers.status(r)
@@ -79,7 +136,7 @@ impl<'a> Session<'a> {
                             launch = self.launch_settings(r, &rt);
                         }
                     }
-                    rt.status()
+                    rt.observation(snapshot, defer)
                 })
             })
             .unwrap_or_else(|e| {

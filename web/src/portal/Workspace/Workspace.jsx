@@ -21,6 +21,8 @@ import { workspaceTransport } from "#api/portalWorkspace";
 export function Workspace({ ctx }) {
   const { me, current: entry, route, api, show, refresh } = ctx;
   const watcher = useRef();
+  const latest = useRef(entry);
+  latest.current = entry;
   const context = useMemo(
     () => ({}),
     [
@@ -46,6 +48,7 @@ export function Workspace({ ctx }) {
         go: route.go,
         observe(fn) {
           watcher.current = fn;
+          if (!latest.current.offline) fn(latest.current.data);
           return () => {
             watcher.current = null;
           };

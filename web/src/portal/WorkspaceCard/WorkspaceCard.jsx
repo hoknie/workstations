@@ -81,7 +81,7 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
             "phase " +
             (unavailable
               ? Tone.Red
-              : !e.data
+              : !e.updated
                 ? Tone.Gray
                 : e.problems
                   ? Tone.Orange
@@ -91,8 +91,8 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
           <i />
           {unavailable
             ? t("state.offline")
-            : !e.data
-              ? t("portal.connecting")
+            : !e.updated
+              ? t(e.data ? "state.unreported" : "portal.connecting")
               : e.problems
                 ? t("common.problems")
                 : t("state.online")}
@@ -124,7 +124,7 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
         )}
       </div>
       <div className="pt-counts">
-        {e.data ? (
+        {e.updated ? (
           <>
             <b>{e.running}</b>
             {t("state.running")}
@@ -153,7 +153,7 @@ export function WorkspaceCard({ entry: e, ctx, compact = false, selection }) {
                   ? t("portal.canControlServices")
                   : t("common.readOnly")}
           </small>
-          <small>{date(e.updated)}</small>
+          {e.updated && <small>{date(e.updated)}</small>}
         </div>
       )}
     </article>

@@ -146,3 +146,120 @@ test("changing one grant preserves unrelated permissions and removes conflicts",
   assert.deepEqual(reset, { allow: ["view"], deny: ["logs"] });
   assert.equal(permissionFor(reset, "start"), Permission.Inherit);
 });
+
+test("Portal renders a partial snapshot before health completes, even across split UTF-8 frames", async (t) => {
+  const { portalApi } = await import("#api/portal");
+  const previous = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = previous;
+  });
+  let source;
+  globalThis.fetch = async (_, options) => {
+    assert.equal(options.headers.Accept, "application/x-ndjson");
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          source = controller;
+        },
+      }),
+      { headers: { "content-type": "application/x-ndjson" } },
+    );
+  };
+  const partial = {
+    services: [{ name: "База", state: "running", health_pending: true }],
+  };
+  const complete = {
+    services: [{ name: "База", state: "running", health: "healthy" }],
+  };
+  const received = Promise.withResolvers();
+  const result = portalApi("")("/workspaces/a", undefined, {
+    onSnapshot: received.resolve,
+  });
+  const bytes = new TextEncoder().encode(JSON.stringify({ partial }) + "\n");
+  const cut = bytes.indexOf(208) + 1;
+  source.enqueue(bytes.slice(0, cut));
+  source.enqueue(bytes.slice(cut));
+  assert.deepEqual(await received.promise, partial);
+  source.enqueue(new TextEncoder().encode(JSON.stringify({ complete }) + "\n"));
+  source.close();
+  assert.deepEqual(await result, complete);
+});
+
+test("A pending health stream leaves status polling free and cannot undo a stop", async () => {
+  const { portalSnapshots } = await import("#hooks/portalSnapshots");
+  const gate = Promise.withResolvers();
+  let polls = 0,
+    view = {};
+  const state = (row) => ({
+    profile: "dev",
+    services: [{ name: "api", ...row }],
+  });
+  const snapshots = portalSnapshots({
+    me: { id: "local" },
+    prefsRef: { current: { offline: false } },
+    signal: new AbortController().signal,
+    update(fn) {
+      view = fn(view);
+    },
+    async read(path, send) {
+      if (path.endsWith("/layout")) return state({ state: "unreported" });
+      if (++polls === 1) {
+        send(
+          state({ state: "running", health_id: "old", health_pending: true }),
+        );
+        await gate.promise;
+        return state({ state: "running", health_id: "old", health: "healthy" });
+      }
+      return state({ state: "stopped" });
+    },
+  });
+  const entry = { id: "a" };
+  await snapshots.load(entry);
+  await snapshots.load(entry);
+  assert.equal(view.a.data.services[0].health_pending, true);
+  await snapshots.load(entry);
+  assert.equal(polls, 2);
+  gate.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(view.a.data, state({ state: "stopped" }));
+});
+
+test("Only results for the current probe can update a newer snapshot", async () => {
+  const { mergeHealth } = await import("#api/statusCycle");
+  const state = {
+    profile: "a",
+    services: [
+      {
+        name: "service",
+        state: "running",
+        health_pending: true,
+        health_id: "current",
+        title: "latest",
+      },
+    ],
+  };
+  const result = {
+    profile: "a",
+    services: [
+      {
+        name: "service",
+        state: "running",
+        health: "healthy",
+        health_id: "current",
+        title: "old",
+      },
+    ],
+  };
+  assert.equal(mergeHealth(state, { ...result, profile: "b" }), state);
+  assert.equal(
+    mergeHealth(state, {
+      ...result,
+      services: [{ ...result.services[0], health_id: "stale" }],
+    }),
+    state,
+  );
+  const merged = mergeHealth(state, result);
+  assert.equal(merged.services[0].title, "latest");
+  assert.equal(merged.services[0].health, "healthy");
+  assert.equal(merged.services[0].health_pending, false);
+});

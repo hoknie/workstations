@@ -73,7 +73,8 @@ export function usePortalPolling({
     let pending = false,
       timer,
       again = false;
-    const read = (path) => api(path, undefined, { signal, passive: true });
+    const read = (path, onSnapshot) =>
+      api(path, undefined, { signal, passive: true, onSnapshot });
     const snapshots = portalSnapshots({ me, prefsRef, read, signal, update });
     cacheCurrent.current = snapshots.persist;
     reload.current = snapshots.load;

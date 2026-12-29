@@ -41,7 +41,9 @@ export async function open(page, path, handle) {
         contentType: "text/html",
         body: '<!doctype html><meta name="viewport" content="width=device-width"><div id="root"></div>',
       });
-    const key = new URL(request.url()).pathname.slice("/api/portal".length);
+    const key = new URL(request.url()).pathname
+      .slice("/api/portal".length)
+      .replace(/^(\/workspaces\/[^/]+)\/layout$/, "$1");
     const response = await handle?.(key, request);
     if (response) return route.fulfill(response);
     const defaults = {

@@ -48,9 +48,15 @@ pub(in crate::portal::engine) async fn request(
         .context(portal_domain::OperationFailure::AgentUnavailable)?;
     let (result, reply) = oneshot::channel();
     let (seconds, failure) = match workspaces::text(&payload["action"]).parse() {
-        Ok(Op::Describe | Op::Status | Op::Placement | Op::Logs | Op::Runtime | Op::Variables) => {
-            (15, portal_domain::OperationFailure::AgentUnavailable)
-        }
+        Ok(
+            Op::Describe
+            | Op::Layout
+            | Op::Status
+            | Op::Placement
+            | Op::Logs
+            | Op::Runtime
+            | Op::Variables,
+        ) => (15, portal_domain::OperationFailure::AgentUnavailable),
         _ => (300, portal_domain::OperationFailure::OutcomeUnknown),
     };
     link.try_send(Request { payload, result })

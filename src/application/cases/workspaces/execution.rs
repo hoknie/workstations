@@ -24,13 +24,23 @@ pub(crate) fn execute_locked(
     }: WorkspaceCommand<'_>,
     access: Access<'_>,
 ) -> Result<Value> {
+    let partial = match &access {
+        Access::Watch { partial, .. } => Some(*partial),
+        _ => None,
+    };
     let (binding, peer, startable, parallelism) = match access {
         Access::Local(binding) => (binding, None, None, None),
+        Access::Watch { permitted, .. } => (None, None, permitted, None),
         Access::Peer(instance) => (None, Some(instance), None, None),
         Access::Portal(binding, permitted, limit) => (binding, None, Some(permitted), limit),
     };
-    let observing = requested == Op::Observe;
-    let action = if observing { Op::Status } else { requested };
+    let observing = matches!(requested, Op::Observe | Op::Layout);
+    let probe = !matches!(requested, Op::Layout | Op::InspectLayout);
+    let action = match requested {
+        Op::Observe | Op::Layout => Op::Status,
+        Op::InspectLayout => Op::Inspect,
+        other => other,
+    };
     match action {
         Op::Status | Op::Down | Op::Profile | Op::Inspect | Op::Placement => {
             ensure!(names.is_empty(), Diagnostic::unexpected_resources())
@@ -213,7 +223,8 @@ pub(crate) fn execute_locked(
         report.record(&r.name, Diagnostic::command_completed());
         return Ok(report.finish());
     }
-    let peers = if peer.is_some()
+    let peers = if !probe
+        || peer.is_some()
         || station.preview
         || matches!(
             action,
@@ -266,10 +277,10 @@ pub(crate) fn execute_locked(
         return context.variables(ws.get(&names[0])?, task);
     }
     if action == Op::Inspect {
-        return context.publication();
+        return context.publication(probe);
     }
     if matches!(action, Op::Bind | Op::Status) {
-        let mut status = context.status(profile);
+        let mut status = context.status(profile, probe, partial.is_some());
         if observing && startable.is_some() {
             for row in status["services"].as_array_mut().into_iter().flatten() {
                 let r = ws.get(text(&row["name"]))?;
@@ -278,6 +289,9 @@ pub(crate) fn execute_locked(
                     task["operation"] = tasks[text(&task["id"])]["operation"].clone();
                 }
             }
+        }
+        if let Some(send) = partial {
+            context.health_updates(&mut status, send);
         }
         return Ok(status);
     }

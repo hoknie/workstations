@@ -71,8 +71,16 @@ impl Runtime<'_> {
     }
 
     pub fn status(&self) -> Result<(ResourceState, Health)> {
-        let (state, mut health) = match self.r.placement.method {
-            ControlMethod::Compose => self.compose_status()?,
+        self.observation(None, false)
+    }
+
+    pub fn observation(
+        &self,
+        snapshot: Option<&super::DockerSnapshot>,
+        defer: bool,
+    ) -> Result<(ResourceState, Health)> {
+        let (state, health) = match self.r.placement.method {
+            ControlMethod::Compose => self.compose_status(snapshot)?,
             ControlMethod::Command => (ResourceState::Manual, Health::Unchecked),
             _ => (
                 if self.pid()?.is_some() {
@@ -85,17 +93,25 @@ impl Runtime<'_> {
         };
         let h = &self.r.raw["healthcheck"];
         if state == ResourceState::Running && !h.is_null() && h["compose"] != true {
-            health = if self.probe(h).unwrap_or(false) {
-                Health::Healthy
-            } else {
-                Health::Unhealthy
-            };
-            // The child can exit while another process answers the probe.
-            if self.r.placement.method == ControlMethod::Local && self.pid()?.is_none() {
-                return Ok((ResourceState::Stopped, Health::Unchecked));
+            if defer {
+                return Ok((state, Health::Unchecked));
             }
+            return self.check_health();
         }
         Ok((state, health))
+    }
+
+    pub fn check_health(&self) -> Result<(ResourceState, Health)> {
+        let health = if self.probe(&self.r.raw["healthcheck"]).unwrap_or(false) {
+            Health::Healthy
+        } else {
+            Health::Unhealthy
+        };
+        // The child can exit while another process answers the probe.
+        if self.r.placement.method == ControlMethod::Local && self.pid()?.is_none() {
+            return Ok((ResourceState::Stopped, Health::Unchecked));
+        }
+        Ok((ResourceState::Running, health))
     }
 
     pub fn wait(&self, condition: Readiness) -> Result<()> {

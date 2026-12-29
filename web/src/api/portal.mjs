@@ -41,6 +41,29 @@ export function forgetToken() {
   rememberOffline(null);
 }
 
+async function readStatusStream(body, onSnapshot) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) throw Error(t("state.offline"));
+      buffer += value;
+      let end;
+      while ((end = buffer.indexOf("\n")) >= 0) {
+        const frame = JSON.parse(buffer.slice(0, end));
+        buffer = buffer.slice(end + 1);
+        if (frame.complete) return frame.complete;
+        if (!Array.isArray(frame.partial?.services))
+          throw Error(t("state.offline"));
+        onSnapshot(frame.partial);
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 export function portalApi(token, onDenied) {
   return async function request(path, body, options = {}) {
     const response = await fetch(base + path, {
@@ -52,6 +75,7 @@ export function portalApi(token, onDenied) {
       redirect: "error",
       cache: "no-store",
       headers: {
+        ...(options.onSnapshot ? { Accept: "application/x-ndjson" } : {}),
         ...(options.passive ? { "X-Portal-Passive": "1" } : {}),
         ...(token ? { Authorization: "Bearer " + token } : {}),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -64,6 +88,12 @@ export function portalApi(token, onDenied) {
     });
     if (response.status === 401) onDenied?.();
     if (response.ok && options.binary) return response.blob();
+    if (
+      response.ok &&
+      options.onSnapshot &&
+      response.headers.get("content-type")?.startsWith("application/x-ndjson")
+    )
+      return readStatusStream(response.body, options.onSnapshot);
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       const details = payload?.error;

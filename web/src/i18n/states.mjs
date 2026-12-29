@@ -10,6 +10,7 @@ export const states = {
   [ResourceState.Stopped]: "state.stopped",
   [ResourceState.Absent]: "state.absent",
   [ResourceState.Exited]: "state.exited",
+  [ResourceState.Unreported]: "state.unreported",
   [ResourceState.Unknown]: "state.unknown",
   [Health.Starting]: "state.starting",
   [Health.Unhealthy]: "state.unhealthy",

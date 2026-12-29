@@ -8,6 +8,7 @@ export const ResourceState = Object.freeze({
   Absent: "absent",
   Manual: "manual",
   Unknown: "unknown",
+  Unreported: "unreported",
   Preview: "preview",
   Dead: "dead",
   Removing: "removing",

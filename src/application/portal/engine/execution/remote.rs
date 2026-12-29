@@ -26,8 +26,10 @@ impl Portal {
         let token = self
             .secret(entry["token"].as_str().context("missing peer key")?)
             .await?;
+        let layout = q["action"] == Op::Layout.as_ref();
         let data = client::body(
             http.get(client::endpoint(root, "/api/v1/snapshot")?)
+                .header("x-workstation-layout", if layout { "1" } else { "0" })
                 .header("x-workstation-portal", "1")
                 .bearer_auth(&token)
                 .send()
@@ -78,7 +80,7 @@ impl Portal {
         let action = text(&q["action"])
             .parse::<Op>()
             .map_err(|_| anyhow::anyhow!("unsupported workspace operation"))?;
-        if action == Op::Status {
+        if matches!(action, Op::Status | Op::Layout) {
             return Ok(snapshot);
         }
         let names = target::names(q)?;

@@ -1,3 +1,4 @@
+pub(super) mod docker_snapshot;
 use anyhow::Result;
 use serde_json::Value;
 use workspaces::ControlMethod;
@@ -77,8 +78,14 @@ impl Runtime<'_> {
         })
     }
 
-    pub(super) fn compose_status(&self) -> Result<(ResourceState, Health)> {
-        let rows = self.compose_rows()?;
+    pub(super) fn compose_status(
+        &self,
+        snapshot: Option<&super::DockerSnapshot>,
+    ) -> Result<(ResourceState, Health)> {
+        let rows = match snapshot.and_then(|s| s.rows(self)) {
+            Some(rows) => rows,
+            None => self.compose_rows()?,
+        };
         if rows.is_empty() {
             return Ok((ResourceState::Absent, Health::Unchecked));
         }

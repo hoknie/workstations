@@ -18,6 +18,8 @@ export const Op = Object.freeze({
   Runtime: "runtime",
   Inspect: "inspect",
   Observe: "observe",
+  Layout: "layout",
+  InspectLayout: "inspect_layout",
   Admin: "admin",
   Portal: "portal",
   Describe: "describe",

@@ -53,7 +53,7 @@ export function usePortal(api, me, token, route, showProgress) {
     read();
     const timer = setInterval(read, (cfg.active || 2) * 1000);
     return () => clearInterval(timer);
-  }, [current?.id, cfg.active]);
+  }, [current?.id, !!current?.data, cfg.active]);
   return {
     api,
     me,
