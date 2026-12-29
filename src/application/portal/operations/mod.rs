@@ -3,7 +3,7 @@ mod admission;
 mod runner;
 
 pub(super) use actions::recover;
-pub(super) use admission::{bulk, submit};
+pub(super) use admission::{bulk, operation_key, revision, submit};
 
 mod job;
 

@@ -11,6 +11,7 @@ mod clock;
 mod config;
 mod engine;
 use records::history;
+mod mcp;
 mod operations;
 mod organizations;
 use records::registry;

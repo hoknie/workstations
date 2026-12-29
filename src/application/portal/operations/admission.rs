@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 use workspaces::text;
 
-pub(super) async fn revision(entry: &Value) -> Result<String> {
+pub(in crate::portal) async fn revision(entry: &Value) -> Result<String> {
     let entry = entry.clone();
     infrastructure::portal::blocking(move || {
         let mut h = Sha256::new();
@@ -23,6 +23,13 @@ pub(super) async fn revision(entry: &Value) -> Result<String> {
     })
     .await
 }
+pub(in crate::portal) fn operation_key(actor: &str, id: &str, request_id: &str) -> Result<String> {
+    Ok(format!(
+        "{:x}",
+        Sha256::digest(serde_json::to_vec(&(actor, id, request_id))?)
+    ))
+}
+
 pub(crate) async fn submit(
     Caller {
         portal,
@@ -47,10 +54,7 @@ pub(crate) async fn submit(
         .map(str::to_owned)
         .unwrap_or_else(|| Uuid::new_v4().to_string());
     ensure!(request_id.len() <= 128, "bad request id");
-    let key = format!(
-        "{:x}",
-        Sha256::digest(serde_json::to_vec(&(&actor.id, id, &request_id))?)
-    );
+    let key = operation_key(&actor.id, id, &request_id)?;
     let fingerprint = format!("{:x}", Sha256::digest(serde_json::to_vec(input)?));
     if let Some(row) = portal.db.get(RecordKind::Operation, &key).await? {
         ensure!(
@@ -75,6 +79,9 @@ pub(crate) async fn submit(
         }
     };
     let hash = revision(&entry).await?;
+    if let Some(expected) = input.get("mcp_registration") {
+        ensure!(expected == &hash, PortalError::RevisionConflict);
+    }
     let mut scheduler = portal.scheduler.lock().await;
     if let Some(row) = portal.db.get(RecordKind::Operation, &key).await? {
         ensure!(

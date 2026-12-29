@@ -17,6 +17,8 @@ pub(crate) enum Action {
     /// Start, inspect, restart or stop Portal
     #[command(subcommand, arg_required_else_help = true)]
     Process(PortalProcess),
+    /// Serve MCP over stdio for one registered local workspace
+    Mcp { workspace: String },
     /// Connect another browser
     #[command(subcommand, arg_required_else_help = true)]
     Browser(Browser),

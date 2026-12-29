@@ -4,6 +4,25 @@
 
 ### Features
 
+- Reuse ssh connections across workspace operations (e3f5687)
+- Poll docker hosts independently and decouple peer health checks (d159813)
+- Perf fix for get containers status (815ad75)
+
+## v0.2.2
+
+### Features
+
+- Added compose cmd for view, updated control button place, (04a9cb0)
+
+### Build and CI
+
+- Publish ws to the shared Homebrew tap on stable releases (#1) (dbe13bb)
+
+## v0.2.1
+
+### Features
+
+- Updated notifications, control in ui (f367698)
 - Added daemon support (e928fc8)
 
 ### Other changes

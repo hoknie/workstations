@@ -12,6 +12,13 @@ use workspaces::{fields, storage::selection::SelectionStore};
 /// A command is checked against a cheap description of the active graph.
 /// Its revision also covers included YAML and persistent bindings.
 pub(in crate::portal::engine) fn describe(station: &ApplicationState) -> Result<Value> {
+    describe_target(station, None)
+}
+
+pub(in crate::portal::engine) fn describe_target(
+    station: &ApplicationState,
+    target: Option<String>,
+) -> Result<Value> {
     let selection = station.store.load()?;
     let ws = selection.resolve_workspace(&station.config, &station.profile, station.mode)?;
     let revision = Sha256::digest(serde_json::to_vec(&(
@@ -63,8 +70,17 @@ pub(in crate::portal::engine) fn describe(station: &ApplicationState) -> Result<
     let profiles = fields(&station.config["profiles"])
         .map(|(key, _)| key)
         .collect::<Vec<_>>();
-    Ok(
-        json!({"profile":station.profile,"profiles":profiles,"default_profile":station.config["default_profile"],
-        "services":services,"revision":format!("{revision:x}"),"preview":station.preview}),
-    )
+    let mut info = json!({"profile":station.profile,"profiles":profiles,"default_profile":station.config["default_profile"],
+        "services":services,"revision":format!("{revision:x}"),"preview":station.preview});
+    if let Some(resource) = target {
+        let root = ws.get(&resource)?;
+        anyhow::ensure!(
+            root.name == resource && !root.placement.remote,
+            "invalid target"
+        );
+        let mut deps = ws.order(&[resource])?;
+        deps.pop();
+        info["dependencies"] = json!(deps);
+    }
+    Ok(info)
 }

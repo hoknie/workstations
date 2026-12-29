@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::{UnixListener, UnixStream},
     time::{sleep, timeout},
 };
@@ -161,13 +161,23 @@ pub(super) async fn foreground(startup: PortalStartup, port: u16) -> Result<()> 
             result = &mut serve => break result,
             _ = tokio::signal::ctrl_c() => break Ok(()),
             incoming = unix.accept() => {
-                let (mut io, _) = incoming?;
-                let mut command = String::new();
-                let mut bounded = (&mut io).take(8192);
-                let read = bounded.read_to_string(&mut command);
+                let (io, _) = incoming?;
+                let mut command = Vec::new();
+                let mut reader = BufReader::new(io);
+                let mut bounded = (&mut reader).take(8192);
+                let read = bounded.read_until(0, &mut command);
                 if !matches!(timeout(Duration::from_secs(1), read).await, Ok(Ok(_))) {
                     continue;
                 }
+                if command == b"mcp\0" {
+                    let portal = p.clone();
+                    tokio::spawn(async move {
+                        let _ = crate::portal::mcp::serve(portal, reader).await;
+                    });
+                    continue;
+                }
+                let mut io = reader.into_inner();
+                let Ok(command) = String::from_utf8(command) else { continue };
                 let code;
                 let response = match command.parse::<super::PortalCommand>() {
                     Ok(super::PortalCommand::Pair) if let Some(access) = &browser => {

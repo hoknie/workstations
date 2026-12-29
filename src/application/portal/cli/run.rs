@@ -41,6 +41,13 @@ pub(crate) async fn run(opt: Options, custom: Option<PathBuf>, json: bool) -> Re
         crate::lifecycle::background::Background::new(&lifecycle::socket(&home), daemon);
     let shutdown = async || lifecycle::stop(&home).await;
     match &action {
+        Action::Mcp { workspace } => {
+            ensure!(
+                !json && !explicit && opt.port.is_none() && !opt.foreground,
+                "use the running Portal with mcp"
+            );
+            return crate::portal::mcp::bridge(&lifecycle::socket(&home), workspace, team);
+        }
         Action::Daemon(setting) => return background.configure(*setting),
         Action::Config(action) => return config::setup(&path, *action),
         Action::Catalog(Catalog::Join {

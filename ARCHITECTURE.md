@@ -44,6 +44,11 @@ src/
     cases/                 Workspace execution and server administration
     portal/
       cli/, transport/     Portal commands and listener setup
+      mcp/
+        transport/         Stdio bridge, private socket and session loop
+        protocol/          JSON-RPC replies, tool schemas and elicitation
+        cases/             Workspace access, queries and confirmed restart
+        projections/       Public resource fields and log diagnostics
       access/              Authentication and grants
       records/             Workspace registry and history projections
       types/               Settings, lifecycle, caller and agent handles
@@ -267,6 +272,21 @@ Runtime inspection and [variable disclosure](docs/usage/dashboard.md#inspect-lau
 ## Portal
 
 `ws portal` dispatches before workspace discovery. [Personal and Team](docs/portal/README.md) use separate listeners, identities and state directories. The [HTTP handler](src/application/portal/transport/api.rs) authenticates requests before [routing](src/application/portal/transport/routing.rs). Workspace IDs scope operations and subscriptions. [Authorization](src/libs/authorization/src/) gives explicit denials precedence. [Operation rules](src/libs/portal/src/) determine confirmation and approval.
+
+### Local MCP clients
+
+The [stdio bridge](src/application/portal/mcp/transport/bridge.rs) connects to
+the running Portal through its private Unix socket. The [session](src/application/portal/mcp/transport/session.rs)
+dispatches [tools](src/application/portal/mcp/protocol/tool.rs) to one registered
+local [workspace](src/application/portal/mcp/cases/workspace.rs). Each read
+checks current access before projecting [visible data](src/application/portal/mcp/projections/resources.rs).
+
+[Restart](src/application/portal/mcp/cases/restart.rs) checks for an existing
+operation before requesting confirmation through the session. The
+[delegation policy](src/application/portal/engine/policies/delegation.rs)
+calculates dependency permissions for the prompt and checks them again during
+admission and execution. The [command policy](src/application/portal/engine/policies/commands.rs)
+combines profile and target checks before building the agent command.
 
 ### Identity and execution
 

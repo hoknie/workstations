@@ -38,6 +38,7 @@ to register that project.
 
 | I want to... | Where to go |
 | --- | --- |
+| Diagnose a dependency with an assistant | [Connect an MCP client](mcp.md) |
 | Find a service across projects | **Servers**. Expand a server and open the resource. |
 | See what happened after a restart | **Activity**. Check the result, cancel pending work or review approvals. |
 | Check the last known status offline | **Settings > Preferences**. Enable offline summaries. Check the timestamp before relying on a snapshot. |

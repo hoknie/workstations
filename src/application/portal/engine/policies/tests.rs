@@ -72,3 +72,35 @@ fn summary_requires_visibility_and_separate_output_permission() {
         json!({"summary":[{"resource":"app"},{"resource":"api","output":"visible"}]})
     );
 }
+
+#[test]
+fn switching_profiles_checks_every_destination_resource() {
+    let actor = Actor::with_rules(vec![
+        AuthorizationRule::decode(&json!({"allow":["view","start","stop","switch"]})).unwrap(),
+        AuthorizationRule::decode(&json!({"resource":"db","profile":"prod","deny":["start"]}))
+            .unwrap(),
+    ]);
+    let meta = json!({"profile":"dev","profiles":["dev","prod"],"services":[{"name":"api"},{"name":"db"}]});
+    let request = json!({"action":"switch","next_profile":"prod"});
+    assert!(actor.authorize_command("demo", &request, &meta).is_err());
+    let approved = Actor::root()
+        .authorize_command("demo", &request, &meta)
+        .unwrap();
+    assert_eq!(approved["next_profile"], "prod");
+}
+
+#[test]
+fn stack_selection_excludes_opt_out_and_ignores_forged_grants() {
+    let meta = json!({"profile":"","services":[
+        {"name":"api","stack":true,"allowed":["start"]},
+        {"name":"worker","stack":true,"allowed":["start"],"autostart":false}
+    ]});
+    let request = json!({"action":"start","startable":["foreign"],"path":"/tmp/untrusted"});
+    let command = Actor::root()
+        .authorize_command("demo", &request, &meta)
+        .unwrap();
+    assert_eq!(command["stack"], true);
+    assert_eq!(command["resources"], json!(["api"]));
+    assert_eq!(command["startable"], json!(["api", "worker"]));
+    assert!(command.get("path").is_none());
+}
