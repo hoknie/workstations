@@ -62,6 +62,7 @@ fn command_groups_show_help_without_dispatch() {
             "stop",
             "daemon",
             "process",
+            "mcp",
             "browser",
             "config",
             "catalog",
@@ -81,6 +82,13 @@ fn command_groups_show_help_without_dispatch() {
         );
         assert!(!err.to_string().contains("Examples"));
     }
+}
+
+#[test]
+fn portal_mcp_requires_a_workspace() {
+    let err = Cli::try_parse_from(["ws", "portal", "mcp"]).err().unwrap();
+    assert_eq!(err.kind(), ErrorKind::MissingRequiredArgument);
+    assert!(Cli::try_parse_from(["ws", "portal", "mcp", "demo"]).is_ok());
 }
 
 #[test]

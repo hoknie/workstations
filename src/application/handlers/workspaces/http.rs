@@ -173,7 +173,5 @@ async fn background_states(app: &App, profile: Option<&str>) -> Result<Value> {
         );
         let _ = tx.try_send(result);
     });
-    rx.recv()
-        .await
-        .ok_or_else(|| Diagnostic::peer_unavailable())?
+    rx.recv().await.ok_or_else(Diagnostic::peer_unavailable)?
 }
